@@ -1426,6 +1426,30 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
     <h2>Welcome to Cash Memo Studio</h2>
     <p class="hint" style="margin-bottom:14px">Apni dukaan ka Header, Footer, UPI aur PIN set karein. Aapka poora data aapki apni Google Drive mein auto-save hoga.</p>
 
+    <div class="seller-support-box" id="wizardTopSellerBox" style="margin-top:0;margin-bottom:12px;padding:11px">
+      <div class="seller-support-head" style="margin-bottom:4px">
+        <span class="seller-support-badge">💳 ₹500 ACCESS • SCAN &amp; PAY</span>
+        <span class="seller-support-price">7 DAYS FREE TRIAL</span>
+      </div>
+      <div class="seller-support-grid" style="margin-top:6px;grid-template-columns:88px minmax(0,1fr);gap:10px">
+        <div class="seller-qr-card" style="padding:5px">
+          <img id="wizardTopSellerQrImg" src="" width="76" height="76" alt="Scan ₹500 QR" style="width:76px;height:76px">
+          <div class="seller-qr-cap">SCAN ₹500 UPI</div>
+        </div>
+        <div>
+          <div style="font-size:11.5px;font-weight:800;color:#081b33;line-height:1.3">
+            WhatsApp: <span id="wizardTopSellerWaDisplay">+91 94082 00297</span>
+          </div>
+          <div style="font-size:10.5px;color:#475569;margin-top:2px;line-height:1.3">
+            7 din free trial ya ₹500 pay karke WhatsApp par screenshot &amp; Buyer ID bhejein.
+          </div>
+          <a class="seller-wa-btn" id="wizardTopSellerWaLink" href="#" target="_blank" rel="noopener noreferrer" style="margin-top:6px;padding:7px 9px;font-size:11px">
+            <span>💬 WhatsApp Payment Confirmation</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
     <div id="setupDriveStep">
       <button type="button" class="google-btn" id="wizardConnectDriveBtn">
         <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -2228,6 +2252,16 @@ window.__loadQrFallback = function() {
         : ('https://wa.me/?text=' + encodeURIComponent(msg));
     }
 
+    var topDispEl = $('wizardTopSellerWaDisplay');
+    if (topDispEl) topDispEl.textContent = formatWaDisplayNumber(waDigits);
+    var topWaLinkEl = $('wizardTopSellerWaLink');
+    if (topWaLinkEl) {
+      var topMsg = 'Hello, maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai (Cash Memo Studio). Mera Buyer ID: ' + buyerIdStr + ' hai. Mujhe mera unique Access Code bhej dein.';
+      topWaLinkEl.href = waDigits
+        ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(topMsg))
+        : ('https://wa.me/?text=' + encodeURIComponent(topMsg));
+    }
+
     var lockDispEl = $('lockSellerWaDisplay');
     if (lockDispEl) lockDispEl.textContent = formatWaDisplayNumber(waDigits);
     var lockWaLinkEl = $('lockSellerWaLink');
@@ -2238,10 +2272,11 @@ window.__loadQrFallback = function() {
         : ('https://wa.me/?text=' + encodeURIComponent(lockMsg));
     }
 
+    var topQrImg = $('wizardTopSellerQrImg');
     var qrImg = $('wizardSellerQrImg');
     var lockQrImg = $('lockSellerQrImg');
     var upi = String(sellerContactConfig.upiId || '').trim();
-    if ((qrImg || lockQrImg) && upi) {
+    if ((topQrImg || qrImg || lockQrImg) && upi) {
       var amt = Number(sellerContactConfig.amountInr || 500) || 500;
       var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
         '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
@@ -2271,6 +2306,7 @@ window.__loadQrFallback = function() {
       } else {
         qrDataUrl = _encodeQrMatrix(upiUri, 8);
       }
+      if (topQrImg) topQrImg.src = qrDataUrl;
       if (qrImg) qrImg.src = qrDataUrl;
       if (lockQrImg) lockQrImg.src = qrDataUrl;
     }
@@ -4344,6 +4380,19 @@ window.__loadQrFallback = function() {
       triggerImmediateCloudSync();
     }
   }, 900);
+
+  renderSellerWizardSupport();
+  window.addEventListener('DOMContentLoaded', function() {
+    getOrCreateBuyerDeviceId();
+    renderSellerWizardSupport();
+  });
+  var _bootQrTick = 0;
+  var _bootQrInt = setInterval(function() {
+    _bootQrTick++;
+    getOrCreateBuyerDeviceId();
+    renderSellerWizardSupport();
+    if (_bootQrTick >= 6) clearInterval(_bootQrInt);
+  }, 350);
 
   requestAnimationFrame(function() { fitPreviewSheets(true); });
   setTimeout(function() { fitPreviewSheets(true); }, 250);
