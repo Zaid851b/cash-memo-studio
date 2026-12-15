@@ -1350,9 +1350,6 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
 
     <button type="button" class="btn btn-primary" id="wizFinishBtn" style="margin-top:12px;padding:12px;font-size:14px">✅ Save &amp; Start Billing</button>
     <button type="button" class="btn btn-ghost" id="wizOfflineSkipBtn">Use Offline Only (Without Google Drive)</button>
-    <div style="text-align:center;margin-top:10px;font-size:11px;color:#64748b">
-      By connecting, you agree to our <a href="privacy.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Privacy Policy</a> • 100% Data stays in your Drive
-    </div>
     <div class="pin-err" id="wizErrorMsg" style="text-align:center"></div>
   </div>
 </div>
@@ -1720,10 +1717,6 @@ Item-B 5 120"></textarea>
       </div>
     </div>
   </div>
-  <div style="text-align:center;margin-top:16px;font-size:12px;color:#64748b">
-    <a href="privacy.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Privacy Policy</a> &nbsp;•&nbsp;
-    <a href="terms.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Terms of Use</a>
-  </div>
 </section>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -1737,13 +1730,15 @@ Item-B 5 120"></textarea>
    * Example: '1234567890-abcdefg.apps.googleusercontent.com'
    */
   var GOOGLE_OAUTH_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com'.trim();
-  var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets';
+  var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
 
   var $ = function(id) { return document.getElementById(id); };
   var FULL_PAGE_ROWS = 13;
   var STORAGE_KEY = 'cashMemoStudio_Archive_v3';
   var PROFILE_STORAGE_KEY = 'cashMemoStudio_BusinessProfile_v3';
   var DRIVE_META_KEY = 'cashMemoStudio_DriveMeta_v3';
+  var DELETED_MEMOS_KEY = 'cashMemoStudio_DeletedMemos_v3';
+  var PENDING_SYNC_KEY = 'cashMemoStudio_PendingSync_v3';
   var SIG_STORAGE_KEY = 'cashMemoStudio_Signature_v3';
   var QR_STORAGE_KEY = 'cashMemoStudio_CustomQr_v3';
 
@@ -1879,45 +1874,121 @@ Item-B 5 120"></textarea>
     });
   }
 
-  function findOrCreateUserSpreadsheet() {
-    var q = encodeURIComponent("name = 'Cash_Memo_Studio_Database' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
-    return googleApiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)')
-      .then(function(data) {
-        if (data && Array.isArray(data.files) && data.files.length > 0) {
-          driveMeta.spreadsheetId = data.files[0].id;
-          saveBusinessProfileToLocal();
-          return driveMeta.spreadsheetId;
-        }
-        return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
-          method: 'POST',
-          body: JSON.stringify({
-            properties: { title: 'Cash_Memo_Studio_Database' },
-            sheets: [
-              { properties: { title: 'CashMemos' } },
-              { properties: { title: 'Settings' } }
-            ]
-          })
-        }).then(function(created) {
-          if (!created || !created.spreadsheetId) throw new Error('Could not create Google Sheet in Drive.');
-          driveMeta.spreadsheetId = created.spreadsheetId;
-          saveBusinessProfileToLocal();
-          return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + driveMeta.spreadsheetId + '/values/CashMemos!A1:I1?valueInputOption=RAW', {
-            method: 'PUT',
-            body: JSON.stringify({
-              values: [['MemoNo','MemoDate','ClientName','Location','ClientMobile','PaymentStatus','NetTotal','UpdatedAt','PayloadJSON']]
-            })
-          }).then(function() {
-            return driveMeta.spreadsheetId;
-          });
-        });
+  var deletedMemoTombstones = {};
+  var hasPendingDriveSync = false;
+
+  function loadSyncStateFromLocal() {
+    try {
+      var dRaw = localStorage.getItem(DELETED_MEMOS_KEY);
+      if (dRaw) {
+        var parsedDel = JSON.parse(dRaw);
+        if (parsedDel && typeof parsedDel === 'object') deletedMemoTombstones = parsedDel;
+      }
+      var pRaw = localStorage.getItem(PENDING_SYNC_KEY);
+      hasPendingDriveSync = (pRaw === '1');
+    } catch (e) {}
+  }
+
+  function saveSyncStateToLocal() {
+    try {
+      localStorage.setItem(DELETED_MEMOS_KEY, JSON.stringify(deletedMemoTombstones));
+      localStorage.setItem(PENDING_SYNC_KEY, hasPendingDriveSync ? '1' : '0');
+    } catch (e) {}
+  }
+
+  function markMemoDeletedTombstone(memoNo) {
+    var key = String(memoNo || '').trim();
+    if (!key) return;
+    deletedMemoTombstones[key] = new Date().toISOString();
+    hasPendingDriveSync = true;
+    saveSyncStateToLocal();
+  }
+
+  function clearMemoTombstone(memoNo) {
+    var key = String(memoNo || '').trim();
+    if (!key || !deletedMemoTombstones[key]) return;
+    delete deletedMemoTombstones[key];
+    saveSyncStateToLocal();
+  }
+
+  function createFreshSpreadsheetInDrive() {
+    return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+      method: 'POST',
+      body: JSON.stringify({
+        properties: { title: 'Cash_Memo_Studio_Database' },
+        sheets: [
+          { properties: { title: 'CashMemos' } },
+          { properties: { title: 'Settings' } }
+        ]
+      })
+    }).then(function(created) {
+      if (!created || !created.spreadsheetId) throw new Error('Could not create Google Sheet in Drive.');
+      driveMeta.spreadsheetId = created.spreadsheetId;
+      saveBusinessProfileToLocal();
+      return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + driveMeta.spreadsheetId + '/values/CashMemos!A1:I1?valueInputOption=RAW', {
+        method: 'PUT',
+        body: JSON.stringify({
+          values: [['MemoNo','MemoDate','ClientName','Location','ClientMobile','PaymentStatus','NetTotal','UpdatedAt','PayloadJSON']]
+        })
+      }).then(function() {
+        return driveMeta.spreadsheetId;
+      });
+    });
+  }
+
+  function verifySpreadsheetExists(sid) {
+    if (!sid) return Promise.resolve(false);
+    return googleApiFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sid) + '?fields=id,trashed')
+      .then(function(meta) {
+        if (meta && meta.id && !meta.trashed) return true;
+        return false;
+      })
+      .catch(function(err) {
+        if (err && err.message === 'AUTH_EXPIRED') throw err;
+        return false;
       });
   }
 
-  function pushDataToUserDriveSheet(memosObj, profileObj) {
-    if (!driveMeta.spreadsheetId || !googleAccessToken) return Promise.resolve(false);
+  function findOrCreateUserSpreadsheet(forceRecreateIfMissing) {
+    var q = encodeURIComponent("name = 'Cash_Memo_Studio_Database' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+    var checkCachedPromise = (!forceRecreateIfMissing && driveMeta.spreadsheetId)
+      ? verifySpreadsheetExists(driveMeta.spreadsheetId)
+      : Promise.resolve(false);
+
+    return checkCachedPromise.then(function(stillExists) {
+      if (stillExists) return driveMeta.spreadsheetId;
+      if (forceRecreateIfMissing || !stillExists) {
+        driveMeta.spreadsheetId = '';
+        saveBusinessProfileToLocal();
+      }
+      return googleApiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)')
+        .then(function(data) {
+          if (data && Array.isArray(data.files) && data.files.length > 0) {
+            driveMeta.spreadsheetId = data.files[0].id;
+            saveBusinessProfileToLocal();
+            return driveMeta.spreadsheetId;
+          }
+          return createFreshSpreadsheetInDrive();
+        });
+    });
+  }
+
+  function pushDataToUserDriveSheet(memosObj, profileObj, _retriedMissing) {
+    if (!googleAccessToken) {
+      hasPendingDriveSync = true;
+      saveSyncStateToLocal();
+      return Promise.resolve(false);
+    }
+    if (!driveMeta.spreadsheetId) {
+      return findOrCreateUserSpreadsheet(true).then(function() {
+        return pushDataToUserDriveSheet(memosObj, profileObj, true);
+      });
+    }
     var sid = driveMeta.spreadsheetId;
     var rows = [['MemoNo','MemoDate','ClientName','Location','ClientMobile','PaymentStatus','NetTotal','UpdatedAt','PayloadJSON']];
-    Object.values(memosObj).forEach(function(m) {
+    Object.keys(memosObj).forEach(function(k) {
+      if (deletedMemoTombstones[k]) return;
+      var m = memosObj[k];
       if (!m || !m.memoNo) return;
       rows.push([
         String(m.memoNo),
@@ -1937,44 +2008,83 @@ Item-B 5 120"></textarea>
     return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/CashMemos!A1:I5000:clear', {
       method: 'POST',
       body: '{}'
-    }).then(function() {
+    }).then(function(clearRes) {
+      if (clearRes && clearRes.error && (clearRes.error.code === 404 || clearRes.error.status === 'NOT_FOUND')) {
+        throw new Error('SHEET_MISSING');
+      }
       return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/CashMemos!A1?valueInputOption=RAW', {
         method: 'PUT',
         body: JSON.stringify({ values: rows })
       });
-    }).then(function() {
+    }).then(function(putRes) {
+      if (putRes && putRes.error && (putRes.error.code === 404 || putRes.error.status === 'NOT_FOUND')) {
+        throw new Error('SHEET_MISSING');
+      }
       return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
         body: JSON.stringify({ values: settingsRows })
       });
     }).then(function() {
+      hasPendingDriveSync = false;
+      saveSyncStateToLocal();
       sheetConnected = true;
       refreshSavedStatusBadge('idle');
       return true;
+    }).catch(function(err) {
+      if (!_retriedMissing && (err && (err.message === 'SHEET_MISSING' || /not found/i.test(err.message || '')))) {
+        return findOrCreateUserSpreadsheet(true).then(function() {
+          return pushDataToUserDriveSheet(memosObj, profileObj, true);
+        });
+      }
+      hasPendingDriveSync = true;
+      saveSyncStateToLocal();
+      throw err;
     });
   }
 
   function pullDataFromUserDriveSheet() {
     if (!driveMeta.spreadsheetId || !googleAccessToken) return Promise.resolve(false);
     var sid = driveMeta.spreadsheetId;
+    var archiveChanged = false;
     return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values:batchGet?ranges=CashMemos!A2:I5000&ranges=Settings!A2:A2')
       .then(function(res) {
+        if (res && res.error && (res.error.code === 404 || res.error.status === 'NOT_FOUND')) {
+          return findOrCreateUserSpreadsheet(true).then(function() {
+            return pushDataToUserDriveSheet(savedMemos, businessProfile, true);
+          });
+        }
         if (!res || !Array.isArray(res.valueRanges)) return false;
+
+        // If local deletions happened while offline, prune them locally first so deleted items don't resurrect
+        Object.keys(deletedMemoTombstones).forEach(function(delKey) {
+          if (savedMemos[delKey]) {
+            delete savedMemos[delKey];
+            archiveChanged = true;
+          }
+        });
+
         var memoRows = res.valueRanges[0] && res.valueRanges[0].values ? res.valueRanges[0].values : [];
         memoRows.forEach(function(r) {
           var key = String(r[0] || '').trim();
           var jsonStr = String(r[8] || '').trim();
           if (key && jsonStr) {
+            if (deletedMemoTombstones[key]) {
+              archiveChanged = true;
+              return;
+            }
             try {
               var parsed = JSON.parse(jsonStr);
               var localRec = savedMemos[key];
               if (!localRec || String(parsed.updatedAt || '') >= String(localRec.updatedAt || '')) {
                 savedMemos[key] = parsed;
+                archiveChanged = true;
               }
             } catch (e) {}
           }
         });
-        persistArchiveToLocal();
+        if (archiveChanged) {
+          persistArchiveToLocal();
+        }
 
         var setRows = res.valueRanges[1] && res.valueRanges[1].values ? res.valueRanges[1].values : [];
         if (setRows.length && setRows[0][0]) {
@@ -1993,11 +2103,74 @@ Item-B 5 120"></textarea>
       });
   }
 
+  function triggerImmediateCloudSync() {
+    if (!hasValidClientId() || !businessProfile.setupDone) return Promise.resolve(false);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      hasPendingDriveSync = true;
+      saveSyncStateToLocal();
+      return Promise.resolve(false);
+    }
+    if (googleAccessToken) {
+      refreshSavedStatusBadge('syncing');
+      return findOrCreateUserSpreadsheet(false)
+        .then(function() {
+          return pullDataFromUserDriveSheet();
+        })
+        .then(function() {
+          return pushDataToUserDriveSheet(savedMemos, businessProfile);
+        })
+        .then(function() {
+          updateDriveStatusUI();
+          renderAllPages(false);
+          if ($('summaryWorkspace') && !$('summaryWorkspace').hidden) {
+            populateMonthFilterDropdown();
+            renderSummaryWorkspace();
+          }
+          return true;
+        })
+        .catch(function() {
+          hasPendingDriveSync = true;
+          saveSyncStateToLocal();
+          refreshSavedStatusBadge('idle');
+          return false;
+        });
+    }
+    // Silent token attempt if already previously connected in Drive
+    if (driveMeta.spreadsheetId && window.google && google.accounts && google.accounts.oauth2) {
+      return requestGoogleToken('')
+        .then(function() {
+          return findOrCreateUserSpreadsheet(false);
+        })
+        .then(function() {
+          return pullDataFromUserDriveSheet();
+        })
+        .then(function() {
+          return pushDataToUserDriveSheet(savedMemos, businessProfile);
+        })
+        .then(function() {
+          updateDriveStatusUI();
+          renderAllPages(false);
+          if ($('summaryWorkspace') && !$('summaryWorkspace').hidden) {
+            populateMonthFilterDropdown();
+            renderSummaryWorkspace();
+          }
+          return true;
+        })
+        .catch(function() {
+          hasPendingDriveSync = true;
+          saveSyncStateToLocal();
+          refreshSavedStatusBadge('idle');
+          return false;
+        });
+    }
+    return Promise.resolve(false);
+  }
+
   function connectAndSyncUserDrive(interactive) {
     refreshSavedStatusBadge('syncing');
     return requestGoogleToken(interactive ? 'consent' : '')
       .then(function() {
-        return findOrCreateUserSpreadsheet();
+        return findOrCreateUserSpreadsheet(false);
       })
       .then(function() {
         return pullDataFromUserDriveSheet();
@@ -2578,16 +2751,21 @@ Item-B 5 120"></textarea>
       updatedAt: new Date().toISOString()
     };
 
+    clearMemoTombstone(memoNo);
     savedMemos[memoNo] = snapshot;
     activeSavedKey = memoNo;
     hasUnsavedChanges = false;
+    hasPendingDriveSync = true;
+    saveSyncStateToLocal();
     persistArchiveToLocal();
     updateEditingModeUI();
     if (!$('summaryWorkspace').hidden) renderSummaryWorkspace();
 
-    if (syncRemote && driveMeta.spreadsheetId && googleAccessToken) {
+    if (syncRemote && googleAccessToken) {
       refreshSavedStatusBadge('syncing');
-      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {
+      findOrCreateUserSpreadsheet(false).then(function() {
+        return pushDataToUserDriveSheet(savedMemos, businessProfile);
+      }).catch(function() {
         refreshSavedStatusBadge('idle');
       });
     } else {
@@ -2672,10 +2850,20 @@ Item-B 5 120"></textarea>
 
   function deleteSavedMemoByNo(no) {
     if (!no || !savedMemos[no]) return;
-    if (!confirm('Delete saved khata ' + no + '?')) return;
+    var rec = savedMemos[no];
+    var partyName = rec && String(rec.clientName || '').trim() ? ' (' + String(rec.clientName || '').trim() + ')' : '';
+    var netAmt = rec && Number.isFinite(Number(rec.netTotal)) ? ' • ₹' + money(rec.netTotal) : '';
+    var confirmMsg =
+      '⚠️ CONFIRM DELETE KHATA\n' +
+      'Memo No: ' + no + partyName + netAmt + '\n\n' +
+      'Kya aap pakka is khata/memo ko delete karna chahte hain?\n' +
+      '• Ye local storage se hatega aur Google Drive Sheet se bhi sync/delete hoga.\n' +
+      '• Delete karne se pehle aap Settings -> Export JSON Backup se backup le sakte hain.';
+    if (!confirm(confirmMsg)) return;
     clearTimeout(saveTimer);
     hasUnsavedChanges = false;
     var wasActive = activeSavedKey === no;
+    markMemoDeletedTombstone(no);
     delete savedMemos[no];
     persistArchiveToLocal();
 
@@ -2688,10 +2876,16 @@ Item-B 5 120"></textarea>
       populateMonthFilterDropdown();
       renderSummaryWorkspace();
     }
-    if (driveMeta.spreadsheetId && googleAccessToken) {
-      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+    if (googleAccessToken) {
+      refreshSavedStatusBadge('syncing');
+      findOrCreateUserSpreadsheet(false).then(function() {
+        return pushDataToUserDriveSheet(savedMemos, businessProfile);
+      }).catch(function() {
+        refreshSavedStatusBadge('idle');
+      });
+    } else {
+      refreshSavedStatusBadge('idle');
     }
-    refreshSavedStatusBadge('idle');
   }
 
   function parseBulkLines() {
@@ -3499,6 +3693,16 @@ Item-B 5 120"></textarea>
     var ro = new ResizeObserver(function() { fitPreviewSheets(true); });
     ro.observe($('pagesContainer'));
   }
+  loadSyncStateFromLocal();
+  window.addEventListener('online', function() {
+    triggerImmediateCloudSync();
+  });
+  setTimeout(function() {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      triggerImmediateCloudSync();
+    }
+  }, 900);
+
   requestAnimationFrame(function() { fitPreviewSheets(true); });
   setTimeout(function() { fitPreviewSheets(true); }, 250);
 })();
