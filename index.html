@@ -1927,25 +1927,16 @@ Item-B 5 120"></textarea>
 
       <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
 
-      <div class="section-title" style="margin-bottom:8px">
-        <span>🔑 License Status &amp; Seller Access Control</span>
-        <span class="badge-pill" id="settingsLicenseStatusPill" style="background:#d97706">7-Day Trial</span>
-      </div>
-      <div class="pin-bar" style="margin-top:0;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-        <span id="settingsLicenseDetailTxt">Trial Active</span>
-        <button type="button" id="openActivateModalBtn" style="background:#15803d;color:#fff;border-color:#15803d">🔑 Enter Access Code</button>
-      </div>
-      <div class="two">
-        <div class="field">
-          <label for="setSellerWaNumber">Seller WhatsApp Number</label>
-          <input id="setSellerWaNumber" type="tel" placeholder="919408200297">
+      <div id="settingsLicenseSection">
+        <div class="section-title" style="margin-bottom:8px">
+          <span>🔑 License &amp; Trial Status</span>
+          <span class="badge-pill" id="settingsLicenseStatusPill" style="background:#d97706">7-Day Trial</span>
         </div>
-        <div class="field">
-          <label for="setSellerUpiId">Seller ₹500 UPI ID</label>
-          <input id="setSellerUpiId" type="text" placeholder="bastawala@kotakbank">
+        <div class="pin-bar" style="margin-top:0;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <span id="settingsLicenseDetailTxt">Trial Active</span>
+          <button type="button" id="openActivateModalBtn" style="background:#15803d;color:#fff;border-color:#15803d">🔑 Enter Access Code</button>
         </div>
       </div>
-      <button type="button" class="btn btn-secondary" id="saveSellerContactBtn" style="margin-bottom:10px">💾 Save Seller WhatsApp &amp; ₹500 QR</button>
 
       <div class="field" style="margin-top:10px">
         <label for="signatureUpload">Authorized Signature Image</label>
@@ -2086,6 +2077,9 @@ window.__loadQrFallback = function() {
     var setPill = $('settingsLicenseStatusPill');
     var setTxt = $('settingsLicenseDetailTxt');
 
+    if ($('settingsLicenseSection')) {
+      $('settingsLicenseSection').hidden = (info.status === 'activated');
+    }
     if (info.status === 'activated') {
       if (navPill) {
         navPill.textContent = '✅ Lifetime Pro Active';
@@ -2197,6 +2191,25 @@ window.__loadQrFallback = function() {
     return '+' + digits;
   }
 
+  var _encodeQrMatrix=(function(){
+    var GF_EXP=new Uint8Array(512),GF_LOG=new Uint8Array(256),v=1;
+    for(var i=0;i<255;i++){GF_EXP[i]=v;GF_LOG[v]=i;v<<=1;if(v&256)v^=285;}
+    for(var i=255;i<512;i++)GF_EXP[i]=GF_EXP[i-255];
+    function gfMul(a,b){return(a===0||b===0)?0:GF_EXP[(GF_LOG[a]+GF_LOG[b])%255];}
+    function rsGen(ecLen){var p=[1];for(var i=0;i<ecLen;i++){var nx=new Array(p.length+1).fill(0);for(var j=0;j<p.length;j++){nx[j]^=p[j];nx[j+1]^=gfMul(p[j],GF_EXP[i]);}p=nx;}return p;}
+    function rsEnc(data,ecLen){var g=rsGen(ecLen),m=data.slice();for(var i=0;i<ecLen;i++)m.push(0);for(var i=0;i<data.length;i++){var f=m[i];if(f!==0)for(var j=1;j<g.length;j++)m[i+j]^=gfMul(g[j],f);}return m.slice(data.length);}
+    var VER_INFO=[null,[1,26,7,1,[]],[2,44,10,1,[6,18]],[3,70,15,1,[6,22]],[4,100,20,1,[6,26]],[5,134,26,1,[6,30]],[6,172,18,2,[6,34]],[7,196,20,2,[6,22,38]],[8,242,24,2,[6,24,42]],[9,292,30,2,[6,26,46]],[10,346,18,4,[6,28,50]]];
+    function cap(ver){var info=VER_INFO[ver],dc=info[1]-info[2]*info[3],cb=ver<=9?8:16;return Math.floor((dc*8-4-cb)/8);}
+    function dataCw(bytes,ver){var info=VER_INFO[ver],dc=info[1]-info[2]*info[3],cb=ver<=9?8:16,bits=[];function pb(val,ln){for(var i=ln-1;i>=0;i--)bits.push((val>>i)&1);}pb(4,4);pb(bytes.length,cb);for(var i=0;i<bytes.length;i++)pb(bytes[i],8);var tm=Math.min(4,dc*8-bits.length);if(tm>0)pb(0,tm);while(bits.length%8!==0)bits.push(0);var cw=[];for(var i=0;i<bits.length;i+=8){var b=0;for(var j=0;j<8;j++)b=(b<<1)|bits[i+j];cw.push(b);}var pads=[236,17],pi=0;while(cw.length<dc){cw.push(pads[pi%2]);pi++;}return cw;}
+    function interleave(cw,ver){var info=VER_INFO[ver],ecLen=info[2],nb=info[3],sl=Math.floor(cw.length/nb),lc=cw.length%nb,blks=[],ecBlks=[],off=0;for(var b=0;b<nb;b++){var ln=sl+(b>=nb-lc?1:0),blk=cw.slice(off,off+ln);off+=ln;blks.push(blk);ecBlks.push(rsEnc(blk,ecLen));}var fcw=[],mdl=sl+(lc>0?1:0);for(var i=0;i<mdl;i++)for(var b=0;b<nb;b++)if(i<blks[b].length)fcw.push(blks[b][i]);for(var i=0;i<ecLen;i++)for(var b=0;b<nb;b++)fcw.push(ecBlks[b][i]);var st=[];for(var i=0;i<fcw.length;i++)for(var bit=7;bit>=0;bit--)st.push((fcw[i]>>bit)&1);var rb=[0,0,7,7,7,0,0,0,0,0,2][ver]||0;for(var r=0;r<rb;r++)st.push(0);return st;}
+    function matrix(ver){var sz=ver*4+17,g=Array.from({length:sz},function(){return new Array(sz).fill(null);}),lk=Array.from({length:sz},function(){return new Array(sz).fill(false);});function pf(r0,c0){for(var r=-1;r<=7;r++)for(var c=-1;c<=7;c++){var rr=r0+r,cc=c0+c;if(rr>=0&&rr<sz&&cc>=0&&cc<sz){var dk=(r>=0&&r<=6&&(c===0||c===6))||(c>=0&&c<=6&&(r===0||r===6))||(r>=2&&r<=4&&c>=2&&c<=4);g[rr][cc]=dk?1:0;lk[rr][cc]=true;}}}pf(0,0);pf(0,sz-7);pf(sz-7,0);for(var i=8;i<sz-8;i++){var t=(i%2===0)?1:0;if(!lk[6][i]){g[6][i]=t;lk[6][i]=true;}if(!lk[i][6]){g[i][6]=t;lk[i][6]=true;}}var ctr=VER_INFO[ver][4];for(var i=0;i<ctr.length;i++)for(var j=0;j<ctr.length;j++){var cr=ctr[i],cc=ctr[j];if(lk[cr][cc])continue;for(var dr=-2;dr<=2;dr++)for(var dc=-2;dc<=2;dc++){g[cr+dr][cc+dc]=(Math.abs(dr)===2||Math.abs(dc)===2||(dr===0&&dc===0))?1:0;lk[cr+dr][cc+dc]=true;}}g[sz-8][8]=1;lk[sz-8][8]=true;for(var i=0;i<9;i++){if(i<sz){lk[8][i]=true;lk[i][8]=true;}}for(var i=0;i<8;i++){lk[8][sz-1-i]=true;lk[sz-1-i][8]=true;}return{sz:sz,g:g,lk:lk};}
+    function place(m,st){var sz=m.sz,g=m.g,lk=m.lk,idx=0,up=true;for(var col=sz-1;col>0;col-=2){if(col===6)col=5;var row=up?sz-1:0;while(true){for(var dc=0;dc<2;dc++){var c=col-dc;if(!lk[row][c])g[row][c]=idx<st.length?st[idx++]:0;}row+=up?-1:1;if(row<0||row>=sz)break;}up=!up;}}
+    function mask(m,id){var sz=m.sz,g=m.g,lk=m.lk,out=Array.from({length:sz},function(_,r){return g[r].slice();});for(var r=0;r<sz;r++)for(var c=0;c<sz;c++){if(lk[r][c])continue;var ok=false;if(id===0)ok=((r+c)%2===0);else if(id===1)ok=(r%2===0);else if(id===2)ok=(c%3===0);else if(id===3)ok=((r+c)%3===0);else if(id===4)ok=((Math.floor(r/2)+Math.floor(c/3))%2===0);else if(id===5)ok=(((r*c)%2)+((r*c)%3)===0);else if(id===6)ok=((((r*c)%2)+((r*c)%3))%2===0);else ok=((((r+c)%2)+((r*c)%3))%2===0);if(ok)out[r][c]^=1;}return out;}
+    function pen(g){var n=g.length,sc=0;for(var r=0;r<n;r++){var rn=1;for(var c=1;c<n;c++)if(g[r][c]===g[r][c-1])rn++;else{if(rn>=5)sc+=3+(rn-5);rn=1;}if(rn>=5)sc+=3+(rn-5);}for(var c=0;c<n;c++){var rn=1;for(var r=1;r<n;r++)if(g[r][c]===g[r-1][c])rn++;else{if(rn>=5)sc+=3+(rn-5);rn=1;}if(rn>=5)sc+=3+(rn-5);}for(var r=0;r<n-1;r++)for(var c=0;c<n-1;c++){var v=g[r][c];if(v===g[r][c+1]&&v===g[r+1][c]&&v===g[r+1][c+1])sc+=3;}return sc;}
+    function fmt(g,id){var n=g.length,d5=(1<<3)|(id&7),rem=d5<<10,gen=1335;for(var i=14;i>=10;i--)if((rem>>i)&1)rem^=(gen<<(i-10));var f15=((d5<<10)|rem)^21522;for(var i=0;i<15;i++){var bt=(f15>>(14-i))&1;if(i<6)g[8][i]=bt;else if(i===6)g[8][7]=bt;else if(i===7)g[8][8]=bt;else if(i===8)g[7][8]=bt;else g[14-i][8]=bt;if(i<8)g[n-1-i][8]=bt;else g[8][n-15+i]=bt;}}
+    return function(text,scale){var bytes=Array.from(new TextEncoder().encode(String(text)));var ver=1;while(ver<=10&&cap(ver)<bytes.length)ver++;var cw=dataCw(bytes.slice(0,cap(ver)),ver),st=interleave(cw,ver),base=matrix(ver);place(base,st);var bg=null,bs=Infinity;for(var m=0;m<8;m++){var mk=mask(base,m);fmt(mk,m);var s=pen(mk);if(s<bs){bs=s;bg=mk;}}var sc=scale||8,q=3,n=bg.length,cvs=document.createElement('canvas');cvs.width=(n+q*2)*sc;cvs.height=(n+q*2)*sc;var ctx=cvs.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cvs.width,cvs.height);ctx.fillStyle='#081b33';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(bg[r][c])ctx.fillRect((c+q)*sc,(r+q)*sc,sc,sc);return cvs.toDataURL('image/png');};
+  })();
+
   function renderSellerWizardSupport() {
     var waDigits = String(sellerContactConfig.whatsappNumber || '').replace(/\D/g, '');
     if (waDigits.length === 10) waDigits = '91' + waDigits;
@@ -2229,13 +2242,14 @@ window.__loadQrFallback = function() {
     var lockQrImg = $('lockSellerQrImg');
     var upi = String(sellerContactConfig.upiId || '').trim();
     if ((qrImg || lockQrImg) && upi) {
+      var amt = Number(sellerContactConfig.amountInr || 500) || 500;
+      var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
+        '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
+        '&am=' + amt.toFixed(2) +
+        '&tn=' + encodeURIComponent('CASHMEMO500') +
+        '&cu=INR';
+      var qrDataUrl = '';
       if (typeof window.qrcode === 'function') {
-        var amt = Number(sellerContactConfig.amountInr || 500) || 500;
-        var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
-          '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
-          '&am=' + amt.toFixed(2) +
-          '&tn=' + encodeURIComponent('CASHMEMO500') +
-          '&cu=INR';
         var qr = window.qrcode(0, 'L');
         qr.addData(upiUri);
         qr.make();
@@ -2253,25 +2267,16 @@ window.__loadQrFallback = function() {
             if (qr.isDark(r, c)) ctx.fillRect(c * sc, r * sc, sc, sc);
           }
         }
-        var qrDataUrl = cvs.toDataURL('image/png');
-        if (qrImg) qrImg.src = qrDataUrl;
-        if (lockQrImg) lockQrImg.src = qrDataUrl;
+        qrDataUrl = cvs.toDataURL('image/png');
       } else {
-        var qrAttempts = 0;
-        var qrTimer = setInterval(function() {
-          qrAttempts++;
-          if (typeof window.qrcode === 'function') {
-            clearInterval(qrTimer);
-            renderSellerWizardSupport();
-          } else if (qrAttempts >= 12) {
-            clearInterval(qrTimer);
-          }
-        }, 400);
+        qrDataUrl = _encodeQrMatrix(upiUri, 8);
       }
+      if (qrImg) qrImg.src = qrDataUrl;
+      if (lockQrImg) lockQrImg.src = qrDataUrl;
     }
 
-    if ($('setSellerWaNumber')) $('setSellerWaNumber').value = sellerContactConfig.whatsappNumber || '';
-    if ($('setSellerUpiId')) $('setSellerUpiId').value = sellerContactConfig.upiId || '';
+    
+    
   }
 
   var $ = function(id) { return document.getElementById(id); };
@@ -4247,17 +4252,7 @@ window.__loadQrFallback = function() {
       .finally(function() { btn.disabled = false; btn.textContent = oldText; });
   });
 
-  if ($('saveSellerContactBtn')) {
-    $('saveSellerContactBtn').addEventListener('click', function() {
-      var waVal = ($('setSellerWaNumber').value || '').trim();
-      var upiVal = ($('setSellerUpiId').value || '').trim();
-      if (waVal) sellerContactConfig.whatsappNumber = waVal;
-      if (upiVal) sellerContactConfig.upiId = upiVal;
-      saveSellerContactConfig();
-      renderSellerWizardSupport();
-      alert('✅ Seller WhatsApp number & ₹500 QR scanner updated!');
-    });
-  }
+
 
   /* ================= INIT ================= */
   loadSellerContactConfig();
