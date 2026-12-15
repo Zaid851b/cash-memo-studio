@@ -1,0 +1,9 @@
+{
+  "name": "Cash Memo Studio",
+  "short_name": "CashMemo",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#eef2f7",
+  "theme_color": "#081b33",
+  "icons": []
+}

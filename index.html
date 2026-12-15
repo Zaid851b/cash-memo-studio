@@ -1,0 +1,3507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<title>Cash Memo Studio — Smart Billing & Khata Cloud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+
+:root{
+  --navy:#081b33;
+  --navy-mid:#102c52;
+  --gold:#c59b27;
+  --gold-light:#f8f3e3;
+  --gold-border:#e2ca84;
+  --slate-bg:#f4f7fb;
+  --sub-bg:#e9eff7;
+  --line:#b8c5d6;
+  --ink:#0f172a;
+  --muted:#475569;
+
+  /* Modern Studio Shell Tokens */
+  --shell-bg:#eef2f7;
+  --shell-top:#091122;
+  --shell-top-2:#121f3d;
+  --accent-indigo:#2563eb;
+  --accent-amber:#d97706;
+  --card-glass:rgba(255,255,255,0.92);
+  --card-border:rgba(203,213,225,0.85);
+  --shadow-soft:0 10px 30px -5px rgba(15,23,42,0.08), 0 4px 10px -4px rgba(15,23,42,0.04);
+  --shadow-glow:0 14px 36px -6px rgba(37,99,235,0.18);
+  --radius-xl:18px;
+  --radius-lg:14px;
+  --radius-md:10px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(37,99,235,0.09), transparent 36%),
+    radial-gradient(circle at 88% 8%, rgba(197,155,39,0.11), transparent 34%),
+    var(--shell-bg);
+  color:var(--ink);
+  font-family:'Inter',Arial,sans-serif;
+  overscroll-behavior-x:none;
+  min-height:100vh;
+}
+
+/* ================= KEYFRAME ANIMATIONS ================= */
+@keyframes tabFadeSlide{
+  0%{opacity:0;transform:translateY(10px) scale(0.992)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes pulseDot{
+  0%,100%{transform:scale(1);opacity:1}
+  50%{transform:scale(1.35);opacity:.65}
+}
+@keyframes shimmerAmber{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+@keyframes popIn{
+  0%{opacity:0;transform:scale(0.94) translateY(8px)}
+  100%{opacity:1;transform:scale(1) translateY(0)}
+}
+
+/* ================= MODERN GLASS HEADER & SEGMENTED PILL TABS ================= */
+.workspace-nav{
+  background:linear-gradient(135deg, var(--shell-top) 0%, var(--shell-top-2) 100%);
+  border-bottom:1px solid rgba(255,255,255,0.12);
+  padding:12px 16px 14px;
+  position:sticky;
+  top:0;
+  z-index:100;
+  box-shadow:0 12px 32px rgba(9,17,34,0.28);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  transition:all .25s ease;
+}
+.workspace-nav::after{
+  content:'';
+  position:absolute;
+  left:0;right:0;bottom:0;height:3px;
+  background:linear-gradient(90deg, #c59b27 0%, #f59e0b 50%, #3b82f6 100%);
+}
+.workspace-nav.is-editing-nav::after{
+  background:linear-gradient(90deg, #f59e0b 0%, #ef4444 50%, #f59e0b 100%);
+  background-size:200% 200%;
+  animation:shimmerAmber 3s ease infinite;
+}
+.workspace-nav-inner{
+  max-width:1300px;
+  margin:0 auto;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.ws-brand{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  color:#fff;
+}
+.ws-logo-badge{
+  width:38px;
+  height:38px;
+  border-radius:11px;
+  background:linear-gradient(135deg, #c59b27 0%, #eab308 100%);
+  color:#081b33;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-weight:800;
+  font-size:16px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:0 4px 14px rgba(197,155,39,0.4);
+  flex:none;
+}
+.ws-brand-title{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:15.5px;
+  font-weight:800;
+  letter-spacing:.35px;
+  line-height:1.15;
+}
+.ws-brand-sub{
+  font-size:11px;
+  color:#94a3b8;
+  font-weight:600;
+  margin-top:2px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.ws-live-dot{
+  width:7px;height:7px;border-radius:99px;background:#22c55e;
+  display:inline-block;
+  animation:pulseDot 2s infinite;
+}
+
+/* Single-Row Sleek Segmented Control (Fixes the wrapped Settings pill on mobile!) */
+.ws-tabs{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:4px;
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.12);
+  padding:4px;
+  border-radius:13px;
+  backdrop-filter:blur(8px);
+}
+@media(max-width:720px){
+  .workspace-nav-inner{flex-direction:column;align-items:stretch;gap:10px}
+  .ws-tabs{width:100%}
+}
+.ws-tab-btn{
+  border:0;
+  background:transparent;
+  color:#cbd5e1;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12.5px;
+  font-weight:700;
+  padding:8px 10px;
+  border-radius:9px;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  transition:all .22s cubic-bezier(.22,1,.36,1);
+  white-space:nowrap;
+}
+.ws-tab-btn:hover{color:#fff;background:rgba(255,255,255,.07)}
+.ws-tab-btn.active{
+  background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color:#081b33;
+  box-shadow:0 4px 12px rgba(0,0,0,.24);
+  transform:translateY(-0.5px);
+}
+.swipe-hint-bar{
+  display:none;
+  background:linear-gradient(90deg, rgba(37,99,235,0.08), rgba(197,155,39,0.1), rgba(37,99,235,0.08));
+  color:#1e3a8a;
+  font-size:11px;
+  font-weight:700;
+  text-align:center;
+  padding:5px 10px;
+  border-bottom:1px solid rgba(191,219,254,0.8);
+  letter-spacing:.2px;
+}
+@media(max-width:900px){
+  .swipe-hint-bar{display:block}
+}
+
+/* ================= EDITING MODE BANNER ================= */
+.edit-mode-banner{
+  background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);
+  border:1.5px solid #f59e0b;
+  border-left:5px solid #d97706;
+  border-radius:12px;
+  padding:11px 13px;
+  margin-bottom:14px;
+  box-shadow:0 8px 20px rgba(217,119,6,.15);
+  animation:popIn .25s ease;
+}
+.edit-mode-banner[hidden]{display:none!important}
+.edit-mode-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.edit-mode-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  background:linear-gradient(135deg,#d97706,#b45309);
+  color:#fff;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:10.5px;
+  font-weight:800;
+  padding:3px 10px;
+  border-radius:99px;
+  letter-spacing:.5px;
+  text-transform:uppercase;
+}
+.edit-mode-title{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:13.5px;
+  font-weight:800;
+  color:#78350f;
+  margin-top:6px;
+}
+.edit-mode-sub{
+  font-size:11.5px;
+  color:#92400e;
+  margin-top:2px;
+  line-height:1.35;
+}
+.btn-new-khata{
+  background:linear-gradient(135deg,#081b33,#1e3a8a);
+  color:#fff;
+  border:0;
+  border-radius:8px;
+  padding:7px 12px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12px;
+  font-weight:800;
+  cursor:pointer;
+  white-space:nowrap;
+  box-shadow:0 4px 12px rgba(8,27,51,.22);
+  transition:transform .15s ease, filter .15s ease;
+}
+.btn-new-khata:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-new-khata:active{transform:scale(0.97)}
+
+/* ================= MAIN EDITOR WORKSPACE ================= */
+.app{
+  max-width:1300px;
+  margin:18px auto 34px;
+  padding:0 18px;
+  display:grid;
+  grid-template-columns:400px minmax(0,1fr);
+  gap:24px;
+  align-items:start;
+  animation:tabFadeSlide .28s cubic-bezier(.22,1,.36,1);
+}
+.app[hidden]{display:none!important}
+
+.controls{
+  background:var(--card-glass);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius-xl);
+  padding:18px;
+  box-shadow:var(--shadow-soft);
+  position:sticky;
+  top:76px;
+  max-height:calc(100vh - 92px);
+  overflow-y:auto;
+  transition:border-color .25s ease,box-shadow .25s ease;
+}
+.controls.is-editing-panel{
+  border:2px solid #f59e0b;
+  box-shadow:0 14px 36px rgba(217,119,6,.18);
+}
+.controls h2{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:19px;
+  color:var(--navy);
+  margin:0;
+  font-weight:800;
+  letter-spacing:-0.2px;
+}
+.hint{font-size:12px;color:#64748b;margin:4px 0 14px;line-height:1.4}
+
+/* Grouped Sub-Cards inside Editor for Modern Visual Hierarchy */
+.editor-card-group{
+  background:#ffffff;
+  border:1px solid #e2e8f0;
+  border-radius:var(--radius-lg);
+  padding:13px;
+  margin-bottom:13px;
+  box-shadow:0 2px 8px rgba(15,23,42,0.03);
+  transition:border-color .2s ease, box-shadow .2s ease;
+}
+.editor-card-group:focus-within{
+  border-color:#93c5fd;
+  box-shadow:0 4px 14px rgba(37,99,235,0.07);
+}
+
+.field{margin-bottom:10px}
+.field:last-child{margin-bottom:0}
+label{
+  display:block;
+  font-size:11.5px;
+  font-weight:700;
+  color:#475569;
+  margin-bottom:4px;
+  letter-spacing:.15px;
+}
+input[type=text],input[type=tel],input[type=number],input[type=password],input[type=file],textarea,select{
+  width:100%;
+  border:1.5px solid #dbe4ef;
+  border-radius:9px;
+  padding:9px 11px;
+  font:500 14px 'Inter',Arial,sans-serif;
+  color:var(--ink);
+  background:#f8fafc;
+  transition:all .18s ease;
+}
+input:hover,textarea:hover,select:hover{
+  background:#ffffff;
+  border-color:#cbd5e1;
+}
+input:focus,textarea:focus,select:focus{
+  outline:none;
+  background:#ffffff;
+  border-color:#2563eb;
+  box-shadow:0 0 0 3.5px rgba(37,99,235,0.14);
+}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.inv-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+
+.mini-btn{
+  border:0;
+  background:linear-gradient(135deg,#081b33 0%,#1e3a8a 100%);
+  color:#fff;
+  border-radius:9px;
+  padding:0 14px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12.5px;
+  font-weight:800;
+  cursor:pointer;
+  white-space:nowrap;
+  letter-spacing:.3px;
+  box-shadow:0 4px 12px rgba(8,27,51,.18);
+  transition:transform .15s ease, filter .15s ease;
+}
+.mini-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.mini-btn:active{transform:scale(0.97)}
+
+.section-title{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:13px;
+  font-weight:800;
+  color:var(--navy);
+  padding:0 0 8px;
+  margin:0 0 10px;
+  border-bottom:1px solid #f1f5f9;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+}
+.badge-pill{
+  background:var(--navy);
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+  padding:3px 10px;
+  border-radius:99px;
+  white-space:nowrap;
+  box-shadow:0 2px 6px rgba(8,27,51,.12);
+}
+.badge-pill.saved{background:linear-gradient(135deg,#16a34a,#15803d)}
+.badge-pill.syncing{background:linear-gradient(135deg,#d97706,#b45309)}
+.badge-pill.offline{background:#475569}
+.badge-pill.locked{background:#dc2626}
+.badge-pill.editing{background:#d97706}
+
+.item-editor{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 54px 90px 34px;
+  gap:6px;
+  margin-bottom:8px;
+  align-items:center;
+  animation:popIn .18s ease;
+}
+.item-editor input{
+  height:40px;
+  padding:8px 9px;
+  font-size:14px;
+  font-weight:600;
+  border-radius:8px;
+}
+.item-editor input[data-f="qty"]{
+  text-align:center;
+  padding:8px 4px;
+}
+.remove{
+  height:40px;
+  border:1px solid #fecdd3;
+  background:#fff1f2;
+  color:#e11d48;
+  border-radius:8px;
+  font-size:16px;
+  font-weight:800;
+  cursor:pointer;
+  transition:all .15s ease;
+}
+.remove:hover{background:#ffe4e6;transform:scale(1.04)}
+.remove:active{transform:scale(0.95)}
+
+/* Modern Tactile Buttons */
+.btn{
+  width:100%;
+  border:0;
+  border-radius:10px;
+  padding:11px 14px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-weight:700;
+  font-size:13px;
+  cursor:pointer;
+  transition:transform .15s ease, box-shadow .18s ease, filter .15s ease;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.03)}
+.btn:active{transform:scale(0.98)}
+.btn:disabled{opacity:.65;cursor:not-allowed;transform:none}
+
+.btn-whatsapp{
+  background:linear-gradient(135deg,#22c55e 0%,#15803d 100%);
+  color:#fff;
+  margin-top:6px;
+  box-shadow:0 8px 20px rgba(22,163,74,.28);
+  font-size:13.5px;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#081b33 0%,#1e3a8a 100%);
+  color:#fff;
+  margin-top:8px;
+  box-shadow:0 6px 16px rgba(8,27,51,.2);
+}
+.btn-amber{
+  background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);
+  color:#fff;
+  margin-top:8px;
+  box-shadow:0 6px 16px rgba(217,119,6,.24);
+}
+.btn-secondary{
+  background:#f1f5f9;
+  color:var(--navy);
+  border:1px solid #cbd5e1;
+}
+.btn-secondary:hover{background:#e2e8f0}
+.btn-outline{
+  background:#ffffff;
+  color:var(--navy);
+  border:1.5px solid #cbd5e1;
+  margin-top:8px;
+}
+.btn-outline:hover{border-color:var(--navy);background:#f8fafc}
+.btn-ghost{
+  background:#ffffff;
+  color:#475569;
+  border:1px solid #cbd5e1;
+  padding:8px 10px;
+  font-size:12px;
+  margin-top:6px;
+}
+.btn-bulk-add{
+  background:var(--navy);
+  color:#fff;
+  padding:8px 10px;
+  font-size:12px;
+  margin-top:6px;
+}
+.btn-sheet-sync{
+  background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);
+  color:#065f46;
+  border:1px solid #6ee7b7;
+  padding:9px 12px;
+  font-size:12.5px;
+  margin-top:6px;
+}
+
+.file-note{font-size:11px;color:#64748b;margin-top:4px;line-height:1.35}
+.check-row{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#334155;cursor:pointer;margin-bottom:6px}
+.check-row input{width:auto;margin:0;accent-color:#2563eb}
+.bulk-box{
+  background:#f8fafc;
+  border:1.5px dashed #cbd5e1;
+  border-radius:10px;
+  padding:9px;
+  margin-top:10px;
+}
+.bulk-box textarea{font-size:13px;resize:vertical;min-height:54px;background:#fff}
+
+/* ================= WORKSPACE 2: KHATA SUMMARY & LEDGER ================= */
+.summary-workspace{
+  max-width:1300px;
+  margin:18px auto 38px;
+  padding:0 18px;
+  animation:tabFadeSlide .28s cubic-bezier(.22,1,.36,1);
+}
+.summary-workspace[hidden]{display:none!important}
+.sw-card{
+  background:var(--card-glass);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius-xl);
+  padding:18px;
+  box-shadow:var(--shadow-soft);
+  margin-bottom:18px;
+}
+.sw-top-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:14px;
+}
+.sw-top-bar h2{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:20px;
+  font-weight:800;
+  color:var(--navy);
+  margin:0;
+}
+.sw-top-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.sw-controls-grid{
+  display:grid;
+  grid-template-columns:2fr 1fr 1fr 1fr;
+  gap:10px;
+  align-items:end;
+}
+.search-input-wrap{
+  position:relative;
+}
+.search-input-wrap input{
+  padding-right:34px;
+}
+.search-reset-btn{
+  position:absolute;
+  right:8px;
+  top:50%;
+  transform:translateY(-50%);
+  border:0;
+  background:#e2e8f0;
+  color:#334155;
+  border-radius:99px;
+  width:22px;
+  height:22px;
+  font-size:14px;
+  font-weight:800;
+  line-height:1;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  transition:background .15s ease;
+}
+.search-reset-btn:hover{background:#cbd5e1}
+
+/* Gradient KPI Cards with Hover Lift */
+.kpi-strip{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:13px;
+  margin-bottom:18px;
+}
+.kpi-box{
+  background:#ffffff;
+  border:1px solid #e2e8f0;
+  border-top:4px solid var(--navy);
+  border-radius:15px;
+  padding:15px 16px;
+  box-shadow:var(--shadow-soft);
+  transition:transform .2s ease, box-shadow .2s ease;
+}
+.kpi-box:hover{
+  transform:translateY(-2px);
+  box-shadow:0 14px 28px -6px rgba(15,23,42,0.12);
+}
+.kpi-box.gold{border-top-color:var(--gold);background:linear-gradient(180deg,#fffdf7 0%,#ffffff 100%)}
+.kpi-box.green{border-top-color:#16a34a;background:linear-gradient(180deg,#f7fef9 0%,#ffffff 100%)}
+.kpi-box.red{border-top-color:#dc2626;background:linear-gradient(180deg,#fef8f8 0%,#ffffff 100%)}
+.kpi-lbl{font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.6px}
+.kpi-num{font-family:'Plus Jakarta Sans',sans-serif;font-size:23px;font-weight:800;color:var(--navy);margin-top:5px}
+.kpi-sub{font-size:11.5px;color:#64748b;margin-top:3px;font-weight:500}
+
+.sw-main-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  gap:18px;
+  align-items:start;
+}
+.ledger-table-wrap{
+  overflow-x:auto;
+  border:1px solid #e2e8f0;
+  border-radius:12px;
+  background:#fff;
+}
+table.ledger-tbl{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  background:#fff;
+}
+table.ledger-tbl th{
+  background:linear-gradient(135deg,#081b33 0%,#102c52 100%);
+  color:#fff;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12px;
+  font-weight:700;
+  text-align:left;
+  padding:11px 12px;
+  white-space:nowrap;
+  border-bottom:2.5px solid var(--gold);
+}
+table.ledger-tbl td{
+  padding:11px 12px;
+  border-bottom:1px solid #f1f5f9;
+  vertical-align:middle;
+  transition:background .15s ease;
+}
+table.ledger-tbl tr:hover td{background:#f8fafc}
+table.ledger-tbl tr.active-ledger-row td{background:#fffbeb}
+.status-chip{
+  display:inline-block;
+  padding:3px 9px;
+  border-radius:99px;
+  font-size:10.5px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.3px;
+}
+.status-chip.paid{background:#dcfce7;color:#15803d}
+.status-chip.unpaid{background:#fee2e2;color:#b91c1c}
+.status-chip.partial{background:#fef3c7;color:#b45309}
+.status-chip.none{background:#f1f5f9;color:#475569}
+.tbl-btn-group{display:flex;gap:6px;white-space:nowrap}
+.tbl-btn{
+  border:1px solid #cbd5e1;
+  background:#fff;
+  color:var(--navy);
+  border-radius:7px;
+  padding:5px 10px;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  transition:all .15s ease;
+}
+.tbl-btn:hover{background:#f1f5f9;transform:translateY(-1px)}
+.tbl-btn.edit{
+  background:linear-gradient(135deg,#081b33,#1e3a8a);
+  color:#fff;
+  border-color:transparent;
+}
+.tbl-btn.del{
+  background:#fff1f2;
+  color:#e11d48;
+  border-color:#fecdd3;
+}
+.tbl-btn.del:hover{background:#ffe4e6}
+
+/* Inline Memo Reader Drawer inside Summary View */
+.reader-panel{
+  background:#fff;
+  border:1.5px solid var(--navy);
+  border-top:4px solid var(--gold);
+  border-radius:16px;
+  padding:16px;
+  position:sticky;
+  top:76px;
+  box-shadow:0 16px 36px rgba(8,27,51,.14);
+  animation:popIn .22s ease;
+}
+.reader-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:8px;
+  border-bottom:1px solid #e2e8f0;
+  padding-bottom:10px;
+  margin-bottom:10px;
+}
+.modal-close{
+  border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;
+  width:30px;height:30px;font-size:18px;font-weight:700;cursor:pointer;line-height:1
+}
+.modal-close:hover{background:#e2e8f0}
+.reader-items-tbl{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12.5px;
+  margin:10px 0;
+}
+.reader-items-tbl th,.reader-items-tbl td{
+  border:1px solid #dbe4ef;
+  padding:6px 8px;
+  text-align:left;
+}
+.reader-items-tbl th{background:#f1f5f9;color:var(--navy);font-weight:700}
+.top-items-list{
+  border:1px solid #e2e8f0;border-radius:11px;overflow:hidden;background:#fff
+}
+.top-item-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12.5px;cursor:pointer;
+  transition:background .15s ease;
+}
+.top-item-row:hover{background:#eff6ff}
+.top-item-row:last-child{border-bottom:none}
+.saved-empty{padding:14px;text-align:center;font-size:12px;color:#64748b}
+
+/* ================= WORKSPACE 3: SETTINGS & BACKUP TAB ================= */
+.settings-workspace{
+  max-width:980px;
+  margin:18px auto 38px;
+  padding:0 18px;
+  animation:tabFadeSlide .28s cubic-bezier(.22,1,.36,1);
+}
+.settings-workspace[hidden]{display:none!important}
+.settings-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+  align-items:start;
+}
+.settings-card{
+  background:var(--card-glass);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius-xl);
+  padding:20px;
+  box-shadow:var(--shadow-soft);
+}
+.settings-card h3{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:16.5px;
+  font-weight:800;
+  color:var(--navy);
+  margin:0 0 4px;
+}
+.sig-preview-box{
+  margin-top:8px;
+  border:1.5px dashed #cbd5e1;
+  border-radius:10px;
+  background:#f8fafc;
+  padding:10px;
+  min-height:74px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.sig-preview-box img{
+  max-height:64px;
+  max-width:100%;
+}
+
+/* ================= PIN MODAL OVERLAY ================= */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(8,27,51,.82);backdrop-filter:blur(6px);
+  z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px
+}
+.modal-overlay[hidden]{display:none!important}
+.pin-card{
+  background:#fff;border:1px solid #cfd9e6;border-top:4px solid var(--gold);
+  border-radius:18px;padding:24px;max-width:360px;width:100%;
+  box-shadow:0 24px 56px rgba(8,27,51,.35);text-align:center;
+  animation:popIn .24s ease;
+}
+.pin-card h3{font-family:'Plus Jakarta Sans',sans-serif;font-size:18.5px;color:var(--navy);margin:0 0 6px}
+.pin-card p{font-size:12.5px;color:#475569;margin:0 0 14px;line-height:1.45}
+.pin-err{font-size:12px;font-weight:700;color:#b91c1c;margin-top:8px;min-height:16px}
+.pin-bar{
+  display:flex;justify-content:space-between;align-items:center;
+  background:#f8fafc;border:1px solid #dbe4ef;border-radius:10px;
+  padding:9px 12px;margin-top:12px;font-size:12px;font-weight:700;color:#334155
+}
+.pin-bar button{
+  border:1px solid #cbd5e1;background:#fff;color:var(--navy);
+  border-radius:7px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer
+}
+
+/* ================= RESPONSIVE LIVE PREVIEW WRAPPER ================= */
+.preview-stage{
+  width:100%;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.preview-stage-bar{
+  width:100%;
+  max-width:794px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:rgba(255,255,255,0.78);
+  backdrop-filter:blur(8px);
+  border:1px solid rgba(203,213,225,0.8);
+  border-radius:12px;
+  padding:7px 14px;
+  margin-bottom:12px;
+  font-size:11.5px;
+  font-weight:700;
+  color:#334155;
+}
+.preview-wrap{
+  width:100%;padding-bottom:28px;display:flex;flex-direction:column;gap:22px;align-items:center;overflow:hidden
+}
+.sheet-scaler{
+  position:relative;
+  flex:none;
+  border-radius:6px;
+  transition:transform .2s ease;
+}
+.invoice-sheet{
+  width:794px;height:1058px;background:#ffffff;position:relative;overflow:hidden;
+  color:#0f172a;box-shadow:0 24px 54px rgba(8,27,51,.22);-webkit-font-smoothing:antialiased;
+  transform-origin:top left;
+}
+.top-accent{position:absolute;top:0;left:0;width:794px;height:30px;line-height:0;z-index:2}
+.top-accent svg{display:block;width:794px;height:30px}
+.bottom-accent{
+  position:absolute;bottom:0;left:0;width:794px;height:8px;z-index:4;
+  background:linear-gradient(90deg,var(--navy) 0%,var(--navy) 66%,var(--gold) 66%,var(--gold) 100%)
+}
+
+.invoice-content{position:absolute;inset:0;padding:34px 36px 14px;z-index:1}
+
+.header-block{text-align:center;position:relative}
+.brand{
+  font-family:'Plus Jakarta Sans',sans-serif;color:var(--navy);
+  font-size:35px;line-height:1.05;font-weight:800;letter-spacing:.3px;margin:0;white-space:nowrap
+}
+.brand-sub{
+  font-size:11.5px;font-weight:700;letter-spacing:2.4px;color:#52637a;
+  margin-top:4px;text-transform:uppercase
+}
+.subtitle-wrap{margin-top:8px;display:flex;align-items:center;justify-content:center;gap:14px}
+.subtitle-line{height:1.5px;width:96px;background:linear-gradient(90deg,transparent,var(--gold))}
+.subtitle-line.right{background:linear-gradient(90deg,var(--gold),transparent)}
+.subtitle{
+  font-family:'Plus Jakarta Sans',sans-serif;display:inline-block;padding:4px 26px;
+  background:var(--navy);color:#ffffff;border-radius:4px;border-bottom:2.5px solid var(--gold);
+  font-size:15.5px;line-height:1.1;font-weight:700;letter-spacing:2px
+}
+
+.info-card{
+  margin-top:10px;background:linear-gradient(135deg,#f6f9fc 0%,#eef3f9 100%);
+  border:1px solid #d2dceb;border-left:4.5px solid var(--navy);border-radius:8px;
+  padding:8px 15px;display:flex;justify-content:space-between;align-items:center;gap:16px
+}
+.customer{min-width:0;flex:1}
+.customer h3{
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;line-height:1.2;margin:0 0 3px;
+  color:#9c7410;font-weight:800;letter-spacing:1.1px
+}
+.client{font-size:16.5px;font-weight:800;text-transform:uppercase;line-height:1.28;color:var(--navy);word-break:break-word}
+.location{font-size:14.5px;font-weight:500;line-height:1.28;margin-top:2px;color:#334155;word-break:break-word}
+.cust-mobile{font-size:13.5px;font-weight:600;line-height:1.28;margin-top:2px;color:#1e293b}
+.blank{letter-spacing:1px;color:#64748b;font-weight:600}
+
+.meta-box{
+  text-align:right;background:#ffffff;border:1px solid #d2dceb;border-right:3px solid var(--gold);
+  border-radius:6px;padding:6px 13px;min-width:236px;flex:none;box-shadow:0 2px 6px rgba(8,27,51,.04)
+}
+.page-pill{
+  display:inline-block;background:var(--gold-light);border:1px solid var(--gold-border);
+  color:var(--navy);font-family:'Plus Jakarta Sans',sans-serif;font-size:10.5px;font-weight:800;
+  padding:2px 8px;border-radius:4px;letter-spacing:.6px;margin-bottom:2px
+}
+.meta-row{font-family:'Inter',sans-serif;font-size:14px;line-height:1.42;color:#475569;font-weight:500;white-space:nowrap;letter-spacing:0}
+.meta-row strong{color:var(--navy);font-weight:700;letter-spacing:0}
+
+.status-stamp{
+  display:inline-block;
+  margin-top:4px;
+  padding:3px 14px;
+  border-radius:6px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12.5px;
+  font-weight:800;
+  letter-spacing:1.2px;
+  text-transform:uppercase;
+  border:2px solid;
+}
+.status-stamp.paid{color:#15803d;background:#dcfce7;border-color:#16a34a}
+.status-stamp.unpaid{color:#b91c1c;background:#fee2e2;border-color:#dc2626}
+.status-stamp.partial{color:#b45309;background:#fef3c7;border-color:#d97706}
+
+.status-seal{
+  position:absolute;
+  left:406px;
+  bottom:56px;
+  padding:8px 18px;
+  border:3.5px solid;
+  border-radius:10px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:22px;
+  font-weight:800;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  transform:rotate(-8deg);
+  pointer-events:none;
+  white-space:nowrap;
+  z-index:3;
+}
+.status-seal.paid{
+  left:36px;
+  bottom:54px;
+  padding:10px 26px;
+  font-size:26px;
+  color:#15803d;
+  border-color:#16a34a;
+  background:rgba(220,252,231,0.85);
+}
+.status-seal.unpaid{color:#b91c1c;border-color:#dc2626;background:rgba(254,226,226,0.72)}
+
+.table-wrap{margin-top:10px}
+table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px solid var(--navy)}
+.items col:nth-child(1){width:9%}
+.items col:nth-child(2){width:40%}
+.items col:nth-child(3){width:8.5%}
+.items col:nth-child(4){width:23.5%}
+.items col:nth-child(5){width:19%}
+
+.items thead th{
+  font-family:'Plus Jakarta Sans',sans-serif;height:42px;background:var(--navy);color:#fff;
+  border-left:1px solid #224066;border-right:1px solid #224066;border-bottom:2.5px solid var(--gold);
+  font-size:14.5px;font-weight:700;letter-spacing:.35px;padding:6px 8px;white-space:nowrap
+}
+.items thead th:nth-child(2){text-align:left;padding-left:12px}
+
+.items tbody td{
+  font-family:'Inter',sans-serif;height:39px;border-top:1px solid #d3dce8;border-bottom:1px solid #d3dce8;
+  border-left:1px solid #b8c5d6;border-right:1px solid #b8c5d6;
+  padding:4px 11px;font-size:16.5px;font-weight:500;color:#0f172a;letter-spacing:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  vertical-align:middle;
+}
+.items.rows-12 tbody td{height:38.5px}
+.items.rows-11 tbody td{height:38.5px}
+.items tbody tr:nth-child(odd){background:#ffffff}
+.items tbody tr:nth-child(even){background:#f7fafe}
+.items tbody td:nth-child(1),.items tbody td:nth-child(3){text-align:center}
+.items tbody td:nth-child(4),.items tbody td:nth-child(5){text-align:right;font-weight:600}
+.items tbody td:nth-child(2){font-weight:600;color:#111827;padding-left:12px}
+
+/* Smart Auto-Fit Classes for Medium & Long Item Descriptions (Never below 13px) */
+.items tbody td.desc-med{
+  font-size:14.5px;
+  padding-left:10px;
+  padding-right:8px;
+}
+.items tbody td.desc-sm{
+  font-size:13.2px;
+  padding-left:9px;
+  padding-right:7px;
+  letter-spacing:-0.15px;
+}
+.items tbody td.desc-wrap-2{
+  white-space:normal;
+  overflow:visible;
+  text-overflow:clip;
+  font-size:13.2px;
+  line-height:1.22;
+  padding:5px 9px 5px 11px;
+  height:78px;
+  word-break:break-word;
+}
+.items.rows-12 tbody td.desc-wrap-2,
+.items.rows-11 tbody td.desc-wrap-2{
+  height:77px;
+}
+.items tbody td.desc-wrap-3{
+  white-space:normal;
+  overflow:visible;
+  text-overflow:clip;
+  font-size:13px;
+  line-height:1.2;
+  padding:6px 9px 6px 11px;
+  height:117px;
+  word-break:break-word;
+}
+.items.rows-12 tbody td.desc-wrap-3,
+.items.rows-11 tbody td.desc-wrap-3{
+  height:115.5px;
+}
+
+.items tfoot td{
+  font-family:'Inter',sans-serif;
+  border-top:1.5px solid var(--navy);
+  border-left:1px solid #b8c5d6;
+  border-right:1px solid #b8c5d6;
+  vertical-align:middle;
+}
+.items tfoot td.words-cell{
+  background:var(--slate-bg);
+  text-align:left;
+  vertical-align:middle;
+  padding:10px 15px;
+  border-right:1.5px solid var(--navy);
+}
+.words-title{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  display:block;
+  font-size:11.5px;
+  letter-spacing:.8px;
+  text-transform:uppercase;
+  font-weight:800;
+  color:#9c7410;
+  margin-bottom:4px;
+}
+.words-value{
+  display:block;
+  font-size:15.5px;
+  font-weight:700;
+  color:var(--navy);
+  line-height:1.32;
+}
+.items tfoot tr.sum-sub td.sum-label,
+.items tfoot tr.sum-sub td.sum-val{
+  background:var(--sub-bg);
+  color:#1e293b;
+  font-size:14.5px;
+  font-weight:700;
+  text-align:right;
+  height:42px;
+  padding:5px 11px;
+  white-space:nowrap;
+  border-bottom:1px solid #b8c5d6;
+}
+.items tfoot tr.sum-freight td.sum-label,
+.items tfoot tr.sum-freight td.sum-val{
+  background:#f1f5f9;
+  color:#0f172a;
+  font-size:14px;
+  font-weight:700;
+  text-align:right;
+  height:35px;
+  padding:4px 11px;
+  white-space:nowrap;
+  border-bottom:1px solid #cbd5e1;
+}
+.items tfoot tr.sum-disc td.sum-label,
+.items tfoot tr.sum-disc td.sum-val{
+  background:#f0fdf4;
+  color:#166534;
+  font-size:14px;
+  font-weight:700;
+  text-align:right;
+  height:35px;
+  padding:4px 11px;
+  white-space:nowrap;
+  border-bottom:1px solid #bbf7d0;
+}
+.items tfoot tr.sum-adv td.sum-label,
+.items tfoot tr.sum-adv td.sum-val{
+  background:#fef9ec;
+  color:#92400e;
+  font-size:14px;
+  font-weight:700;
+  text-align:right;
+  height:35px;
+  padding:4px 11px;
+  white-space:nowrap;
+  border-bottom:1px solid #e2ca84;
+}
+.items tfoot tr.sum-grand td.sum-label,
+.items tfoot tr.sum-grand td.sum-val{
+  background:var(--navy);
+  color:#ffffff;
+  font-size:15.5px;
+  font-weight:800;
+  text-align:right;
+  height:48px;
+  padding:6px 11px;
+  white-space:nowrap;
+  border-top:2.5px solid var(--gold);
+  border-left-color:#224066;
+  border-right-color:var(--navy);
+}
+.items tfoot tr.sum-grand td.sum-val{color:#f8e29c;font-size:16.5px}
+.items tfoot tr.sum-grand.jama-row td.sum-label,
+.items tfoot tr.sum-grand.jama-row td.sum-val{background:#0f3d28;border-top-color:#34d399}
+.items tfoot tr.sum-grand.jama-row td.sum-val{color:#86efac}
+
+.items.multi-footer tfoot tr.sum-sub td.sum-label,
+.items.multi-footer tfoot tr.sum-sub td.sum-val{height:31px;font-size:13.5px;padding:3px 11px}
+.items.multi-footer tfoot tr.sum-freight td.sum-label,
+.items.multi-footer tfoot tr.sum-freight td.sum-val,
+.items.multi-footer tfoot tr.sum-disc td.sum-label,
+.items.multi-footer tfoot tr.sum-disc td.sum-val,
+.items.multi-footer tfoot tr.sum-adv td.sum-label,
+.items.multi-footer tfoot tr.sum-adv td.sum-val{height:30px;font-size:13.5px;padding:3px 11px}
+.items.multi-footer tfoot tr.sum-grand td.sum-label,
+.items.multi-footer tfoot tr.sum-grand td.sum-val{height:40px;font-size:14.5px;padding:4px 11px}
+.items.multi-footer tfoot tr.sum-grand td.sum-val{font-size:15.5px}
+
+.payment{
+  position:absolute;left:36px;bottom:40px;
+  display:flex;align-items:center;gap:14px;
+  background:#ffffff;border:1.5px solid #cbd6e4;border-radius:12px;
+  padding:8px 16px 8px 8px;box-shadow:0 4px 16px rgba(8,27,51,.06);
+  z-index:2;
+}
+.payment.cont-note-box{
+  padding:14px 18px;
+  background:var(--slate-bg);
+  border-left:4px solid var(--gold);
+}
+.qr-frame{
+  position:relative;
+  width:88px;
+  height:88px;
+  border:2px solid var(--navy);
+  border-radius:10px;
+  background:#ffffff;
+  flex:none;
+}
+.qr-frame img{
+  position:absolute;
+  top:4px;
+  left:4px;
+  width:76px;
+  height:76px;
+  display:block;
+  margin:0;
+  padding:0;
+  border:0;
+}
+.payment-copy{line-height:1.35}
+.pay-title{
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:15.5px;font-weight:800;color:var(--navy);
+  display:flex;align-items:center;gap:5px;white-space:nowrap;letter-spacing:.2px
+}
+.pay-sub{font-size:11.5px;font-weight:500;color:#475569;margin-top:1px;white-space:nowrap}
+.upi-id{
+  display:inline-block;background:var(--gold-light);border:1px solid var(--gold-border);
+  color:var(--navy);padding:2px 8px;border-radius:4px;
+  font-size:13px;font-weight:700;margin-top:6px;white-space:nowrap
+}
+.account-name{font-size:11px;font-weight:700;color:#334155;margin-top:3px;letter-spacing:.3px;white-space:nowrap}
+
+.signature{position:absolute;right:36px;bottom:42px;width:220px;text-align:center;z-index:2}
+.signature-image{height:82px;width:210px;margin:0 auto -8px;display:flex;align-items:flex-end;justify-content:center;position:relative;z-index:1;background:transparent}
+.signature-image img{max-width:205px;max-height:80px;width:auto;height:auto;display:block;background:transparent}
+.signature-line{border-bottom:2px solid var(--navy);height:4px;position:relative;z-index:2;width:100%}
+.sign-label{
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;font-weight:800;color:var(--navy);
+  margin-top:6px;letter-spacing:.8px;white-space:nowrap
+}
+.sign-sub{font-size:10.5px;font-weight:600;color:#64748b;margin-top:1px}
+
+.footer{
+  position:absolute;left:36px;right:36px;bottom:12px;
+  text-align:center;border-top:1px solid #cbd5e1;padding-top:5px;
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;font-weight:700;color:var(--navy)
+}
+
+@page{
+  size:794px 1058px;
+  margin:0;
+}
+@media print{
+  html,body{margin:0;padding:0;background:#fff;width:794px;height:auto;overflow:visible}
+  .workspace-nav,.swipe-hint-bar,.preview-stage-bar,.controls,.modal-overlay,.summary-workspace,.settings-workspace{display:none!important}
+  .app{display:block!important;margin:0;padding:0;max-width:none;width:794px}
+  .preview-wrap{padding:0;margin:0;overflow:visible;gap:0;display:block}
+  .sheet-scaler{width:794px!important;height:1058px!important;margin:0;padding:0;page-break-after:always;break-after:page}
+  .sheet-scaler:last-child{page-break-after:auto;break-after:auto}
+  .invoice-sheet{box-shadow:none;margin:0;transform:none!important}
+}
+@media(max-width:1180px){
+  .app{grid-template-columns:355px minmax(0,1fr)}
+  .sw-main-grid{grid-template-columns:1fr}
+  .reader-panel{position:static}
+}
+@media(max-width:900px){
+  .app{display:flex;flex-direction:column;padding:12px;margin:0}
+  .controls{position:static;max-height:none;width:100%}
+  .preview-wrap{width:100%}
+  .sw-controls-grid{grid-template-columns:1fr 1fr}
+  .kpi-strip{grid-template-columns:1fr 1fr}
+  .settings-grid{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .sw-controls-grid{grid-template-columns:1fr}
+  .kpi-strip{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+  .item-editor{grid-template-columns:minmax(0,1fr) 48px 80px 30px;gap:5px}
+  .item-editor input{font-size:13.5px;padding:7px 7px}
+}
+
+/* ================= COMMERCIAL WHITE-LABEL SETUP WIZARD & CLOUD STYLES ================= */
+.setup-overlay{
+  position:fixed;inset:0;background:rgba(9,17,34,0.88);backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);z-index:10000;display:flex;align-items:center;
+  justify-content:center;padding:14px;overflow-y:auto;
+}
+.setup-overlay[hidden]{display:none!important}
+.setup-wizard-card{
+  background:#ffffff;border:1px solid #cbd5e1;border-top:5px solid var(--gold);
+  border-radius:20px;padding:22px;max-width:480px;width:100%;max-height:94vh;overflow-y:auto;
+  box-shadow:0 28px 64px rgba(0,0,0,0.45);animation:popIn .25s ease;
+}
+.setup-wizard-card h2{
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:20px;font-weight:800;
+  color:var(--navy);margin:0 0 4px;
+}
+.setup-step-pill{
+  display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;
+  font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:8px;
+}
+.google-btn{
+  width:100%;border:1.5px solid #cbd5e1;background:#ffffff;color:#0f172a;
+  border-radius:11px;padding:12px 14px;font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;gap:10px;box-shadow:0 4px 12px rgba(15,23,42,0.08);
+  transition:all .18s ease;
+}
+.google-btn:hover{background:#f8fafc;border-color:#94a3b8;transform:translateY(-1px)}
+.google-btn:disabled{opacity:.65;cursor:not-allowed;transform:none}
+.drive-connected-box{
+  background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);
+  border:1.5px solid #6ee7b7;border-radius:11px;padding:10px 12px;
+  font-size:12.5px;font-weight:700;color:#065f46;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.divider-label{
+  text-align:center;font-size:11px;font-weight:700;color:#94a3b8;
+  margin:12px 0;position:relative;text-transform:uppercase;letter-spacing:.6px;
+}
+</style>
+</head>
+<body>
+
+<!-- Top Glass Workspace Navigation Bar -->
+<header class="workspace-nav" id="workspaceNav">
+  <div class="workspace-nav-inner">
+    <div class="ws-brand">
+      <div class="ws-logo-badge" id="navMonogram">CM</div>
+      <div>
+        <div class="ws-brand-title" id="navBusinessTitle">CASH MEMO STUDIO</div>
+        <div class="ws-brand-sub"><span class="ws-live-dot"></span> <span id="navBusinessSub">Cloud Billing &amp; Khata</span></div>
+      </div>
+    </div>
+    <div class="ws-tabs">
+      <button type="button" class="ws-tab-btn active" id="navEditorBtn">📝 Editor</button>
+      <button type="button" class="ws-tab-btn" id="navSummaryBtn">📊 Khata Summary</button>
+      <button type="button" class="ws-tab-btn" id="navSettingsBtn">⚙️ Settings</button>
+    </div>
+  </div>
+</header>
+<div class="swipe-hint-bar">👈 Swipe Left / Right to switch tabs (Editor ⇄ Khata Summary ⇄ Settings) 👉</div>
+
+<!-- ================= FIRST-TIME ZERO-SETUP WIZARD MODAL ================= -->
+<div class="setup-overlay" id="firstSetupModal" hidden>
+  <div class="setup-wizard-card">
+    <span class="setup-step-pill">🚀 1-MINUTE BUSINESS SETUP</span>
+    <h2>Welcome to Cash Memo Studio</h2>
+    <p class="hint" style="margin-bottom:14px">Apni dukaan ka Header, Footer, UPI aur PIN set karein. Aapka poora data aapki apni Google Drive mein auto-save hoga.</p>
+
+    <div id="setupDriveStep">
+      <button type="button" class="google-btn" id="wizardConnectDriveBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>1. Connect My Google Drive (Auto-Setup)</span>
+      </button>
+      <div class="file-note" style="text-align:center;margin-top:6px">Google par "Allow" dabate hi aapki Drive mein khud sheet ban jayegi.</div>
+    </div>
+
+    <div class="drive-connected-box" id="wizardDriveConnectedBadge" hidden>
+      <span>✅ Google Drive Connected!</span>
+      <span id="wizardSheetStatusTxt" style="font-size:11px">Sheet Ready</span>
+    </div>
+
+    <div class="divider-label">2. Apni Dukaan Ki Details Bharein</div>
+
+    <div class="field">
+      <label for="wizShopName">Shop / Business Name (Header) *</label>
+      <input id="wizShopName" type="text" placeholder="e.g. SHREE GANESH HARDWARE">
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="wizShopSub">Address / City / Mobile</label>
+        <input id="wizShopSub" type="text" placeholder="e.g. BHAVNAGAR • 9876543210">
+      </div>
+      <div class="field">
+        <label for="wizDocTitle">Bill Heading</label>
+        <input id="wizDocTitle" type="text" value="CASH MEMO" placeholder="CASH MEMO / ESTIMATE">
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="wizUpiId">Your UPI ID (For QR)</label>
+        <input id="wizUpiId" type="text" placeholder="e.g. yourshop@okaxis">
+      </div>
+      <div class="field">
+        <label for="wizAccountName">Banking / Receiver Name</label>
+        <input id="wizAccountName" type="text" placeholder="e.g. RAJESH KUMAR">
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="wizItemPrefix">Item Prefix (Optional)</label>
+        <input id="wizItemPrefix" type="text" placeholder="Blank or e.g. Item:">
+      </div>
+      <div class="field">
+        <label for="wizFooterText">Footer Message</label>
+        <input id="wizFooterText" type="text" value="Thank you for your business!">
+      </div>
+    </div>
+    <div class="field">
+      <label for="wizPin">Create Your Secret App PIN (Min 4 digits) *</label>
+      <input id="wizPin" type="password" placeholder="e.g. 2580">
+    </div>
+
+    <button type="button" class="btn btn-primary" id="wizFinishBtn" style="margin-top:12px;padding:12px;font-size:14px">✅ Save &amp; Start Billing</button>
+    <button type="button" class="btn btn-ghost" id="wizOfflineSkipBtn">Use Offline Only (Without Google Drive)</button>
+    <div style="text-align:center;margin-top:10px;font-size:11px;color:#64748b">
+      By connecting, you agree to our <a href="privacy.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Privacy Policy</a> • 100% Data stays in your Drive
+    </div>
+    <div class="pin-err" id="wizErrorMsg" style="text-align:center"></div>
+  </div>
+</div>
+
+<!-- Secret PIN Unlock Modal -->
+<div class="modal-overlay" id="pinModal" hidden>
+  <div class="pin-card">
+    <h3>Unlock Cash Memo Studio</h3>
+    <p>Enter your Secret PIN to access your Khata &amp; Google Drive sync.</p>
+    <input id="pinInput" type="password" placeholder="Enter Secret PIN" autocomplete="current-password">
+    <button class="btn btn-primary" id="pinSubmitBtn" type="button" style="margin-top:10px">Unlock Studio</button>
+    <div class="pin-err" id="pinErrorMsg"></div>
+  </div>
+</div>
+
+<!-- Change PIN Modal (Requires Current/Old PIN Verification) -->
+<div class="modal-overlay" id="changePinModal" hidden>
+  <div class="pin-card" style="max-width:390px;text-align:left">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <h3 style="margin:0">🔐 Change Secret PIN</h3>
+      <button type="button" class="modal-close" id="closeChangePinBtn" title="Close">×</button>
+    </div>
+    <p style="text-align:left;margin-bottom:12px">Pehle apna <strong>purana (current) PIN</strong> daalein, phir naya PIN set karein. Ye aapki Google Drive Sheet mein bhi update ho jayega.</p>
+
+    <div class="field">
+      <label for="oldPinInput">Purana (Current) PIN</label>
+      <input id="oldPinInput" type="password" placeholder="Enter current PIN">
+    </div>
+    <div class="field">
+      <label for="newPinInput">Naya (New) PIN (Min 4 characters)</label>
+      <input id="newPinInput" type="password" placeholder="Enter new PIN">
+    </div>
+    <div class="field">
+      <label for="confirmNewPinInput">Confirm Naya PIN</label>
+      <input id="confirmNewPinInput" type="password" placeholder="Re-enter new PIN">
+    </div>
+
+    <div class="two" style="margin-top:12px">
+      <button class="btn btn-secondary" id="cancelChangePinBtn" type="button">Cancel</button>
+      <button class="btn btn-primary" id="saveNewPinBtn" type="button" style="margin-top:0">Update PIN</button>
+    </div>
+    <div class="pin-err" id="changePinMsg" style="text-align:center"></div>
+  </div>
+</div>
+
+<!-- ================= WORKSPACE 1: MEMO EDITOR & LIVE PREVIEW ================= -->
+<div class="app" id="editorWorkspace">
+  <aside class="controls" id="editorControlsPanel">
+    <div class="edit-mode-banner" id="editModeBanner" hidden>
+      <div class="edit-mode-top">
+        <span class="edit-mode-badge">✏️ EDITING OLD KHATA</span>
+        <button type="button" class="btn-new-khata" id="bannerNewKhataBtn">+ New Khata</button>
+      </div>
+      <div class="edit-mode-title" id="editModeTitle">Editing Memo</div>
+      <div class="edit-mode-sub">Changes auto-save to this existing khata. Tap <strong>+ New Khata</strong> to start a fresh bill.</div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px">
+      <h2 id="editorMainHeading">New Cash Memo</h2>
+      <span class="badge-pill saved" id="savedStatusBadge">Local Ready</span>
+    </div>
+    <p class="hint">13 items per page (long descriptions auto-fit without clipping).</p>
+
+    <div class="editor-card-group">
+      <div class="field">
+        <label for="memoNo">Memo Number</label>
+        <div class="inv-row">
+          <input id="memoNo" type="text" value="MEMO-2026-01">
+          <button class="mini-btn" id="nextMemoBtn" type="button">+ New Khata</button>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="field"><label for="memoDate">Date</label><input id="memoDate" type="text"></div>
+        <div class="field"><label for="clientName">Client Name</label><input id="clientName" type="text" value="" placeholder="Blank = dashes"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="location">Location</label><input id="location" type="text" value="" placeholder="Blank = dashes"></div>
+        <div class="field"><label for="clientMobile">Mobile Number</label><input id="clientMobile" type="tel" value="" placeholder="Optional"></div>
+      </div>
+    </div>
+
+    <div class="editor-card-group">
+      <div class="section-title">
+        <span>Memo Items</span>
+        <span class="badge-pill" id="itemCountBadge">0 Items • 1 Page</span>
+      </div>
+      <div id="itemEditors"></div>
+      <div class="two">
+        <button class="btn btn-secondary" id="addItem" type="button">+ Add Item</button>
+        <button class="btn btn-secondary" id="clearItems" type="button">Clear All</button>
+      </div>
+
+      <div class="bulk-box">
+        <label for="bulkPaste" style="font-size:11px">Quick Bulk Paste (Item Qty Rate per line)</label>
+        <textarea id="bulkPaste" placeholder="Item-A 2 550
+Item-B 5 120"></textarea>
+        <div class="two">
+          <button class="btn btn-bulk-add" id="appendBulkBtn" type="button">+ Add to List</button>
+          <button class="btn btn-ghost" id="replaceBulkBtn" type="button">Replace All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor-card-group">
+      <div class="section-title">Freight, Packing &amp; Status</div>
+      <div class="two">
+        <div class="field" style="margin-bottom:8px">
+          <label for="freightCharge">Freight &amp; Packing (+₹)</label>
+          <input id="freightCharge" type="number" min="0" step="0.01" value="" placeholder="Optional">
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label for="discountAmount">Discount (-₹)</label>
+          <input id="discountAmount" type="number" min="0" step="0.01" value="" placeholder="Optional">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="paymentStatus">Payment Status</label>
+        <select id="paymentStatus">
+          <option value="none" selected>None (Standard Memo — No Stamp)</option>
+          <option value="paid">PAID (Hides UPI QR)</option>
+          <option value="unpaid">UNPAID</option>
+          <option value="partial">PARTIAL RECEIVED</option>
+        </select>
+      </div>
+      <div class="field" id="advanceWrap" hidden style="margin-top:8px">
+        <label for="advanceAmount">Received Amount (₹)</label>
+        <input id="advanceAmount" type="number" min="0" step="0.01" value="" placeholder="Enter received amount">
+        <div class="file-note">If received exceeds net total, excess shows as Jama (+₹).</div>
+      </div>
+    </div>
+
+    <button class="btn btn-whatsapp" id="shareWhatsappBtn" type="button">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.27-.29.59-.36.79-.36.2 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.76 1.25 1.63 2.02 1.12 1 2.07 1.31 2.36 1.46.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
+      <span>Share on WhatsApp (PNG)</span>
+    </button>
+    <button class="btn btn-primary" id="downloadBtn" type="button">Download Cash Memo PNG (3× HD)</button>
+    <button class="btn btn-outline" id="printBtn" type="button">Print / Save All Pages as PDF</button>
+  </aside>
+
+  <div class="preview-stage">
+    <div class="preview-stage-bar">
+      <span>📄 Live Cash Memo Sheet Preview</span>
+      <span>3× HD Export Ready</span>
+    </div>
+    <main class="preview-wrap" id="pagesContainer"></main>
+  </div>
+</div>
+
+<!-- ================= WORKSPACE 2: KHATA SUMMARY & LEDGER ================= -->
+<section class="summary-workspace" id="summaryWorkspace" hidden>
+  <div class="sw-card">
+    <div class="sw-top-bar">
+      <div>
+        <h2>📊 Khata Summary, Ledger &amp; Item Analytics</h2>
+        <div class="hint" style="margin:2px 0 0">Search by memo, client, mobile, or item code. Open any khata to read or edit.</div>
+      </div>
+      <div class="sw-top-actions">
+        <button type="button" class="btn btn-sheet-sync" id="swRefreshSheetBtn" style="width:auto;margin:0;padding:9px 14px;font-weight:800">🔄 Sync Google Drive</button>
+        <button type="button" class="btn btn-secondary" id="summaryBackEditorBtn" style="width:auto;margin:0;padding:9px 14px">← Editor</button>
+        <button type="button" class="btn btn-primary" id="backToEditorBtn" style="width:auto;margin:0;padding:9px 16px">+ New Khata</button>
+      </div>
+    </div>
+
+    <div class="sw-controls-grid">
+      <div>
+        <label for="ledgerSearchInput">Search Memo No, Client, Location, Mobile, or Item</label>
+        <div class="search-input-wrap">
+          <input id="ledgerSearchInput" type="text" placeholder="Type memo no, client name, mobile, or item…">
+          <button type="button" class="search-reset-btn" id="clearLedgerSearchBtn" hidden title="Clear search text">×</button>
+        </div>
+      </div>
+      <div>
+        <label for="ledgerMonthFilter">Filter by Month</label>
+        <select id="ledgerMonthFilter">
+          <option value="all">All Months</option>
+        </select>
+      </div>
+      <div>
+        <label for="ledgerStatusFilter">Payment Status</label>
+        <select id="ledgerStatusFilter">
+          <option value="all">All Statuses</option>
+          <option value="paid">Paid</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="partial">Partial Received</option>
+          <option value="none">Standard (No Stamp)</option>
+        </select>
+      </div>
+      <div>
+        <label for="ledgerSortSelect">Sort Memos By</label>
+        <select id="ledgerSortSelect">
+          <option value="date_desc">Date: Newest First</option>
+          <option value="date_asc">Date: Oldest First</option>
+          <option value="memo_desc">Memo No: High → Low</option>
+          <option value="memo_asc">Memo No: Low → High</option>
+          <option value="amount_desc">Amount: High → Low</option>
+          <option value="amount_asc">Amount: Low → High</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-strip" id="swKpiStrip"></div>
+
+  <div class="sw-main-grid">
+    <div class="sw-card" style="margin-bottom:0">
+      <div class="section-title" style="margin-top:0">
+        <span>Khata Records</span>
+        <span class="badge-pill" id="swFilteredCountBadge">0 Memos</span>
+      </div>
+      <div class="ledger-table-wrap">
+        <table class="ledger-tbl">
+          <thead>
+            <tr>
+              <th>Memo No</th>
+              <th>Date</th>
+              <th>Client / Party</th>
+              <th>Items</th>
+              <th>Status</th>
+              <th style="text-align:right">Total (₹)</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="swLedgerTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="reader-panel" id="swReaderPanel" hidden>
+        <div class="reader-head">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#9c7410;letter-spacing:.6px">KHATA QUICK READER</div>
+            <h3 id="readerMemoTitle" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:var(--navy);margin:2px 0 0"></h3>
+          </div>
+          <button type="button" class="modal-close" id="closeReaderBtn" title="Close reader">×</button>
+        </div>
+        <div id="readerMemoBody"></div>
+        <div class="two" style="margin-top:12px">
+          <button type="button" class="btn btn-amber" id="readerEditBtn" style="margin-top:0">✏️ Edit This Khata</button>
+          <button type="button" class="btn btn-secondary" id="readerCloseBottomBtn">Close</button>
+        </div>
+      </div>
+
+      <div class="sw-card" style="margin-top:16px;margin-bottom:0" id="swTopItemsCard">
+        <div class="section-title" style="margin-top:0">
+          <span>Top Items in Selection</span>
+          <span class="badge-pill saved" id="swUniqueItemsBadge">0 Items</span>
+        </div>
+        <div class="file-note" style="margin:-4px 0 8px">Tap any item below to filter its memos.</div>
+        <div class="top-items-list" id="swTopItemsList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= WORKSPACE 3: BUSINESS PROFILE, DRIVE CLOUD & SETTINGS ================= -->
+<section class="settings-workspace" id="settingsWorkspace" hidden>
+  <div class="sw-card">
+    <div class="sw-top-bar" style="margin-bottom:0">
+      <div>
+        <h2>⚙️ Business Header, Footer, Google Drive &amp; Security</h2>
+        <div class="hint" style="margin:2px 0 0">Apni shop ka naam, address, footer, UPI QR, signature, aur Google Drive cloud sync yahan se manage karein.</div>
+      </div>
+      <button type="button" class="btn btn-primary" id="settingsBackBtn" style="width:auto;margin:0;padding:9px 16px">← Back to Editor</button>
+    </div>
+  </div>
+
+  <div class="settings-grid">
+    <!-- Card 1: Personal Business Header, Footer & UPI Profile -->
+    <div class="settings-card">
+      <h3>🏪 Your Shop Header, Footer &amp; UPI</h3>
+      <p class="hint">Ye details aapke har Cash Memo par print hongi aur aapki Google Drive mein save rahengi.</p>
+
+      <div class="field">
+        <label for="setShopName">Shop / Business Name (Header)</label>
+        <input id="setShopName" type="text" placeholder="YOUR SHOP NAME">
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="setShopSub">Sub-Header (City / Address / Phone)</label>
+          <input id="setShopSub" type="text" placeholder="CITY - PINCODE • MOBILE">
+        </div>
+        <div class="field">
+          <label for="setDocTitle">Document Heading</label>
+          <input id="setDocTitle" type="text" placeholder="CASH MEMO">
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="setUpiId">UPI ID (For Payment QR)</label>
+          <input id="setUpiId" type="text" placeholder="yourname@upi">
+        </div>
+        <div class="field">
+          <label for="setAccountName">Account Holder Name</label>
+          <input id="setAccountName" type="text" placeholder="YOUR FULL NAME">
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="setItemPrefix">Auto Item Prefix (Optional)</label>
+          <input id="setItemPrefix" type="text" placeholder="Blank or e.g. Bearing:">
+        </div>
+        <div class="field">
+          <label for="setSignSub">Signatory Sub-Label</label>
+          <input id="setSignSub" type="text" placeholder="For, Your Shop Name">
+        </div>
+      </div>
+      <div class="field">
+        <label for="setFooterText">Footer Message</label>
+        <input id="setFooterText" type="text" placeholder="Thank you for your business!">
+      </div>
+
+      <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">💾 Save Business Profile</button>
+    </div>
+
+    <!-- Card 2: Google Drive Cloud Sync, PIN, QR & Signature -->
+    <div class="settings-card">
+      <h3>☁️ My Google Drive Cloud, PIN &amp; Branding</h3>
+      <p class="hint">Aapka data seedha aapki apni Google Drive Sheet mein save hota hai.</p>
+
+      <div class="drive-connected-box" id="settingsDriveBox">
+        <span id="settingsDriveLabel">Google Drive: Not Connected</span>
+        <button type="button" id="settingsConnectDriveBtn" style="border:0;background:#065f46;color:#fff;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer">Connect Drive</button>
+      </div>
+
+      <button class="btn btn-sheet-sync" id="syncSheetBtn" type="button" style="font-weight:800">🔄 Sync All Records with My Google Drive</button>
+
+      <div class="two" style="margin-top:10px">
+        <button class="btn btn-secondary" id="exportBackupBtn" type="button">⬇️ Export JSON Backup</button>
+        <button class="btn btn-secondary" id="importBackupBtn" type="button">⬆️ Import JSON Backup</button>
+      </div>
+      <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+
+      <div class="pin-bar" style="flex-wrap:wrap;gap:8px">
+        <span id="pinStatusLabel">PIN Lock: Active</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" id="changePinBtn" style="background:var(--navy);color:#fff;border-color:var(--navy)">🔐 Change PIN</button>
+          <button type="button" id="lockAppBtn">🔒 Lock</button>
+        </div>
+      </div>
+
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
+
+      <div class="field">
+        <label for="qrUpload">Custom UPI QR Image (Optional)</label>
+        <input id="qrUpload" type="file" accept="image/*">
+        <button class="btn btn-ghost" id="clearQrBtn" type="button" hidden>Reset to Auto UPI QR</button>
+      </div>
+
+      <label class="check-row"><input id="lockQrAmount" type="checkbox">Lock exact amount in QR</label>
+      <div class="field">
+        <label for="qrAmountOverride">QR Amount Override (₹)</label>
+        <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Calculated balance / total">
+      </div>
+
+      <div class="field" style="margin-top:10px">
+        <label for="signatureUpload">Authorized Signature Image</label>
+        <input id="signatureUpload" type="file" accept="image/*">
+        <div class="sig-preview-box" id="settingsSigPreview">
+          <span class="file-note">No signature uploaded yet</span>
+        </div>
+        <button class="btn btn-ghost" id="clearSigBtn" type="button" hidden>Remove Saved Signature</button>
+      </div>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:16px;font-size:12px;color:#64748b">
+    <a href="privacy.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Privacy Policy</a> &nbsp;•&nbsp;
+    <a href="terms.html" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:none">Terms of Use</a>
+  </div>
+</section>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.onQrLibReady && window.onQrLibReady()"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function() {
+  /*
+   * SELLER CONFIGURATION:
+   * Paste your free Google Cloud OAuth 2.0 Web Client ID below once before selling.
+   * Example: '1234567890-abcdefg.apps.googleusercontent.com'
+   */
+  var GOOGLE_OAUTH_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com'.trim();
+  var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets';
+
+  var $ = function(id) { return document.getElementById(id); };
+  var FULL_PAGE_ROWS = 13;
+  var STORAGE_KEY = 'cashMemoStudio_Archive_v3';
+  var PROFILE_STORAGE_KEY = 'cashMemoStudio_BusinessProfile_v3';
+  var DRIVE_META_KEY = 'cashMemoStudio_DriveMeta_v3';
+  var SIG_STORAGE_KEY = 'cashMemoStudio_Signature_v3';
+  var QR_STORAGE_KEY = 'cashMemoStudio_CustomQr_v3';
+
+  var defaultProfile = {
+    setupDone: false,
+    shopName: 'YOUR SHOP NAME',
+    shopSub: 'CITY - PINCODE • MOBILE',
+    docTitle: 'CASH MEMO',
+    upiId: '',
+    accountName: '',
+    itemPrefix: '',
+    signSub: '',
+    footerText: 'Thank you for your business!',
+    pin: ''
+  };
+
+  var businessProfile = Object.assign({}, defaultProfile);
+  var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database' };
+  var googleAccessToken = '';
+  var tokenClient = null;
+  var isUnlockedSession = false;
+
+  function loadBusinessProfile() {
+    try {
+      var raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (raw) {
+        businessProfile = Object.assign({}, defaultProfile, JSON.parse(raw));
+      }
+      var dRaw = localStorage.getItem(DRIVE_META_KEY);
+      if (dRaw) {
+        driveMeta = Object.assign({}, driveMeta, JSON.parse(dRaw));
+      }
+    } catch (e) {}
+  }
+
+  function saveBusinessProfileToLocal() {
+    try {
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(businessProfile));
+      localStorage.setItem(DRIVE_META_KEY, JSON.stringify(driveMeta));
+    } catch (e) {}
+  }
+
+  function applyBusinessProfileToUI() {
+    var name = (businessProfile.shopName || 'CASH MEMO STUDIO').trim();
+    var sub = (businessProfile.shopSub || 'Cloud Billing & Khata').trim();
+    var wordsArr = name.split(/\s+/).filter(Boolean);
+    var mono = wordsArr.length >= 2
+      ? (wordsArr[0][0] + wordsArr[1][0]).toUpperCase()
+      : name.slice(0, 2).toUpperCase();
+
+    $('navMonogram').textContent = mono || 'CM';
+    $('navBusinessTitle').textContent = name.toUpperCase();
+    $('navBusinessSub').textContent = sub;
+    document.title = name + ' — Cash Memo Studio';
+
+    $('setShopName').value = businessProfile.shopName || '';
+    $('setShopSub').value = businessProfile.shopSub || '';
+    $('setDocTitle').value = businessProfile.docTitle || 'CASH MEMO';
+    $('setUpiId').value = businessProfile.upiId || '';
+    $('setAccountName').value = businessProfile.accountName || '';
+    $('setItemPrefix').value = businessProfile.itemPrefix || '';
+    $('setSignSub').value = businessProfile.signSub || '';
+    $('setFooterText').value = businessProfile.footerText || 'Thank you for your business!';
+
+    updateDriveStatusUI();
+    updatePinStatusLabel();
+  }
+
+  function updateDriveStatusUI() {
+    var connected = Boolean(driveMeta.spreadsheetId);
+    var lbl = $('settingsDriveLabel');
+    var btn = $('settingsConnectDriveBtn');
+    if (lbl) {
+      lbl.textContent = connected
+        ? '✅ Google Drive Linked (' + (googleAccessToken ? 'Online' : 'Tap Sync to Re-auth') + ')'
+        : 'Google Drive: Not Connected';
+    }
+    if (btn) {
+      btn.textContent = connected ? 'Reconnect' : 'Connect Drive';
+    }
+    if ($('wizardDriveConnectedBadge')) {
+      $('wizardDriveConnectedBadge').hidden = !connected;
+    }
+  }
+
+  function hasValidClientId() {
+    return GOOGLE_OAUTH_CLIENT_ID && GOOGLE_OAUTH_CLIENT_ID.indexOf('YOUR_GOOGLE_CLIENT_ID') === -1 && GOOGLE_OAUTH_CLIENT_ID.indexOf('.apps.googleusercontent.com') !== -1;
+  }
+
+  /* ================= DIRECT GOOGLE DRIVE & SHEETS REST API ENGINE ================= */
+  function requestGoogleToken(promptMode) {
+    return new Promise(function(resolve, reject) {
+      if (!hasValidClientId()) {
+        reject(new Error('Seller ne abhi Google OAuth Client ID configure nahi ki hai. Offline mode use karein ya Client ID daalein.'));
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        reject(new Error('Google Sign-In library load ho rahi hai. 2 second baad try karein.'));
+        return;
+      }
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_OAUTH_CLIENT_ID,
+          scope: DRIVE_SCOPES,
+          callback: function() {}
+        });
+      }
+      tokenClient.callback = function(resp) {
+        if (resp && resp.access_token) {
+          googleAccessToken = resp.access_token;
+          updateDriveStatusUI();
+          resolve(googleAccessToken);
+        } else {
+          reject(new Error((resp && resp.error_description) || 'Google Sign-In cancel hua.'));
+        }
+      };
+      tokenClient.requestAccessToken({ prompt: promptMode || '' });
+    });
+  }
+
+  function googleApiFetch(url, options) {
+    var opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({
+      'Authorization': 'Bearer ' + googleAccessToken,
+      'Content-Type': 'application/json'
+    }, opts.headers || {});
+    return fetch(url, opts).then(function(res) {
+      if (res.status === 401) {
+        googleAccessToken = '';
+        throw new Error('AUTH_EXPIRED');
+      }
+      return res.json();
+    });
+  }
+
+  function findOrCreateUserSpreadsheet() {
+    var q = encodeURIComponent("name = 'Cash_Memo_Studio_Database' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+    return googleApiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)')
+      .then(function(data) {
+        if (data && Array.isArray(data.files) && data.files.length > 0) {
+          driveMeta.spreadsheetId = data.files[0].id;
+          saveBusinessProfileToLocal();
+          return driveMeta.spreadsheetId;
+        }
+        return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+          method: 'POST',
+          body: JSON.stringify({
+            properties: { title: 'Cash_Memo_Studio_Database' },
+            sheets: [
+              { properties: { title: 'CashMemos' } },
+              { properties: { title: 'Settings' } }
+            ]
+          })
+        }).then(function(created) {
+          if (!created || !created.spreadsheetId) throw new Error('Could not create Google Sheet in Drive.');
+          driveMeta.spreadsheetId = created.spreadsheetId;
+          saveBusinessProfileToLocal();
+          return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + driveMeta.spreadsheetId + '/values/CashMemos!A1:I1?valueInputOption=RAW', {
+            method: 'PUT',
+            body: JSON.stringify({
+              values: [['MemoNo','MemoDate','ClientName','Location','ClientMobile','PaymentStatus','NetTotal','UpdatedAt','PayloadJSON']]
+            })
+          }).then(function() {
+            return driveMeta.spreadsheetId;
+          });
+        });
+      });
+  }
+
+  function pushDataToUserDriveSheet(memosObj, profileObj) {
+    if (!driveMeta.spreadsheetId || !googleAccessToken) return Promise.resolve(false);
+    var sid = driveMeta.spreadsheetId;
+    var rows = [['MemoNo','MemoDate','ClientName','Location','ClientMobile','PaymentStatus','NetTotal','UpdatedAt','PayloadJSON']];
+    Object.values(memosObj).forEach(function(m) {
+      if (!m || !m.memoNo) return;
+      rows.push([
+        String(m.memoNo),
+        String(m.memoDate || ''),
+        String(m.clientName || ''),
+        String(m.location || ''),
+        String(m.clientMobile || ''),
+        String(m.paymentStatus || 'none'),
+        Number(m.netTotal || 0),
+        String(m.updatedAt || new Date().toISOString()),
+        JSON.stringify(m)
+      ]);
+    });
+
+    var settingsRows = [['ProfileJSON'], [JSON.stringify(profileObj)]];
+
+    return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/CashMemos!A1:I5000:clear', {
+      method: 'POST',
+      body: '{}'
+    }).then(function() {
+      return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/CashMemos!A1?valueInputOption=RAW', {
+        method: 'PUT',
+        body: JSON.stringify({ values: rows })
+      });
+    }).then(function() {
+      return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/Settings!A1?valueInputOption=RAW', {
+        method: 'PUT',
+        body: JSON.stringify({ values: settingsRows })
+      });
+    }).then(function() {
+      sheetConnected = true;
+      refreshSavedStatusBadge('idle');
+      return true;
+    });
+  }
+
+  function pullDataFromUserDriveSheet() {
+    if (!driveMeta.spreadsheetId || !googleAccessToken) return Promise.resolve(false);
+    var sid = driveMeta.spreadsheetId;
+    return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values:batchGet?ranges=CashMemos!A2:I5000&ranges=Settings!A2:A2')
+      .then(function(res) {
+        if (!res || !Array.isArray(res.valueRanges)) return false;
+        var memoRows = res.valueRanges[0] && res.valueRanges[0].values ? res.valueRanges[0].values : [];
+        memoRows.forEach(function(r) {
+          var key = String(r[0] || '').trim();
+          var jsonStr = String(r[8] || '').trim();
+          if (key && jsonStr) {
+            try {
+              var parsed = JSON.parse(jsonStr);
+              var localRec = savedMemos[key];
+              if (!localRec || String(parsed.updatedAt || '') >= String(localRec.updatedAt || '')) {
+                savedMemos[key] = parsed;
+              }
+            } catch (e) {}
+          }
+        });
+        persistArchiveToLocal();
+
+        var setRows = res.valueRanges[1] && res.valueRanges[1].values ? res.valueRanges[1].values : [];
+        if (setRows.length && setRows[0][0]) {
+          try {
+            var remoteProf = JSON.parse(setRows[0][0]);
+            if (remoteProf && typeof remoteProf === 'object') {
+              businessProfile = Object.assign({}, businessProfile, remoteProf, { setupDone: true });
+              saveBusinessProfileToLocal();
+              applyBusinessProfileToUI();
+            }
+          } catch (e) {}
+        }
+        sheetConnected = true;
+        refreshSavedStatusBadge('idle');
+        return true;
+      });
+  }
+
+  function connectAndSyncUserDrive(interactive) {
+    refreshSavedStatusBadge('syncing');
+    return requestGoogleToken(interactive ? 'consent' : '')
+      .then(function() {
+        return findOrCreateUserSpreadsheet();
+      })
+      .then(function() {
+        return pullDataFromUserDriveSheet();
+      })
+      .then(function() {
+        return pushDataToUserDriveSheet(savedMemos, businessProfile);
+      })
+      .then(function() {
+        updateDriveStatusUI();
+        renderAllPages(false);
+        if (!$('summaryWorkspace').hidden) {
+          populateMonthFilterDropdown();
+          renderSummaryWorkspace();
+        }
+        return true;
+      })
+      .catch(function(err) {
+        sheetConnected = false;
+        refreshSavedStatusBadge('idle');
+        throw err;
+      });
+  }
+
+  /* ================= PIN LOCK & FIRST-TIME WIZARD HANDLERS ================= */
+  function showPinPrompt(errMsg) {
+    $('pinErrorMsg').textContent = errMsg || '';
+    $('pinInput').value = '';
+    $('pinModal').hidden = false;
+    setTimeout(function() { $('pinInput').focus(); }, 60);
+  }
+
+  function hidePinPrompt() {
+    $('pinModal').hidden = true;
+    $('pinErrorMsg').textContent = '';
+  }
+
+  function updatePinStatusLabel() {
+    var lbl = $('pinStatusLabel');
+    if (!lbl) return;
+    if (!businessProfile.pin) {
+      lbl.textContent = 'PIN Lock: Not Set';
+    } else if (isUnlockedSession) {
+      lbl.textContent = 'PIN Lock: Unlocked';
+    } else {
+      lbl.textContent = 'PIN Lock: Locked';
+    }
+  }
+
+  $('wizardConnectDriveBtn').addEventListener('click', function() {
+    var btn = $('wizardConnectDriveBtn');
+    var errEl = $('wizErrorMsg');
+    errEl.textContent = '';
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Connecting Google Drive…';
+
+    requestGoogleToken('consent')
+      .then(function() {
+        return findOrCreateUserSpreadsheet();
+      })
+      .then(function() {
+        return pullDataFromUserDriveSheet();
+      })
+      .then(function() {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '✅ Google Drive Connected';
+        updateDriveStatusUI();
+        if (businessProfile.shopName && businessProfile.shopName !== 'YOUR SHOP NAME') {
+          $('wizShopName').value = businessProfile.shopName;
+          $('wizShopSub').value = businessProfile.shopSub || '';
+          $('wizDocTitle').value = businessProfile.docTitle || 'CASH MEMO';
+          $('wizUpiId').value = businessProfile.upiId || '';
+          $('wizAccountName').value = businessProfile.accountName || '';
+          $('wizItemPrefix').value = businessProfile.itemPrefix || '';
+          $('wizFooterText').value = businessProfile.footerText || 'Thank you for your business!';
+          if (businessProfile.pin) $('wizPin').value = businessProfile.pin;
+        }
+      })
+      .catch(function(err) {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '1. Connect My Google Drive (Auto-Setup)';
+        errEl.textContent = err.message || 'Could not connect Google Drive.';
+      });
+  });
+
+  $('wizFinishBtn').addEventListener('click', function() {
+    var shopName = $('wizShopName').value.trim();
+    var pin = $('wizPin').value.trim();
+    var errEl = $('wizErrorMsg');
+    errEl.textContent = '';
+
+    if (!shopName) {
+      errEl.textContent = 'Please enter your Shop / Business Name.';
+      $('wizShopName').focus();
+      return;
+    }
+    if (!pin || pin.length < 4) {
+      errEl.textContent = 'Please create at least a 4-digit PIN.';
+      $('wizPin').focus();
+      return;
+    }
+
+    businessProfile = {
+      setupDone: true,
+      shopName: shopName,
+      shopSub: $('wizShopSub').value.trim(),
+      docTitle: $('wizDocTitle').value.trim() || 'CASH MEMO',
+      upiId: $('wizUpiId').value.trim(),
+      accountName: $('wizAccountName').value.trim(),
+      itemPrefix: $('wizItemPrefix').value.trim(),
+      signSub: 'For, ' + shopName,
+      footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
+      pin: pin
+    };
+    isUnlockedSession = true;
+    saveBusinessProfileToLocal();
+    applyBusinessProfileToUI();
+    $('firstSetupModal').hidden = true;
+    renderAllPages(false);
+
+    if (driveMeta.spreadsheetId && googleAccessToken) {
+      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+    }
+  });
+
+  $('wizOfflineSkipBtn').addEventListener('click', function() {
+    var shopName = $('wizShopName').value.trim() || 'MY BUSINESS STORE';
+    var pin = $('wizPin').value.trim() || '1234';
+    businessProfile = Object.assign({}, businessProfile, {
+      setupDone: true,
+      shopName: shopName,
+      shopSub: $('wizShopSub').value.trim(),
+      docTitle: $('wizDocTitle').value.trim() || 'CASH MEMO',
+      upiId: $('wizUpiId').value.trim(),
+      accountName: $('wizAccountName').value.trim(),
+      itemPrefix: $('wizItemPrefix').value.trim(),
+      signSub: 'For, ' + shopName,
+      footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
+      pin: pin
+    });
+    isUnlockedSession = true;
+    saveBusinessProfileToLocal();
+    applyBusinessProfileToUI();
+    $('firstSetupModal').hidden = true;
+    renderAllPages(false);
+  });
+
+  $('pinSubmitBtn').addEventListener('click', function() {
+    var val = $('pinInput').value.trim();
+    if (!val) {
+      $('pinErrorMsg').textContent = 'Please enter your Secret PIN.';
+      return;
+    }
+    if (val === businessProfile.pin) {
+      isUnlockedSession = true;
+      hidePinPrompt();
+      updatePinStatusLabel();
+      if (driveMeta.spreadsheetId && hasValidClientId()) {
+        connectAndSyncUserDrive(false).catch(function() {});
+      }
+    } else {
+      $('pinErrorMsg').textContent = 'Incorrect PIN. Please try again.';
+    }
+  });
+
+  $('pinInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') $('pinSubmitBtn').click();
+  });
+
+  function openChangePinModal() {
+    $('oldPinInput').value = '';
+    $('newPinInput').value = '';
+    $('confirmNewPinInput').value = '';
+    $('changePinMsg').style.color = '#b91c1c';
+    $('changePinMsg').textContent = '';
+    $('changePinModal').hidden = false;
+    setTimeout(function() { $('oldPinInput').focus(); }, 60);
+  }
+
+  function closeChangePinModal() {
+    $('changePinModal').hidden = true;
+    $('changePinMsg').textContent = '';
+  }
+
+  $('changePinBtn').addEventListener('click', openChangePinModal);
+  $('lockAppBtn').addEventListener('click', function() {
+    isUnlockedSession = false;
+    updatePinStatusLabel();
+    showPinPrompt('App locked. Enter PIN to unlock.');
+  });
+  $('closeChangePinBtn').addEventListener('click', closeChangePinModal);
+  $('cancelChangePinBtn').addEventListener('click', closeChangePinModal);
+
+  $('saveNewPinBtn').addEventListener('click', function() {
+    var oldPin = $('oldPinInput').value.trim();
+    var newPin = $('newPinInput').value.trim();
+    var confirmPin = $('confirmNewPinInput').value.trim();
+    var msgEl = $('changePinMsg');
+    msgEl.style.color = '#b91c1c';
+
+    if (businessProfile.pin && oldPin !== businessProfile.pin) {
+      msgEl.textContent = 'Purana PIN galat hai.';
+      $('oldPinInput').focus();
+      return;
+    }
+    if (!newPin || newPin.length < 4) {
+      msgEl.textContent = 'Naya PIN kam se kam 4 characters ka hona chahiye.';
+      $('newPinInput').focus();
+      return;
+    }
+    if (newPin !== confirmPin) {
+      msgEl.textContent = 'Naya PIN aur Confirm PIN match nahi kar rahe.';
+      $('confirmNewPinInput').focus();
+      return;
+    }
+
+    businessProfile.pin = newPin;
+    isUnlockedSession = true;
+    saveBusinessProfileToLocal();
+    updatePinStatusLabel();
+
+    if (driveMeta.spreadsheetId && googleAccessToken) {
+      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+    }
+
+    msgEl.style.color = '#15803d';
+    msgEl.textContent = '✅ PIN successfully update ho gaya!';
+    setTimeout(closeChangePinModal, 850);
+  });
+
+  ['oldPinInput', 'newPinInput', 'confirmNewPinInput'].forEach(function(id) {
+    $(id).addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') $('saveNewPinBtn').click();
+    });
+  });
+
+  $('saveBusinessProfileBtn').addEventListener('click', function() {
+    var shopName = $('setShopName').value.trim();
+    if (!shopName) {
+      alert('Shop / Business Name zaroori hai.');
+      return;
+    }
+    businessProfile.shopName = shopName;
+    businessProfile.shopSub = $('setShopSub').value.trim();
+    businessProfile.docTitle = $('setDocTitle').value.trim() || 'CASH MEMO';
+    businessProfile.upiId = $('setUpiId').value.trim();
+    businessProfile.accountName = $('setAccountName').value.trim();
+    businessProfile.itemPrefix = $('setItemPrefix').value.trim();
+    businessProfile.signSub = $('setSignSub').value.trim() || ('For, ' + shopName);
+    businessProfile.footerText = $('setFooterText').value.trim() || 'Thank you for your business!';
+
+    saveBusinessProfileToLocal();
+    applyBusinessProfileToUI();
+    renderAllPages(false);
+
+    if (driveMeta.spreadsheetId && googleAccessToken) {
+      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+    }
+    alert('✅ Business Header, Footer & UPI Profile saved!');
+  });
+
+  $('settingsConnectDriveBtn').addEventListener('click', function() {
+    connectAndSyncUserDrive(true)
+      .then(function() {
+        alert('✅ Connected & synced with your Google Drive!');
+      })
+      .catch(function(err) {
+        alert(err.message || 'Unable to connect Google Drive.');
+      });
+  });
+
+  /* ================= CORE BILLING, PAGINATION & KHATA ENGINE ================= */
+  var items = [{description: '', qty: 1, rate: ''}];
+  var customQrData = '';
+  var savedSignatureData = '';
+  var qrOverrideEdited = false;
+  var savedMemos = {};
+  var activeSavedKey = '';
+  var saveTimer = null;
+  var hasUnsavedChanges = false;
+  var sheetConnected = false;
+  var isSyncingSheet = false;
+  var lastContainerWidth = 0;
+  var activeTab = 'editor';
+
+  window.onQrLibReady = function() { renderAllPages(false); };
+
+  function today() {
+    var d = new Date();
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return String(d.getDate()).padStart(2, '0') + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function defaultStartMemoNo() {
+    return 'MEMO-' + new Date().getFullYear() + '-01';
+  }
+
+  $('memoDate').value = today();
+  $('memoNo').value = defaultStartMemoNo();
+
+  function money(n) {
+    return Number(n || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  var small = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  var tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+
+  function under(n) {
+    var a = [];
+    if (n >= 100) { a.push(small[Math.floor(n / 100)] + ' Hundred'); n %= 100; }
+    if (n >= 20) { a.push(tens[Math.floor(n / 10)]); if (n % 10) a.push(small[n % 10]); }
+    else if (n > 0) a.push(small[n]);
+    return a.join(' ');
+  }
+
+  function words(n) {
+    n = Math.floor(Math.abs(n));
+    if (!n) return 'Zero';
+    var a = [];
+    var units = [[10000000,'Crore'],[100000,'Lakh'],[1000,'Thousand'],[1,'']];
+    for (var i = 0; i < units.length; i++) {
+      var v = units[i][0], l = units[i][1];
+      if (n >= v) {
+        var q = Math.floor(n / v);
+        n %= v;
+        a.push(under(q) + (l ? ' ' + l : ''));
+      }
+    }
+    return a.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function amountWords(v) {
+    var totalPaise = Math.round(Math.max(0, Number(v) || 0) * 100);
+    var r = Math.floor(totalPaise / 100);
+    var p = totalPaise % 100;
+    return 'Rupees ' + words(r) + (p ? ' and ' + words(p) + ' Paise' : '') + ' Only';
+  }
+
+  function formatDesc(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    var pref = (businessProfile.itemPrefix || '').trim();
+    if (!pref) return s;
+    var cleanPref = pref.replace(/:+$/, '');
+    var rx = new RegExp('^' + cleanPref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:', 'i');
+    return rx.test(s) ? s : (/^[a-z0-9-]+$/i.test(s) ? cleanPref + ': ' + s : s);
+  }
+
+  function classifyDescriptionLayout(formattedText) {
+    var len = String(formattedText || '').length;
+    if (len <= 24) return {cls: '', slots: 1};
+    if (len <= 30) return {cls: 'desc-med', slots: 1};
+    if (len <= 35) return {cls: 'desc-sm', slots: 1};
+    if (len <= 68) return {cls: 'desc-wrap-2', slots: 2};
+    return {cls: 'desc-wrap-3', slots: 3};
+  }
+
+  function updateEditingModeUI() {
+    var isEditing = Boolean(activeSavedKey);
+    var banner = $('editModeBanner');
+    var panel = $('editorControlsPanel');
+    var nav = $('workspaceNav');
+    var heading = $('editorMainHeading');
+
+    if (banner) banner.hidden = !isEditing;
+    if (panel) panel.classList.toggle('is-editing-panel', isEditing);
+    if (nav) nav.classList.toggle('is-editing-nav', isEditing);
+
+    if (isEditing) {
+      var rec = savedMemos[activeSavedKey];
+      var party = rec && (rec.clientName || '').trim() ? ' — ' + rec.clientName.trim() : '';
+      if (heading) heading.textContent = 'Editing Old Khata';
+      if ($('editModeTitle')) $('editModeTitle').textContent = 'Editing: ' + activeSavedKey + party;
+    } else {
+      if (heading) heading.textContent = 'New Cash Memo';
+    }
+  }
+
+  function computeTotals() {
+    var activeItems = items.filter(function(x) {
+      return String(x.description || '').trim() !== '' || (x.rate !== '' && x.rate !== null && x.rate !== undefined);
+    });
+    var itemsSubtotal = activeItems.reduce(function(sum, x) {
+      return sum + Math.max(0, Number(x.qty) || 0) * Math.max(0, Number(x.rate) || 0);
+    }, 0);
+    var freightVal = Math.max(0, Number($('freightCharge').value) || 0);
+    var discountVal = Math.max(0, Number($('discountAmount').value) || 0);
+    var grossTotal = itemsSubtotal + freightVal;
+    var appliedDiscount = Math.min(discountVal, grossTotal);
+    var netTotal = Math.max(0, grossTotal - appliedDiscount);
+    var status = $('paymentStatus').value;
+    var advanceVal = Math.max(0, Number($('advanceAmount').value) || 0);
+    var isPartial = status === 'partial';
+    var isOverpaid = isPartial && advanceVal > netTotal;
+    var jamaCredit = isOverpaid ? (advanceVal - netTotal) : 0;
+    var balanceDue = status === 'paid' ? 0 : (isPartial ? Math.max(0, netTotal - advanceVal) : netTotal);
+
+    var extraFooterLines = (freightVal > 0 ? 1 : 0) + (discountVal > 0 ? 1 : 0) + (isPartial ? 1 : 0);
+    var lastPageRowCapacity = extraFooterLines >= 3 ? 11 : (extraFooterLines > 0 ? 12 : FULL_PAGE_ROWS);
+
+    return {
+      activeItems: activeItems,
+      itemsSubtotal: itemsSubtotal,
+      freightVal: freightVal,
+      discountVal: discountVal,
+      appliedDiscount: appliedDiscount,
+      netTotal: netTotal,
+      status: status,
+      advanceVal: advanceVal,
+      isPartial: isPartial,
+      isOverpaid: isOverpaid,
+      jamaCredit: jamaCredit,
+      balanceDue: balanceDue,
+      extraFooterLines: extraFooterLines,
+      lastPageRowCapacity: lastPageRowCapacity
+    };
+  }
+
+  function buildPaginatedChunks(activeItems, lastPageCapacity) {
+    if (activeItems.length === 0) {
+      return [{items: [], usedSlots: 0, capacity: lastPageCapacity}];
+    }
+    var enriched = activeItems.map(function(item) {
+      var formatted = formatDesc(item.description);
+      var layout = classifyDescriptionLayout(formatted);
+      return { raw: item, formatted: formatted, cls: layout.cls, slots: layout.slots };
+    });
+
+    var pages = [];
+    var currentPageItems = [];
+    var currentSlots = 0;
+
+    for (var i = 0; i < enriched.length; i++) {
+      var entry = enriched[i];
+      if (currentSlots + entry.slots > FULL_PAGE_ROWS && currentPageItems.length > 0) {
+        pages.push({items: currentPageItems, usedSlots: currentSlots, capacity: FULL_PAGE_ROWS});
+        currentPageItems = [];
+        currentSlots = 0;
+      }
+      currentPageItems.push(entry);
+      currentSlots += entry.slots;
+    }
+    if (currentPageItems.length > 0) {
+      pages.push({items: currentPageItems, usedSlots: currentSlots, capacity: lastPageCapacity});
+    }
+
+    var last = pages[pages.length - 1];
+    if (last.usedSlots > lastPageCapacity) {
+      var overflow = [];
+      var overflowSlots = 0;
+      while (last.items.length > 1 && last.usedSlots > lastPageCapacity) {
+        var popped = last.items.pop();
+        last.usedSlots -= popped.slots;
+        overflow.unshift(popped);
+        overflowSlots += popped.slots;
+      }
+      last.capacity = FULL_PAGE_ROWS;
+      if (overflow.length > 0) {
+        pages.push({items: overflow, usedSlots: overflowSlots, capacity: lastPageCapacity});
+      }
+    } else {
+      last.capacity = lastPageCapacity;
+    }
+    return pages;
+  }
+
+  function loadArchiveFromLocal() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          savedMemos = parsed.memos && typeof parsed.memos === 'object' ? parsed.memos : parsed;
+        }
+      }
+    } catch (e) { savedMemos = {}; }
+  }
+
+  function persistArchiveToLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedMemos)); } catch (e) {}
+  }
+
+  function incrementMemoNumber(str) {
+    if (/(\d+)$/.test(str)) {
+      return str.replace(/(\d+)$/, function(m) {
+        return String(Number(m) + 1).padStart(m.length, '0');
+      });
+    }
+    return str + '-1';
+  }
+
+  function getLatestSavedMemoNumber() {
+    var entries = Object.values(savedMemos).filter(function(m) { return m && m.memoNo; });
+    if (!entries.length) return '';
+    entries.sort(function(a, b) {
+      var timeDiff = String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+      if (timeDiff !== 0) return timeDiff;
+      var numA = Number((String(a.memoNo).match(/(\d+)$/) || [0, 0])[1]);
+      var numB = Number((String(b.memoNo).match(/(\d+)$/) || [0, 0])[1]);
+      return numB - numA;
+    });
+    return String(entries[0].memoNo).trim();
+  }
+
+  function getNextAvailableMemoNumber(baseOverride) {
+    var base = baseOverride || getLatestSavedMemoNumber() || $('memoNo').value.trim();
+    if (!base) return defaultStartMemoNo();
+    var candidate = incrementMemoNumber(base);
+    var guard = 0;
+    while (savedMemos[candidate] && guard < 1000) {
+      candidate = incrementMemoNumber(candidate);
+      guard++;
+    }
+    return candidate;
+  }
+
+  function refreshSavedStatusBadge(state) {
+    var badge = $('savedStatusBadge');
+    var liveDot = document.querySelector('.ws-live-dot');
+    if (!badge) return;
+    var count = Object.keys(savedMemos).length;
+    badge.classList.remove('saved', 'syncing', 'offline', 'locked');
+
+    if (state === 'syncing') {
+      badge.classList.add('syncing');
+      badge.textContent = 'Syncing Drive…';
+      if (liveDot) liveDot.style.background = '#f59e0b';
+      return;
+    }
+    if (sheetConnected && driveMeta.spreadsheetId) {
+      badge.classList.add('saved');
+      badge.textContent = count > 0 ? 'Drive Synced (' + count + ')' : 'Drive Ready';
+      if (liveDot) liveDot.style.background = '#22c55e';
+    } else {
+      badge.classList.add('offline');
+      badge.textContent = count > 0 ? 'Local Saved (' + count + ')' : 'Local Ready';
+      if (liveDot) liveDot.style.background = '#94a3b8';
+    }
+  }
+
+  function captureCurrentMemoSnapshot(syncRemote) {
+    var memoNo = $('memoNo').value.trim();
+    if (!memoNo) return;
+    var calc = computeTotals();
+    var hasMeaningfulContent =
+      calc.activeItems.length > 0 ||
+      $('clientName').value.trim() !== '' ||
+      $('location').value.trim() !== '' ||
+      $('clientMobile').value.trim() !== '' ||
+      calc.freightVal > 0 ||
+      calc.discountVal > 0 ||
+      calc.status !== 'none';
+
+    if (!hasMeaningfulContent && !savedMemos[memoNo] && !activeSavedKey) return;
+
+    var previousKey = activeSavedKey;
+    if (previousKey && previousKey !== memoNo && savedMemos[previousKey] && !savedMemos[memoNo]) {
+      delete savedMemos[previousKey];
+    }
+
+    var snapshot = {
+      memoNo: memoNo,
+      memoDate: $('memoDate').value,
+      clientName: $('clientName').value,
+      location: $('location').value,
+      clientMobile: $('clientMobile').value,
+      items: items.map(function(x) { return {description: x.description || '', qty: x.qty, rate: x.rate}; }),
+      freightCharge: $('freightCharge').value,
+      discountAmount: $('discountAmount').value,
+      paymentStatus: $('paymentStatus').value,
+      advanceAmount: $('advanceAmount').value,
+      lockQrAmount: $('lockQrAmount').checked,
+      qrAmountOverride: qrOverrideEdited ? $('qrAmountOverride').value : '',
+      netTotal: calc.netTotal,
+      updatedAt: new Date().toISOString()
+    };
+
+    savedMemos[memoNo] = snapshot;
+    activeSavedKey = memoNo;
+    hasUnsavedChanges = false;
+    persistArchiveToLocal();
+    updateEditingModeUI();
+    if (!$('summaryWorkspace').hidden) renderSummaryWorkspace();
+
+    if (syncRemote && driveMeta.spreadsheetId && googleAccessToken) {
+      refreshSavedStatusBadge('syncing');
+      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {
+        refreshSavedStatusBadge('idle');
+      });
+    } else {
+      refreshSavedStatusBadge('idle');
+    }
+  }
+
+  function scheduleAutoSave() {
+    hasUnsavedChanges = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function() {
+      captureCurrentMemoSnapshot(true);
+    }, 600);
+  }
+
+  function flushPendingSaveSync() {
+    if (!hasUnsavedChanges) return;
+    clearTimeout(saveTimer);
+    captureCurrentMemoSnapshot(true);
+  }
+
+  function startBrandNewKhata() {
+    clearTimeout(saveTimer);
+    captureCurrentMemoSnapshot(true);
+    activeSavedKey = '';
+    hasUnsavedChanges = false;
+    var latestNo = getLatestSavedMemoNumber();
+    $('memoNo').value = latestNo ? getNextAvailableMemoNumber(latestNo) : defaultStartMemoNo();
+    $('memoDate').value = today();
+    $('clientName').value = '';
+    $('location').value = '';
+    $('clientMobile').value = '';
+    $('freightCharge').value = '';
+    $('discountAmount').value = '';
+    $('paymentStatus').value = 'none';
+    $('advanceAmount').value = '';
+    $('advanceWrap').hidden = true;
+    qrOverrideEdited = false;
+    $('qrAmountOverride').value = '';
+    items = [{description: '', qty: 1, rate: ''}];
+    updateEditingModeUI();
+    renderEditors();
+    renderAllPages(false);
+    refreshSavedStatusBadge('idle');
+    switchWorkspace('editor');
+  }
+
+  function loadSavedMemo(memoNo) {
+    var rec = savedMemos[memoNo];
+    if (!rec) return;
+    flushPendingSaveSync();
+    clearTimeout(saveTimer);
+    var cleanKey = String(rec.memoNo || memoNo).trim();
+    activeSavedKey = cleanKey;
+    hasUnsavedChanges = false;
+    $('memoNo').value = cleanKey;
+    $('memoDate').value = rec.memoDate || today();
+    $('clientName').value = rec.clientName || '';
+    $('location').value = rec.location || '';
+    $('clientMobile').value = rec.clientMobile || '';
+    items = Array.isArray(rec.items) && rec.items.length
+      ? rec.items.map(function(x) { return {description: x.description || '', qty: x.qty != null ? x.qty : 1, rate: x.rate != null ? x.rate : ''}; })
+      : [{description: '', qty: 1, rate: ''}];
+    $('freightCharge').value = rec.freightCharge != null ? rec.freightCharge : '';
+    $('discountAmount').value = rec.discountAmount != null ? rec.discountAmount : '';
+    $('paymentStatus').value = rec.paymentStatus || 'none';
+    $('advanceAmount').value = rec.advanceAmount != null ? rec.advanceAmount : '';
+    $('advanceWrap').hidden = $('paymentStatus').value !== 'partial';
+    $('lockQrAmount').checked = Boolean(rec.lockQrAmount);
+    if (rec.qrAmountOverride !== undefined && String(rec.qrAmountOverride).trim() !== '') {
+      qrOverrideEdited = true;
+      $('qrAmountOverride').value = rec.qrAmountOverride;
+    } else {
+      qrOverrideEdited = false;
+      $('qrAmountOverride').value = '';
+    }
+    updateEditingModeUI();
+    renderEditors();
+    renderAllPages(false);
+    switchWorkspace('editor');
+  }
+
+  function deleteSavedMemoByNo(no) {
+    if (!no || !savedMemos[no]) return;
+    if (!confirm('Delete saved khata ' + no + '?')) return;
+    clearTimeout(saveTimer);
+    hasUnsavedChanges = false;
+    var wasActive = activeSavedKey === no;
+    delete savedMemos[no];
+    persistArchiveToLocal();
+
+    if (currentReadingMemoNo === no) {
+      currentReadingMemoNo = '';
+      $('swReaderPanel').hidden = true;
+    }
+    if (wasActive) startBrandNewKhata();
+    if (!$('summaryWorkspace').hidden) {
+      populateMonthFilterDropdown();
+      renderSummaryWorkspace();
+    }
+    if (driveMeta.spreadsheetId && googleAccessToken) {
+      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+    }
+    refreshSavedStatusBadge('idle');
+  }
+
+  function parseBulkLines() {
+    var lines = $('bulkPaste').value.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return [];
+    return lines.map(function(line) {
+      var cleaned = line
+        .replace(/[₹@]/g, ' ')
+        .replace(/\/-/g, ' ')
+        .replace(/\s+[-–—]\s+/g, ' ')
+        .replace(/\s+[xX*×]\s+/g, ' ');
+      var parts = cleaned.split(/[\t,|]+|\s+/).filter(function(t) { return t && t !== '-' && t !== '–'; });
+      if (parts.length >= 3) {
+        var rawRate = parseFloat(parts[parts.length - 1].replace(/,/g, ''));
+        var rawQty = parseFloat(parts[parts.length - 2].replace(/,/g, ''));
+        if (Number.isFinite(rawRate) && Number.isFinite(rawQty)) {
+          parts.pop();
+          parts.pop();
+          return {description: parts.join(' '), qty: Math.max(0, rawQty), rate: Math.max(0, rawRate)};
+        }
+      }
+      return {description: line, qty: 1, rate: ''};
+    });
+  }
+
+  /* ================= WORKSPACE NAVIGATION & TOUCH SWIPE ================= */
+  var TAB_ORDER = ['editor', 'summary', 'settings'];
+  function switchWorkspace(target) {
+    if (TAB_ORDER.indexOf(target) === -1) target = 'editor';
+    activeTab = target;
+    $('editorWorkspace').hidden = target !== 'editor';
+    $('summaryWorkspace').hidden = target !== 'summary';
+    $('settingsWorkspace').hidden = target !== 'settings';
+    $('navEditorBtn').classList.toggle('active', target === 'editor');
+    $('navSummaryBtn').classList.toggle('active', target === 'summary');
+    $('navSettingsBtn').classList.toggle('active', target === 'settings');
+
+    if (target === 'summary') {
+      flushPendingSaveSync();
+      populateMonthFilterDropdown();
+      renderSummaryWorkspace();
+    } else if (target === 'editor') {
+      fitPreviewSheets(true);
+    }
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+
+  $('navEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); });
+  $('navSummaryBtn').addEventListener('click', function() { switchWorkspace('summary'); });
+  $('navSettingsBtn').addEventListener('click', function() { switchWorkspace('settings'); });
+  $('summaryBackEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); });
+  $('backToEditorBtn').addEventListener('click', startBrandNewKhata);
+  $('settingsBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
+
+  var touchStartX = 0, touchStartY = 0, touchIgnore = false;
+  document.addEventListener('touchstart', function(e) {
+    if (!e.touches || e.touches.length !== 1) { touchIgnore = true; return; }
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    var inHorizontalScroll = e.target && e.target.closest && e.target.closest('.ledger-table-wrap');
+    touchIgnore = (tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(inHorizontalScroll));
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, {passive: true});
+
+  document.addEventListener('touchend', function(e) {
+    if (touchIgnore || !e.changedTouches || e.changedTouches.length !== 1) return;
+    if (!$('pinModal').hidden || !$('changePinModal').hidden || !$('firstSetupModal').hidden) return;
+    var dx = e.changedTouches[0].clientX - touchStartX;
+    var dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.75) return;
+    var curIdx = TAB_ORDER.indexOf(activeTab);
+    if (dx < 0 && curIdx < TAB_ORDER.length - 1) switchWorkspace(TAB_ORDER[curIdx + 1]);
+    else if (dx > 0 && curIdx > 0) switchWorkspace(TAB_ORDER[curIdx - 1]);
+  }, {passive: true});
+
+  /* ================= SUMMARY & LEDGER ================= */
+  var currentReadingMemoNo = '';
+  function parseMemoDateToTimestamp(dateStr, fallbackIso) {
+    var s = String(dateStr || '').trim();
+    var m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+    if (m) {
+      var months = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+      var monIdx = months[m[2].toLowerCase()];
+      if (monIdx !== undefined) return new Date(Number(m[3]), monIdx, Number(m[1])).getTime();
+    }
+    var dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+    var parsed = Date.parse(s);
+    if (!isNaN(parsed)) return parsed;
+    var fb = Date.parse(String(fallbackIso || ''));
+    return isNaN(fb) ? 0 : fb;
+  }
+
+  function extractMonthKey(dateStr) {
+    var s = String(dateStr || '').trim();
+    var m = s.match(/([A-Za-z]{3})\s+(\d{4})$/);
+    if (m) return m[1] + ' ' + m[2];
+    var dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) {
+      var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var idx = Number(dmy[2]) - 1;
+      if (idx >= 0 && idx < 12) return monthNames[idx] + ' ' + dmy[3];
+    }
+    return '';
+  }
+
+  function extractTrailingNumber(memoNo) {
+    var m = String(memoNo || '').match(/(\d+)$/);
+    return m ? Number(m[1]) : 0;
+  }
+
+  function populateMonthFilterDropdown() {
+    var sel = $('ledgerMonthFilter');
+    var prevVal = sel.value || 'all';
+    var monthMap = {};
+    Object.values(savedMemos).forEach(function(m) {
+      var mk = extractMonthKey(m.memoDate);
+      if (mk) monthMap[mk] = parseMemoDateToTimestamp('01 ' + mk, m.updatedAt);
+    });
+    var sortedMonths = Object.keys(monthMap).sort(function(a, b) { return monthMap[b] - monthMap[a]; });
+    sel.innerHTML = '<option value="all">All Months</option>' +
+      sortedMonths.map(function(mk) { return '<option value="' + esc(mk) + '">' + esc(mk) + '</option>'; }).join('');
+    if (prevVal === 'all' || monthMap[prevVal]) sel.value = prevVal;
+  }
+
+  function openMemoQuickReader(memoNo) {
+    var m = savedMemos[memoNo];
+    if (!m) return;
+    currentReadingMemoNo = memoNo;
+    $('swReaderPanel').hidden = false;
+    $('readerMemoTitle').textContent = m.memoNo + ' • ' + (m.memoDate || '');
+    var cleanItems = Array.isArray(m.items) ? m.items.filter(function(it) { return String(it.description || '').trim() !== ''; }) : [];
+    var subTotal = cleanItems.reduce(function(acc, it) { return acc + (Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0)); }, 0);
+    var freight = Math.max(0, Number(m.freightCharge) || 0);
+    var disc = Math.max(0, Number(m.discountAmount) || 0);
+    var net = Number.isFinite(Number(m.netTotal)) ? Number(m.netTotal) : Math.max(0, subTotal + freight - disc);
+
+    var rowsHtml = cleanItems.length ? cleanItems.map(function(it, idx) {
+      var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
+      return '<tr><td>' + (idx + 1) + '</td><td style="word-break:break-word"><strong>' + esc(it.description) + '</strong></td><td style="text-align:center">' + q + '</td><td style="text-align:right">₹' + money(r) + '</td><td style="text-align:right"><strong>₹' + money(q * r) + '</strong></td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#64748b">No items</td></tr>';
+
+    var extraLines = '';
+    if (freight > 0) extraLines += '<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:3px"><span>Freight &amp; Packing:</span><strong>+ ₹' + money(freight) + '</strong></div>';
+    if (disc > 0) extraLines += '<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:3px;color:#15803d"><span>Discount:</span><strong>- ₹' + money(disc) + '</strong></div>';
+    if (m.paymentStatus === 'partial') {
+      extraLines += '<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:3px;color:#b45309"><span>Received Amount:</span><strong>₹' + money(Math.max(0, Number(m.advanceAmount) || 0)) + '</strong></div>';
+    }
+
+    $('readerMemoBody').innerHTML =
+      '<div style="background:#f8fafc;border:1px solid #dbe4ef;border-radius:8px;padding:8px 10px;font-size:12.5px">' +
+        '<div><strong>Client:</strong> ' + esc((m.clientName || '').trim() || 'Walk-in Client') + '</div>' +
+        (m.location ? '<div><strong>Location:</strong> ' + esc(m.location) + '</div>' : '') +
+        (m.clientMobile ? '<div><strong>Mobile:</strong> ' + esc(m.clientMobile) + '</div>' : '') +
+        '<div style="margin-top:4px"><strong>Status:</strong> <span class="status-chip ' + esc(m.paymentStatus || 'none') + '">' + esc((m.paymentStatus || 'none').toUpperCase()) + '</span></div>' +
+      '</div>' +
+      '<table class="reader-items-tbl"><thead><tr><th>#</th><th>Item</th><th style="text-align:center">Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amt</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+      '<div style="background:#f1f5f9;border-radius:8px;padding:8px 10px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>Subtotal:</span><strong>₹' + money(subTotal) + '</strong></div>' + extraLines + '<div style="display:flex;justify-content:space-between;font-size:14px;color:var(--navy);border-top:1px solid #cbd5e1;padding-top:5px;margin-top:5px"><strong>Net Total:</strong><strong>₹' + money(net) + '</strong></div></div>';
+  }
+
+  $('closeReaderBtn').addEventListener('click', function() { $('swReaderPanel').hidden = true; });
+  $('readerCloseBottomBtn').addEventListener('click', function() { $('swReaderPanel').hidden = true; });
+  $('readerEditBtn').addEventListener('click', function() { if (currentReadingMemoNo) loadSavedMemo(currentReadingMemoNo); });
+
+  function renderSummaryWorkspace() {
+    var rawSearch = $('ledgerSearchInput').value || '';
+    var q = rawSearch.trim().toLowerCase();
+    if ($('clearLedgerSearchBtn')) $('clearLedgerSearchBtn').hidden = rawSearch.length === 0;
+    var monthFilter = $('ledgerMonthFilter').value || 'all';
+    var statusFilter = $('ledgerStatusFilter').value || 'all';
+    var sortBy = $('ledgerSortSelect').value || 'date_desc';
+
+    var filtered = Object.values(savedMemos).filter(function(m) {
+      if (!m || !m.memoNo) return false;
+      if (monthFilter !== 'all' && extractMonthKey(m.memoDate) !== monthFilter) return false;
+      var st = m.paymentStatus || 'none';
+      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (q) {
+        var metaHit = String(m.memoNo || '').toLowerCase().indexOf(q) !== -1 ||
+          String(m.clientName || '').toLowerCase().indexOf(q) !== -1 ||
+          String(m.location || '').toLowerCase().indexOf(q) !== -1 ||
+          String(m.clientMobile || '').toLowerCase().indexOf(q) !== -1 ||
+          String(m.memoDate || '').toLowerCase().indexOf(q) !== -1;
+        var itemHit = Array.isArray(m.items) && m.items.some(function(it) { return String(it.description || '').toLowerCase().indexOf(q) !== -1; });
+        if (!metaHit && !itemHit) return false;
+      }
+      return true;
+    });
+
+    filtered.sort(function(a, b) {
+      if (sortBy === 'date_asc') return parseMemoDateToTimestamp(a.memoDate, a.updatedAt) - parseMemoDateToTimestamp(b.memoDate, b.updatedAt) || extractTrailingNumber(a.memoNo) - extractTrailingNumber(b.memoNo);
+      if (sortBy === 'memo_desc') return extractTrailingNumber(b.memoNo) - extractTrailingNumber(a.memoNo);
+      if (sortBy === 'memo_asc') return extractTrailingNumber(a.memoNo) - extractTrailingNumber(b.memoNo);
+      if (sortBy === 'amount_desc') return (Number(b.netTotal) || 0) - (Number(a.netTotal) || 0);
+      if (sortBy === 'amount_asc') return (Number(a.netTotal) || 0) - (Number(b.netTotal) || 0);
+      return parseMemoDateToTimestamp(b.memoDate, b.updatedAt) - parseMemoDateToTimestamp(a.memoDate, a.updatedAt) || extractTrailingNumber(b.memoNo) - extractTrailingNumber(a.memoNo);
+    });
+
+    var totalSales = 0, receivedTotal = 0, unpaidTotal = 0, totalQtySold = 0, itemStats = {};
+    filtered.forEach(function(m) {
+      var net = Number(m.netTotal) || 0;
+      totalSales += net;
+      if (m.paymentStatus === 'paid') receivedTotal += net;
+      else if (m.paymentStatus === 'unpaid') unpaidTotal += net;
+      else if (m.paymentStatus === 'partial') {
+        var adv = Math.max(0, Number(m.advanceAmount) || 0);
+        receivedTotal += Math.min(net, adv);
+        if (net > adv) unpaidTotal += (net - adv);
+      }
+      if (Array.isArray(m.items)) {
+        m.items.forEach(function(it) {
+          var code = String(it.description || '').trim().toUpperCase();
+          if (!code) return;
+          var qty = Math.max(0, Number(it.qty) || 0), rate = Math.max(0, Number(it.rate) || 0);
+          totalQtySold += qty;
+          if (!itemStats[code]) itemStats[code] = {code: code, qty: 0, amount: 0};
+          itemStats[code].qty += qty;
+          itemStats[code].amount += qty * rate;
+        });
+      }
+    });
+
+    $('swKpiStrip').innerHTML =
+      '<div class="kpi-box gold"><div class="kpi-lbl">Filtered Total Sales</div><div class="kpi-num">₹' + money(totalSales) + '</div><div class="kpi-sub">' + filtered.length + ' Cash Memo' + (filtered.length === 1 ? '' : 's') + '</div></div>' +
+      '<div class="kpi-box green"><div class="kpi-lbl">Paid / Received</div><div class="kpi-num" style="color:#15803d">₹' + money(receivedTotal) + '</div><div class="kpi-sub">Paid + Partial Received</div></div>' +
+      '<div class="kpi-box red"><div class="kpi-lbl">Unpaid Receivable</div><div class="kpi-num" style="color:#b91c1c">₹' + money(unpaidTotal) + '</div><div class="kpi-sub">Marked Unpaid / Balance</div></div>' +
+      '<div class="kpi-box"><div class="kpi-lbl">Items Sold</div><div class="kpi-num">' + totalQtySold + ' pcs</div><div class="kpi-sub">' + Object.keys(itemStats).length + ' Unique Items</div></div>';
+
+    $('swFilteredCountBadge').textContent = filtered.length + ' Memo' + (filtered.length === 1 ? '' : 's');
+
+    if (!filtered.length) {
+      $('swLedgerTbody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b">No cash memos match the selected filters.</td></tr>';
+    } else {
+      $('swLedgerTbody').innerHTML = filtered.map(function(m) {
+        var validItems = Array.isArray(m.items) ? m.items.filter(function(it) { return String(it.description || '').trim() !== ''; }) : [];
+        var itemsPreview = validItems.slice(0, 2).map(function(it) { return String(it.description || '').trim() + ' ×' + (Number(it.qty) || 0); }).join(', ');
+        if (validItems.length > 2) itemsPreview += ' +' + (validItems.length - 2) + ' more';
+        var st = m.paymentStatus || 'none';
+        var stLabel = st === 'none' ? 'STANDARD' : st.toUpperCase();
+        var isCurrentlyEditing = activeSavedKey === m.memoNo;
+
+        return '<tr class="' + (isCurrentlyEditing ? 'active-ledger-row' : '') + '">' +
+          '<td><strong>' + esc(m.memoNo) + '</strong>' + (isCurrentlyEditing ? ' <span class="badge-pill editing" style="font-size:9px;padding:1px 6px">OPEN</span>' : '') + '</td>' +
+          '<td style="white-space:nowrap">' + esc(m.memoDate || '') + '</td>' +
+          '<td><div style="font-weight:700;color:var(--navy)">' + esc((m.clientName || '').trim() || 'Walk-in Client') + '</div>' + (m.location ? '<div style="font-size:11px;color:#64748b">' + esc(m.location) + '</div>' : '') + '</td>' +
+          '<td style="max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#334155">' + esc(itemsPreview || '—') + '</td>' +
+          '<td><span class="status-chip ' + esc(st) + '">' + esc(stLabel) + '</span></td>' +
+          '<td style="text-align:right;font-weight:800;white-space:nowrap">₹' + money(m.netTotal) + '</td>' +
+          '<td style="text-align:right"><div class="tbl-btn-group" style="justify-content:flex-end">' +
+            '<button type="button" class="tbl-btn read-row-btn" data-no="' + esc(m.memoNo) + '">👁️ Read</button>' +
+            '<button type="button" class="tbl-btn edit edit-row-btn" data-no="' + esc(m.memoNo) + '">✏️ Edit</button>' +
+            '<button type="button" class="tbl-btn del del-row-btn" data-no="' + esc(m.memoNo) + '" title="Delete this memo">🗑️</button>' +
+          '</div></td></tr>';
+      }).join('');
+
+      $('swLedgerTbody').querySelectorAll('.read-row-btn').forEach(function(b) { b.addEventListener('click', function() { openMemoQuickReader(b.dataset.no); }); });
+      $('swLedgerTbody').querySelectorAll('.edit-row-btn').forEach(function(b) { b.addEventListener('click', function() { loadSavedMemo(b.dataset.no); }); });
+      $('swLedgerTbody').querySelectorAll('.del-row-btn').forEach(function(b) { b.addEventListener('click', function() { deleteSavedMemoByNo(b.dataset.no); }); });
+    }
+
+    var sortedItems = Object.values(itemStats).sort(function(a, b) { return b.qty - a.qty || b.amount - a.amount; });
+    $('swUniqueItemsBadge').textContent = sortedItems.length + ' Items';
+    $('swTopItemsList').innerHTML = sortedItems.length
+      ? sortedItems.slice(0, 12).map(function(it) {
+          return '<div class="top-item-row" data-code="' + esc(it.code) + '"><strong style="word-break:break-word;padding-right:8px">' + esc(it.code) + '</strong><span style="white-space:nowrap">' + it.qty + ' pcs • <strong>₹' + money(it.amount) + '</strong></span></div>';
+        }).join('')
+      : '<div class="saved-empty">No items in this filter range.</div>';
+
+    $('swTopItemsList').querySelectorAll('.top-item-row').forEach(function(row) {
+      row.addEventListener('click', function() { $('ledgerSearchInput').value = row.dataset.code; renderSummaryWorkspace(); });
+    });
+  }
+
+  $('ledgerSearchInput').addEventListener('input', renderSummaryWorkspace);
+  $('clearLedgerSearchBtn').addEventListener('click', function() { $('ledgerSearchInput').value = ''; renderSummaryWorkspace(); });
+  $('ledgerMonthFilter').addEventListener('change', renderSummaryWorkspace);
+  $('ledgerStatusFilter').addEventListener('change', renderSummaryWorkspace);
+  $('ledgerSortSelect').addEventListener('change', renderSummaryWorkspace);
+
+  /* ================= ITEM EDITORS & LIVE SHEET RENDER ================= */
+  function renderEditors() {
+    $('itemEditors').innerHTML = items.map(function(x, i) {
+      var rateVal = (x.rate === '' || x.rate === null || x.rate === undefined) ? '' : esc(x.rate);
+      return '<div class="item-editor" data-i="' + i + '">' +
+        '<input aria-label="Item description" data-f="description" placeholder="Item / Description" value="' + esc(x.description) + '">' +
+        '<input aria-label="Quantity" data-f="qty" type="number" min="0" step="any" value="' + esc(x.qty) + '">' +
+        '<input aria-label="Rate" data-f="rate" type="number" min="0" step="0.01" placeholder="Rate ₹" value="' + rateVal + '">' +
+        '<button class="remove" type="button" aria-label="Remove item">×</button>' +
+      '</div>';
+    }).join('');
+
+    $('itemEditors').querySelectorAll('.item-editor').forEach(function(row) {
+      var i = Number(row.dataset.i);
+      row.querySelectorAll('input').forEach(function(inp) {
+        inp.addEventListener('input', function() {
+          if (inp.dataset.f === 'description') items[i].description = inp.value;
+          else if (inp.dataset.f === 'rate') items[i].rate = inp.value === '' ? '' : Math.max(0, Number(inp.value) || 0);
+          else items[i].qty = inp.value === '' ? '' : Math.max(0, Number(inp.value) || 0);
+          renderAllPages(true);
+        });
+      });
+      row.querySelector('.remove').addEventListener('click', function() {
+        items.splice(i, 1);
+        if (!items.length) items = [{description: '', qty: 1, rate: ''}];
+        renderEditors();
+        renderAllPages(true);
+      });
+    });
+  }
+
+  var qrRetryScheduled = false;
+  function getQrPngUrl(payableTotal) {
+    if (customQrData) return customQrData;
+    var upi = (businessProfile.upiId || '').trim();
+    if (!upi) return '';
+    if (typeof window.qrcode !== 'function') {
+      if (!qrRetryScheduled) {
+        qrRetryScheduled = true;
+        setTimeout(function() { qrRetryScheduled = false; if (typeof window.qrcode === 'function') renderAllPages(false); }, 700);
+      }
+      return '';
+    }
+
+    var cleanNo = ($('memoNo').value.trim() || 'MEMO').replace(/[^a-zA-Z0-9-]/g, '');
+    var parts = [
+      'pa=' + encodeURIComponent(upi),
+      'pn=' + encodeURIComponent((businessProfile.accountName || businessProfile.shopName || 'Merchant').trim()),
+      'tn=' + encodeURIComponent(cleanNo),
+      'cu=INR'
+    ];
+    if ($('lockQrAmount').checked) {
+      var raw = $('qrAmountOverride').value;
+      var amount = raw === '' ? payableTotal : Number(raw);
+      if (!Number.isFinite(amount) || amount < 0) amount = payableTotal;
+      parts.push('am=' + amount.toFixed(2));
+    }
+
+    var qr = window.qrcode(0, 'L');
+    qr.addData('upi://pay?' + parts.join('&'));
+    qr.make();
+
+    var count = qr.getModuleCount();
+    var scale = 12;
+    var size = count * scale;
+    var cvs = document.createElement('canvas');
+    cvs.width = size;
+    cvs.height = size;
+    var ctx = cvs.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#081b33';
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(c * scale, r * scale, scale, scale);
+      }
+    }
+    return cvs.toDataURL('image/png');
+  }
+
+  function fitPreviewSheets(force) {
+    var container = $('pagesContainer');
+    if (!container) return;
+    var stage = container.parentElement;
+    var measured = container.clientWidth || (stage ? stage.clientWidth : 0) || window.innerWidth;
+    var availWidth = measured > 120 ? measured : 794;
+    if (!force && availWidth === lastContainerWidth) return;
+    lastContainerWidth = availWidth;
+    var scale = Math.min(1, Math.max(0.32, availWidth / 794));
+    container.querySelectorAll('.sheet-scaler').forEach(function(scaler) {
+      var sheet = scaler.firstElementChild;
+      scaler.style.width = Math.round(794 * scale) + 'px';
+      scaler.style.height = Math.round(1058 * scale) + 'px';
+      if (sheet) sheet.style.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
+    });
+  }
+
+  function renderAllPages(triggerSave) {
+    var memoNo = $('memoNo').value;
+    var memoDate = $('memoDate').value;
+    var client = $('clientName').value.trim();
+    var loc = $('location').value.trim();
+    var mobile = $('clientMobile').value.trim();
+
+    var shopTitle = (businessProfile.shopName || 'YOUR SHOP NAME').toUpperCase();
+    var shopSub = (businessProfile.shopSub || '').toUpperCase();
+    var docTitle = (businessProfile.docTitle || 'CASH MEMO').toUpperCase();
+    var footerText = businessProfile.footerText || 'Thank you for your business!';
+    var signSubText = businessProfile.signSub || ('For, ' + (businessProfile.shopName || 'Authorized Signatory'));
+    var upiIdText = (businessProfile.upiId || '').trim();
+    var accNameText = (businessProfile.accountName || businessProfile.shopName || '').toUpperCase();
+
+    var calc = computeTotals();
+    var pages = buildPaginatedChunks(calc.activeItems, calc.lastPageRowCapacity);
+    var totalPages = pages.length;
+
+    $('itemCountBadge').textContent = calc.activeItems.length + ' Item' + (calc.activeItems.length === 1 ? '' : 's') + ' • ' + totalPages + ' Page' + (totalPages === 1 ? '' : 's');
+    $('downloadBtn').textContent = totalPages > 1 ? 'Download All ' + totalPages + ' Pages (PNG)' : 'Download Cash Memo PNG (3× HD)';
+
+    var pageSubtotals = pages.map(function(p) {
+      return p.items.reduce(function(sum, entry) {
+        var x = entry.raw;
+        return sum + Math.max(0, Number(x.qty) || 0) * Math.max(0, Number(x.rate) || 0);
+      }, 0);
+    });
+
+    if (!qrOverrideEdited) $('qrAmountOverride').value = calc.balanceDue.toFixed(2);
+    var qrSrc = getQrPngUrl(calc.balanceDue);
+    var runningPrevSubtotal = 0, runningItemIndex = 0;
+
+    var stampHtml = '';
+    if (calc.status === 'paid') stampHtml = '<div><span class="status-stamp paid">PAID</span></div>';
+    else if (calc.status === 'unpaid') stampHtml = '<div><span class="status-stamp unpaid">UNPAID</span></div>';
+    else if (calc.status === 'partial') stampHtml = '<div><span class="status-stamp ' + (calc.isOverpaid ? 'paid' : 'partial') + '">' + (calc.isOverpaid ? 'JAMA / RECEIVED' : 'PARTIAL RECEIVED') + '</span></div>';
+
+    var mobileLineHtml = mobile ? '<div class="cust-mobile">Mobile: ' + esc(mobile) + '</div>' : '';
+
+    $('pagesContainer').innerHTML = pages.map(function(pageObj, pageIdx) {
+      var isLastPage = pageIdx === totalPages - 1;
+      var pageNum = pageIdx + 1;
+      var chunk = pageObj.items;
+      var rowSlots = pageObj.capacity;
+      var startIndex = runningItemIndex;
+      runningItemIndex += chunk.length;
+      var currentSubtotal = pageSubtotals[pageIdx];
+      var prevPagesTotal = runningPrevSubtotal;
+      runningPrevSubtotal += currentSubtotal;
+
+      var rowsHtml = '', slotsUsed = 0;
+      for (var i = 0; i < chunk.length; i++) {
+        var entry = chunk[i], item = entry.raw;
+        var q = Math.max(0, Number(item.qty) || 0), r = Math.max(0, Number(item.rate) || 0);
+        var descClassAttr = entry.cls ? ' class="' + entry.cls + '"' : '';
+        rowsHtml += '<tr><td>' + (startIndex + i + 1) + '</td><td' + descClassAttr + '>' + esc(entry.formatted) + '</td><td>' + q + '</td><td>' + money(r) + '</td><td>' + money(q * r) + '</td></tr>';
+        slotsUsed += entry.slots;
+      }
+      var remainingBlankSlots = Math.max(0, rowSlots - slotsUsed);
+      for (var bIdx = 0; bIdx < remainingBlankSlots; bIdx++) {
+        rowsHtml += '<tr><td></td><td></td><td></td><td></td><td></td></tr>';
+      }
+
+      var tfootHtml = '', footerRowCount = 2;
+      if (!isLastPage) {
+        tfootHtml =
+          '<tr class="sum-sub"><td colspan="3" rowspan="2" class="words-cell"><span class="words-title">Continuation Note</span><span class="words-value">Items continued on Page ' + (pageNum + 1) + ' of ' + totalPages + '</span></td><td class="sum-label">PAGE ' + pageNum + ' SUBTOTAL:</td><td class="sum-val">₹' + money(currentSubtotal) + '</td></tr>' +
+          '<tr class="sum-grand"><td colspan="2" class="sum-val" style="text-align:center;letter-spacing:.6px">TO BE CONTINUED…</td></tr>';
+      } else {
+        var summaryRows = [];
+        if (totalPages === 1) {
+          summaryRows.push({cls: 'sum-sub', label: 'SUBTOTAL:', val: '₹' + money(calc.itemsSubtotal)});
+        } else {
+          var prevLabel = pageNum === 2 ? 'PREV. PAGE (P1):' : 'PREV. PAGES (1–' + (pageNum - 1) + '):';
+          summaryRows.push({cls: 'sum-sub', label: 'PAGE ' + pageNum + ' SUBTOTAL:', val: '₹' + money(currentSubtotal)});
+          summaryRows.push({cls: 'sum-sub', label: prevLabel, val: '₹' + money(prevPagesTotal)});
+        }
+        if (calc.freightVal > 0) summaryRows.push({cls: 'sum-freight', label: 'FREIGHT & PACKING (+):', val: '+ ₹' + money(calc.freightVal)});
+        if (calc.discountVal > 0) summaryRows.push({cls: 'sum-disc', label: 'DISCOUNT (-):', val: '- ₹' + money(calc.appliedDiscount)});
+
+        var wordsTitle = 'Amount in Words', wordsText = amountWords(calc.netTotal);
+        if (calc.isPartial) {
+          summaryRows.push({cls: 'sum-adv', label: 'RECEIVED:', val: '- ₹' + money(calc.advanceVal)});
+          if (calc.isOverpaid) {
+            wordsTitle = 'Jama Credit (In Words)';
+            wordsText = amountWords(calc.jamaCredit);
+            summaryRows.push({cls: 'sum-grand jama-row', label: 'JAMA (CREDIT):', val: '+ ₹' + money(calc.jamaCredit)});
+          } else {
+            wordsTitle = 'Balance Due (In Words)';
+            wordsText = amountWords(calc.balanceDue);
+            summaryRows.push({cls: 'sum-grand', label: 'BALANCE DUE:', val: '₹' + money(calc.balanceDue)});
+          }
+        } else {
+          summaryRows.push({cls: 'sum-grand', label: 'TOTAL AMOUNT:', val: '₹' + money(calc.netTotal)});
+        }
+
+        footerRowCount = summaryRows.length;
+        tfootHtml = summaryRows.map(function(r, idx) {
+          if (idx === 0) {
+            return '<tr class="' + r.cls + '"><td colspan="3" rowspan="' + footerRowCount + '" class="words-cell"><span class="words-title">' + wordsTitle + '</span><span class="words-value">' + wordsText + '</span></td><td class="sum-label">' + r.label + '</td><td class="sum-val">' + r.val + '</td></tr>';
+          }
+          return '<tr class="' + r.cls + '"><td class="sum-label">' + r.label + '</td><td class="sum-val">' + r.val + '</td></tr>';
+        }).join('');
+      }
+
+      var useCompactFooter = isLastPage && footerRowCount >= 3;
+      var rowClass = rowSlots === 12 ? 'rows-12' : (rowSlots === 11 ? 'rows-11' : '');
+
+      var paymentBlockHtml = '';
+      if (isLastPage) {
+        if (calc.status !== 'paid' && (qrSrc || upiIdText)) {
+          paymentBlockHtml = '<div class="payment">' +
+            (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" width="76" height="76" alt="UPI QR"></div>' : '') +
+            '<div class="payment-copy">' +
+              '<div class="pay-title"><span>SCAN &amp; PAY VIA UPI</span><svg viewBox="0 0 18 20" width="14" height="16" aria-hidden="true"><polygon points="3,2 14,10 3,18" fill="#098041"/><polygon points="6,2 17,10 6,18" fill="#f37021" fill-opacity="0.92"/></svg></div>' +
+              '<div class="pay-sub">Scan with GPay, PhonePe, Paytm or any UPI app</div>' +
+              (upiIdText ? '<div class="upi-id">UPI ID: ' + esc(upiIdText) + '</div>' : '') +
+              (accNameText ? '<div class="account-name">' + esc(accNameText) + '</div>' : '') +
+            '</div></div>';
+        }
+      } else {
+        paymentBlockHtml = '<div class="payment cont-note-box"><div class="payment-copy">' +
+          '<div class="pay-title"><span>CONTINUED ON PAGE ' + (pageNum + 1) + ' OF ' + totalPages + '</span></div>' +
+          '<div class="pay-sub">Grand total provided on final page</div>' +
+          (calc.status !== 'paid' && upiIdText ? '<div class="account-name" style="margin-top:4px">UPI ID: ' + esc(upiIdText) + '</div>' : '') +
+        '</div></div>';
+      }
+
+      var sealHtml = '';
+      if (isLastPage && calc.status === 'paid') sealHtml = '<div class="status-seal paid">PAID</div>';
+      else if (isLastPage && calc.status === 'unpaid') sealHtml = '<div class="status-seal unpaid">UNPAID</div>';
+
+      return '<div class="sheet-scaler"><section class="invoice-sheet" data-page="' + pageNum + '">' +
+        '<div class="top-accent"><svg viewBox="0 0 794 30" preserveAspectRatio="none"><rect width="794" height="30" fill="#e2e9f2"/><polygon points="0,0 474,0 446,30 0,30" fill="#c59b27"/><polygon points="0,0 462,0 434,30 0,30" fill="#081b33"/></svg></div>' +
+        '<div class="invoice-content">' +
+          '<div class="header-block">' +
+            '<h1 class="brand">' + esc(shopTitle) + '</h1>' +
+            (shopSub ? '<div class="brand-sub">' + esc(shopSub) + '</div>' : '') +
+            '<div class="subtitle-wrap"><span class="subtitle-line"></span><div class="subtitle">' + esc(docTitle) + '</div><span class="subtitle-line right"></span></div>' +
+          '</div>' +
+          '<div class="info-card">' +
+            '<div class="customer"><h3>BILL TO / CUSTOMER DETAILS</h3>' +
+              '<div class="client">CLIENT: <span class="' + (client ? '' : 'blank') + '">' + (client ? esc(client.toUpperCase()) : '----------------------') + '</span></div>' +
+              '<div class="location">Location: <span class="' + (loc ? '' : 'blank') + '">' + (loc ? esc(loc) : '----------------------') + '</span></div>' +
+              mobileLineHtml +
+            '</div>' +
+            '<div class="meta-box">' +
+              (totalPages > 1 ? '<div><span class="page-pill">PAGE ' + pageNum + ' OF ' + totalPages + '</span></div>' : '') +
+              '<div class="meta-row">Memo No: <strong>' + esc(memoNo) + '</strong></div>' +
+              '<div class="meta-row">Date: <strong>' + esc(memoDate) + '</strong></div>' +
+              stampHtml +
+            '</div>' +
+          '</div>' +
+          '<div class="table-wrap"><table class="items ' + rowClass + ' ' + (useCompactFooter ? 'multi-footer' : '') + '"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
+          paymentBlockHtml + sealHtml +
+          '<div class="signature"><div class="signature-image">' + (savedSignatureData ? '<img src="' + savedSignatureData + '" alt="Authorized Signatory">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + esc(signSubText) + '</div></div>' +
+          '<div class="footer">' + esc(footerText) + '</div>' +
+        '</div>' +
+        '<div class="bottom-accent"></div>' +
+      '</section></div>';
+    }).join('');
+
+    fitPreviewSheets(true);
+    if (triggerSave) scheduleAutoSave();
+  }
+
+  window.addEventListener('resize', function() { fitPreviewSheets(false); });
+
+  ['memoNo','memoDate','clientName','location','clientMobile','freightCharge','discountAmount','advanceAmount'].forEach(function(id) {
+    $(id).addEventListener('input', function() { renderAllPages(true); });
+  });
+  $('paymentStatus').addEventListener('change', function() { $('advanceWrap').hidden = $('paymentStatus').value !== 'partial'; renderAllPages(true); });
+  $('lockQrAmount').addEventListener('change', function() { renderAllPages(true); });
+  $('qrAmountOverride').addEventListener('input', function() { qrOverrideEdited = $('qrAmountOverride').value.trim() !== ''; renderAllPages(true); });
+
+  $('nextMemoBtn').addEventListener('click', startBrandNewKhata);
+  $('bannerNewKhataBtn').addEventListener('click', startBrandNewKhata);
+  $('addItem').addEventListener('click', function() { items.push({description: '', qty: 1, rate: ''}); renderEditors(); renderAllPages(true); });
+  $('clearItems').addEventListener('click', function() { items = [{description: '', qty: 1, rate: ''}]; renderEditors(); renderAllPages(true); });
+  $('appendBulkBtn').addEventListener('click', function() {
+    var parsed = parseBulkLines(); if (!parsed.length) return;
+    var isSingleEmpty = items.length === 1 && !items[0].description.trim() && (items[0].rate === '' || !Number(items[0].rate));
+    items = isSingleEmpty ? parsed : items.concat(parsed);
+    $('bulkPaste').value = ''; renderEditors(); renderAllPages(true);
+  });
+  $('replaceBulkBtn').addEventListener('click', function() {
+    var parsed = parseBulkLines(); if (!parsed.length) return;
+    items = parsed; $('bulkPaste').value = ''; renderEditors(); renderAllPages(true);
+  });
+
+  function triggerFullDriveSync(btn) {
+    if (isSyncingSheet) return;
+    flushPendingSaveSync();
+    var oldTxt = btn ? btn.textContent : '';
+    isSyncingSheet = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Syncing Drive…'; }
+    connectAndSyncUserDrive(true)
+      .then(function() {
+        isSyncingSheet = false;
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+      })
+      .catch(function(err) {
+        isSyncingSheet = false;
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+        alert(err.message || 'Drive sync error.');
+      });
+  }
+
+  $('syncSheetBtn').addEventListener('click', function() { triggerFullDriveSync($('syncSheetBtn')); });
+  $('swRefreshSheetBtn').addEventListener('click', function() { triggerFullDriveSync($('swRefreshSheetBtn')); });
+
+  $('exportBackupBtn').addEventListener('click', function() {
+    flushPendingSaveSync();
+    var payload = { app: 'Cash Memo Studio', exportedAt: new Date().toISOString(), profile: businessProfile, memos: savedMemos };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = url;
+    a.download = 'CashMemo_Backup_' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $('importBackupBtn').addEventListener('click', function() { $('importBackupInput').click(); });
+  $('importBackupInput').addEventListener('change', function(e) {
+    var f = e.target.files[0]; if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      try {
+        var parsed = JSON.parse(reader.result);
+        var incoming = parsed && parsed.memos ? parsed.memos : parsed;
+        var count = 0;
+        Object.keys(incoming).forEach(function(k) {
+          var v = incoming[k];
+          if (v && typeof v === 'object' && (v.memoNo || k)) {
+            var key = String(v.memoNo || k).trim();
+            savedMemos[key] = Object.assign({}, v, {memoNo: key});
+            count++;
+          }
+        });
+        persistArchiveToLocal();
+        if (driveMeta.spreadsheetId && googleAccessToken) pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+        alert('Imported ' + count + ' memos successfully!');
+      } catch (err) { alert('Invalid JSON backup file.'); }
+      finally { $('importBackupInput').value = ''; }
+    };
+    reader.readAsText(f);
+  });
+
+  function updateSettingsSigPreview() {
+    var box = $('settingsSigPreview');
+    if (!box) return;
+    box.innerHTML = savedSignatureData ? '<img src="' + savedSignatureData + '" alt="Saved Signature">' : '<span class="file-note">No signature uploaded yet</span>';
+  }
+
+  function compressImageDataUrl(dataUrl, maxW, maxH, removePaperBg) {
+    return new Promise(function(resolve) {
+      var img = new Image();
+      img.onload = function() {
+        try {
+          var ratio = Math.min(1, maxW / img.width, maxH / img.height);
+          var w = Math.round(img.width * ratio), h = Math.round(img.height * ratio);
+          var cvs = document.createElement('canvas'); cvs.width = w; cvs.height = h;
+          var ctx = cvs.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+          if (removePaperBg) {
+            var imgData = ctx.getImageData(0, 0, w, h), d = imgData.data, bgSamples = [];
+            for (var x = 0; x < w; x++) {
+              for (var by = 0; by < 2; by++) {
+                var py = by === 0 ? 0 : h - 1, idx = (py * w + x) * 4;
+                if (d[idx + 3] > 200) bgSamples.push((d[idx] + d[idx + 1] + d[idx + 2]) / 3);
+              }
+            }
+            bgSamples.sort(function(a, b) { return a - b; });
+            var paperLum = bgSamples.length ? bgSamples[Math.floor(bgSamples.length * 0.7)] : 240;
+            var cutoff = Math.max(150, paperLum - 28), solidInk = Math.max(85, cutoff - 65);
+            for (var p = 0; p < d.length; p += 4) {
+              var a = d[p + 3]; if (a === 0) continue;
+              var lum = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+              if (lum >= cutoff) d[p + 3] = 0;
+              else {
+                var af = lum <= solidInk ? 1 : (cutoff - lum) / (cutoff - solidInk);
+                d[p] = 10; d[p + 1] = 28; d[p + 2] = 62; d[p + 3] = Math.round(a * Math.min(1, af * 1.35));
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+          resolve(cvs.toDataURL('image/png'));
+        } catch (err) { resolve(dataUrl); }
+      };
+      img.onerror = function() { resolve(dataUrl); };
+      img.src = dataUrl;
+    });
+  }
+
+  try {
+    var savedQr = localStorage.getItem(QR_STORAGE_KEY);
+    if (savedQr) { customQrData = savedQr; $('clearQrBtn').hidden = false; }
+    var savedSig = localStorage.getItem(SIG_STORAGE_KEY);
+    if (savedSig) { savedSignatureData = savedSig; $('clearSigBtn').hidden = false; updateSettingsSigPreview(); }
+  } catch (e) {}
+
+  $('qrUpload').addEventListener('change', function(e) {
+    var f = e.target.files[0]; if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      compressImageDataUrl(reader.result, 360, 360, false).then(function(opt) {
+        customQrData = opt; try { localStorage.setItem(QR_STORAGE_KEY, opt); } catch (err) {}
+        $('clearQrBtn').hidden = false; renderAllPages(false);
+      });
+    };
+    reader.readAsDataURL(f);
+  });
+  $('clearQrBtn').addEventListener('click', function() {
+    try { localStorage.removeItem(QR_STORAGE_KEY); } catch (e) {}
+    customQrData = ''; $('qrUpload').value = ''; $('clearQrBtn').hidden = true; renderAllPages(false);
+  });
+
+  $('signatureUpload').addEventListener('change', function(e) {
+    var f = e.target.files[0]; if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      compressImageDataUrl(reader.result, 520, 210, true).then(function(opt) {
+        savedSignatureData = opt; try { localStorage.setItem(SIG_STORAGE_KEY, opt); } catch (err) {}
+        $('clearSigBtn').hidden = false; updateSettingsSigPreview(); renderAllPages(false);
+      });
+    };
+    reader.readAsDataURL(f);
+  });
+  $('clearSigBtn').addEventListener('click', function() {
+    try { localStorage.removeItem(SIG_STORAGE_KEY); } catch (e) {}
+    savedSignatureData = ''; $('signatureUpload').value = ''; $('clearSigBtn').hidden = true; updateSettingsSigPreview(); renderAllPages(false);
+  });
+
+  $('printBtn').addEventListener('click', function() { flushPendingSaveSync(); window.print(); });
+
+  function renderSheetsToFiles() {
+    flushPendingSaveSync();
+    if (typeof window.html2canvas !== 'function') return Promise.reject(new Error('Export library loading…'));
+    var sheets = Array.prototype.slice.call(document.querySelectorAll('.invoice-sheet'));
+    var readyPromise = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    var cleanNo = ($('memoNo').value || 'memo').replace(/[^a-z0-9-_]/gi, '_');
+
+    return readyPromise.then(function() {
+      var files = [], chain = Promise.resolve();
+      sheets.forEach(function(sheet, i) {
+        chain = chain.then(function() {
+          var prevTransform = sheet.style.transform;
+          sheet.style.transform = 'none';
+          return new Promise(function(resolve) { requestAnimationFrame(function() { requestAnimationFrame(resolve); }); }).then(function() {
+            return window.html2canvas(sheet, {
+              scale: 3, backgroundColor: '#ffffff', useCORS: true, allowTaint: false, logging: false,
+              width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0,
+              onclone: function(clonedDoc) {
+                clonedDoc.querySelectorAll('.sheet-scaler').forEach(function(sc) { sc.style.width = '794px'; sc.style.height = '1058px'; });
+                clonedDoc.querySelectorAll('.invoice-sheet').forEach(function(sh) { sh.style.transform = 'none'; });
+                var sigImg = clonedDoc.querySelector('.signature-image img');
+                if (sigImg && sigImg.naturalWidth && sigImg.naturalHeight) {
+                  var r = Math.min(205 / sigImg.naturalWidth, 80 / sigImg.naturalHeight);
+                  sigImg.style.width = Math.round(sigImg.naturalWidth * r) + 'px';
+                  sigImg.style.height = Math.round(sigImg.naturalHeight * r) + 'px';
+                }
+              }
+            });
+          }).then(function(canvas) {
+            sheet.style.transform = prevTransform;
+            var fileName = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';
+            return new Promise(function(res) {
+              canvas.toBlob(function(blob) {
+                files.push({ file: new File([blob], fileName, {type: 'image/png'}), dataUrl: canvas.toDataURL('image/png'), fileName: fileName });
+                res();
+              }, 'image/png');
+            });
+          });
+        });
+      });
+      return chain.then(function() { fitPreviewSheets(true); return files; });
+    });
+  }
+
+  $('shareWhatsappBtn').addEventListener('click', function() {
+    var btn = $('shareWhatsappBtn'), oldHtml = btn.innerHTML;
+    btn.disabled = true; btn.textContent = 'Preparing Cash Memo…';
+    renderSheetsToFiles().then(function(rendered) {
+      var rawFiles = rendered.map(function(x) { return x.file; });
+      var memoNo = $('memoNo').value.trim() || '';
+      var digits = $('clientMobile').value.replace(/\D/g, '');
+      var waNumber = digits.length === 10 ? '91' + digits : (digits.length > 10 ? digits : '');
+      var shareText = '*' + (businessProfile.shopName || 'Cash Memo') + '*\nMemo No: *' + memoNo + '*\n' + (businessProfile.footerText || '');
+      if (navigator.canShare && navigator.canShare({files: rawFiles})) {
+        return navigator.share({ files: rawFiles, title: 'Cash Memo ' + memoNo, text: shareText });
+      } else {
+        rendered.forEach(function(item) { var a = document.createElement('a'); a.download = item.fileName; a.href = item.dataUrl; a.click(); });
+        window.open(waNumber ? 'https://wa.me/' + waNumber + '?text=' + encodeURIComponent(shareText) : 'https://wa.me/?text=' + encodeURIComponent(shareText), '_blank', 'noopener,noreferrer');
+      }
+    }).catch(function(err) { if (err && err.name !== 'AbortError') alert(err.message || 'Unable to share.'); })
+      .finally(function() { btn.disabled = false; btn.innerHTML = oldHtml; });
+  });
+
+  $('downloadBtn').addEventListener('click', function() {
+    var btn = $('downloadBtn'), oldText = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Preparing PNG…';
+    renderSheetsToFiles().then(function(rendered) {
+      rendered.forEach(function(item, idx) {
+        setTimeout(function() { var a = document.createElement('a'); a.download = item.fileName; a.href = item.dataUrl; a.click(); }, idx * 250);
+      });
+    }).catch(function(err) { alert(err.message || 'Unable to export PNG.'); })
+      .finally(function() { btn.disabled = false; btn.textContent = oldText; });
+  });
+
+  /* ================= INIT ================= */
+  loadBusinessProfile();
+  loadArchiveFromLocal();
+  applyBusinessProfileToUI();
+
+  var initialLatest = getLatestSavedMemoNumber();
+  $('memoNo').value = initialLatest ? getNextAvailableMemoNumber(initialLatest) : defaultStartMemoNo();
+  updateEditingModeUI();
+  renderEditors();
+  renderAllPages(false);
+  refreshSavedStatusBadge('idle');
+
+  if (!businessProfile.setupDone) {
+    $('firstSetupModal').hidden = false;
+  } else if (businessProfile.pin && !isUnlockedSession) {
+    showPinPrompt('');
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && $('pagesContainer')) {
+    var ro = new ResizeObserver(function() { fitPreviewSheets(true); });
+    ro.observe($('pagesContainer'));
+  }
+  requestAnimationFrame(function() { fitPreviewSheets(true); });
+  setTimeout(function() { fitPreviewSheets(true); }, 250);
+})();
+</script>
+</body>
+</html>
