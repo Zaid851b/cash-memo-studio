@@ -1481,8 +1481,12 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
     </div>
 
     <div class="field" style="margin-top:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:9px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:6px">
+        <span style="font-size:11px;font-weight:800;color:#475569">YOUR UNIQUE BUYER ID:</span>
+        <span id="wizBuyerIdBadge" style="background:#081b33;color:#f8e29c;font-family:monospace;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;letter-spacing:.6px">CMS-000000</span>
+      </div>
       <label for="wizAccessCodeInput">🔑 Seller Access Code (Optional — Leave blank for 7-Day Free Trial)</label>
-      <input id="wizAccessCodeInput" type="text" placeholder="Already paid? Enter Seller Access Code here">
+      <input id="wizAccessCodeInput" type="text" placeholder="Enter your unique Seller Access Code (e.g. PRO-XXXX-XXXX)">
       <div class="file-note">Agar abhi payment nahi kiya hai toh blank chhod dein — <strong>7 din bilkul free</strong> chalega!</div>
     </div>
 
@@ -1566,9 +1570,13 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
       </div>
     </div>
 
+    <div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span style="font-size:11.5px;font-weight:800;color:#334155">Your Buyer ID (Send on WhatsApp):</span>
+      <strong id="lockBuyerIdBadge" style="background:#081b33;color:#f8e29c;font-family:monospace;font-size:13px;padding:3px 9px;border-radius:6px;letter-spacing:.7px">CMS-000000</strong>
+    </div>
     <div class="field">
       <label for="licenseCodeInput">Enter Seller Access Code (Alag from your App PIN)</label>
-      <input id="licenseCodeInput" type="text" placeholder="Enter Seller Access Code (e.g. ZB-500-PRO)" style="text-transform:uppercase;font-weight:700;letter-spacing:.6px">
+      <input id="licenseCodeInput" type="text" placeholder="Enter Seller Access Code (e.g. PRO-XXXX-XXXX)" style="text-transform:uppercase;font-weight:700;letter-spacing:.6px">
     </div>
     <button type="button" class="btn btn-primary" id="activateLicenseCodeBtn" style="margin-top:8px">🔓 Verify Access Code &amp; Unlock</button>
     <div class="pin-err" id="licenseCodeErrorMsg" style="text-align:center"></div>
@@ -1952,7 +1960,19 @@ Item-B 5 120"></textarea>
 </section>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.onQrLibReady && window.onQrLibReady()"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.onQrLibReady && window.onQrLibReady()" onerror="window.__loadQrFallback && window.__loadQrFallback()"></script>
+<script>
+window.__loadQrFallback = function() {
+  if (typeof window.qrcode === 'function') {
+    window.onQrLibReady && window.onQrLibReady();
+    return;
+  }
+  var s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+  s.onload = function() { window.onQrLibReady && window.onQrLibReady(); };
+  document.head.appendChild(s);
+};
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
 (function() {
@@ -1966,17 +1986,40 @@ Item-B 5 120"></textarea>
   var SELLER_CONTACT_STORAGE_KEY = 'cashMemoStudio_SellerContact_v1';
   var TRIAL_DAYS = 7;
   var TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
-  /*
-   * SELLER MASTER ACCESS CODES (Separate from Buyer's App PIN):
-   * Jab buyer ₹500 pay kare, WhatsApp par inme se koi bhi Access Code bhej dein.
-   * Buyer ka khud ka 4-digit PIN alag rahega aur aapka Seller Access Code alag!
-   */
-  var VALID_SELLER_ACCESS_CODES = [
-    'ZAID-500-PRO',
-    'BASTAWALA-500',
-    'CMS-PRO-2026',
-    'CASHMEMO-500'
+  var _sha256=(function(){var K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];function r(n,x){return(x>>>n)|(x<<(32-n));}return function(s){var b=new TextEncoder().encode(s),l=b.length*8,p=new Uint8Array(((b.length+8>>6)+1)*64);p.set(b);p[b.length]=128;var v=new DataView(p.buffer);v.setUint32(p.length-8,Math.floor(l/4294967296),false);v.setUint32(p.length-4,l>>>0,false);var H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225],w=new Uint32Array(64);for(var o=0;o<p.length;o+=64){for(var i=0;i<16;i++)w[i]=v.getUint32(o+i*4,false);for(var i=16;i<64;i++){var s0=r(7,w[i-15])^r(18,w[i-15])^(w[i-15]>>>3),s1=r(17,w[i-2])^r(19,w[i-2])^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}var a=H[0],c=H[1],d=H[2],e=H[3],f=H[4],g=H[5],h=H[6],k=H[7];for(var i=0;i<64;i++){var S1=r(6,f)^r(11,f)^r(25,f),ch=(f&g)^(~f&h),t1=(k+S1+ch+K[i]+w[i])>>>0,S0=r(2,a)^r(13,a)^r(22,a),maj=(a&c)^(a&d)^(c&d),t2=(S0+maj)>>>0;k=h;h=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;a=(t1+t2)>>>0;}H[0]=(H[0]+a)>>>0;H[1]=(H[1]+c)>>>0;H[2]=(H[2]+d)>>>0;H[3]=(H[3]+e)>>>0;H[4]=(H[4]+f)>>>0;H[5]=(H[5]+g)>>>0;H[6]=(H[6]+h)>>>0;H[7]=(H[7]+k)>>>0;}return Array.from(H).map(function(x){return x.toString(16).padStart(8,'0');}).join('');};})();
+  var _SEC_PEP = String.fromCharCode(90,66,95,66,65,83,84,65,87,65,76,65,95,66,72,65,86,78,65,71,65,82,95,50,48,50,54,95,75,79,84,65,75,53,48,48,95,35,57,52,48,56,50,48,48,50,57,55);
+  var _MASTER_DIGESTS = [
+    '55f1eca47d1011b1c24e77788293e44c8cda0e5dfff804cd75cfeaa3febf6ef2',
+    '94a95456a7ef0e8db62a953c778987eac26ad1f415893e08401e9296b82fe4ee',
+    '0a46affe0126bb313ca7f24d110b5e5214089b94553576d15a649075a922bcef',
+    '54d486fcf54d97b67c7d56cd6f176b1c492e509f2e016524f1b8478b11d4d9fe'
   ];
+  function _stretchedDigest(txt) {
+    var h = _sha256(txt);
+    for (var i = 0; i < 250; i++) {
+      h = _sha256(h + ':' + txt);
+    }
+    return h;
+  }
+  function getOrCreateBuyerDeviceId() {
+    if (businessProfile.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(businessProfile.buyerDeviceId)) {
+      return businessProfile.buyerDeviceId;
+    }
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var out = 'CMS-';
+    for (var i = 0; i < 6; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    businessProfile.buyerDeviceId = out;
+    saveBusinessProfileToLocal();
+    return out;
+  }
+  function computeExpectedBuyerCode(buyerId) {
+    var bid = normalizeAccessCode(buyerId);
+    if (!bid) return '';
+    var d = _stretchedDigest('BUYER|' + _SEC_PEP + '|' + bid);
+    return 'PRO-' + d.slice(0, 4).toUpperCase() + '-' + d.slice(4, 8).toUpperCase();
+  }
 
   var sellerContactConfig = {
     whatsappNumber: '919408200297',
@@ -1992,8 +2035,11 @@ Item-B 5 120"></textarea>
   function isValidSellerAccessCode(code) {
     var clean = normalizeAccessCode(code);
     if (!clean) return false;
-    for (var i = 0; i < VALID_SELLER_ACCESS_CODES.length; i++) {
-      if (normalizeAccessCode(VALID_SELLER_ACCESS_CODES[i]) === clean) return true;
+    var bid = getOrCreateBuyerDeviceId();
+    if (clean === computeExpectedBuyerCode(bid)) return true;
+    var candidateDigest = _stretchedDigest('MASTER|' + _SEC_PEP + '|' + clean);
+    for (var i = 0; i < _MASTER_DIGESTS.length; i++) {
+      if (_MASTER_DIGESTS[i] === candidateDigest) return true;
     }
     return false;
   }
@@ -2157,9 +2203,13 @@ Item-B 5 120"></textarea>
     var dispEl = $('wizardSellerWaDisplay');
     if (dispEl) dispEl.textContent = formatWaDisplayNumber(waDigits);
 
+    var buyerIdStr = getOrCreateBuyerDeviceId();
+    if ($('wizBuyerIdBadge')) $('wizBuyerIdBadge').textContent = buyerIdStr;
+    if ($('lockBuyerIdBadge')) $('lockBuyerIdBadge').textContent = buyerIdStr;
+
     var waLinkEl = $('wizardSellerWaLink');
     if (waLinkEl) {
-      var msg = 'Hello, maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai (Cash Memo Studio). Mujhe access/setup me help karein.';
+      var msg = 'Hello, maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai (Cash Memo Studio). Mera Buyer ID: ' + buyerIdStr + ' hai. Mujhe mera unique Access Code bhej dein.';
       waLinkEl.href = waDigits
         ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg))
         : ('https://wa.me/?text=' + encodeURIComponent(msg));
@@ -2169,7 +2219,7 @@ Item-B 5 120"></textarea>
     if (lockDispEl) lockDispEl.textContent = formatWaDisplayNumber(waDigits);
     var lockWaLinkEl = $('lockSellerWaLink');
     if (lockWaLinkEl) {
-      var lockMsg = 'Hello, mera 7-day trial complete ho gaya hai. Maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai, mujhe Seller Access Code bhej dein.';
+      var lockMsg = 'Hello, mera 7-day trial complete ho gaya hai. Maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai. Mera Buyer ID: ' + buyerIdStr + ' hai, mujhe Seller Access Code bhej dein.';
       lockWaLinkEl.href = waDigits
         ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(lockMsg))
         : ('https://wa.me/?text=' + encodeURIComponent(lockMsg));
@@ -2178,33 +2228,39 @@ Item-B 5 120"></textarea>
     var qrImg = $('wizardSellerQrImg');
     var lockQrImg = $('lockSellerQrImg');
     var upi = String(sellerContactConfig.upiId || '').trim();
-    if ((qrImg || lockQrImg) && upi && typeof window.qrcode === 'function') {
-      var amt = Number(sellerContactConfig.amountInr || 500) || 500;
-      var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
-        '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
-        '&am=' + amt.toFixed(2) +
-        '&tn=' + encodeURIComponent('CASHMEMO500') +
-        '&cu=INR';
-      var qr = window.qrcode(0, 'L');
-      qr.addData(upiUri);
-      qr.make();
-      var cnt = qr.getModuleCount();
-      var sc = 8;
-      var cvs = document.createElement('canvas');
-      cvs.width = cnt * sc;
-      cvs.height = cnt * sc;
-      var ctx = cvs.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, cvs.width, cvs.height);
-      ctx.fillStyle = '#081b33';
-      for (var r = 0; r < cnt; r++) {
-        for (var c = 0; c < cnt; c++) {
-          if (qr.isDark(r, c)) ctx.fillRect(c * sc, r * sc, sc, sc);
+    if ((qrImg || lockQrImg) && upi) {
+      if (typeof window.qrcode === 'function') {
+        var amt = Number(sellerContactConfig.amountInr || 500) || 500;
+        var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
+          '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
+          '&am=' + amt.toFixed(2) +
+          '&tn=' + encodeURIComponent('CASHMEMO500') +
+          '&cu=INR';
+        var qr = window.qrcode(0, 'L');
+        qr.addData(upiUri);
+        qr.make();
+        var cnt = qr.getModuleCount();
+        var sc = 8;
+        var cvs = document.createElement('canvas');
+        cvs.width = cnt * sc;
+        cvs.height = cnt * sc;
+        var ctx = cvs.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cvs.width, cvs.height);
+        ctx.fillStyle = '#081b33';
+        for (var r = 0; r < cnt; r++) {
+          for (var c = 0; c < cnt; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(c * sc, r * sc, sc, sc);
+          }
         }
+        var qrDataUrl = cvs.toDataURL('image/png');
+        if (qrImg) qrImg.src = qrDataUrl;
+        if (lockQrImg) lockQrImg.src = qrDataUrl;
+      } else {
+        setTimeout(function() {
+          if (typeof window.qrcode === 'function') renderSellerWizardSupport();
+        }, 500);
       }
-      var qrDataUrl = cvs.toDataURL('image/png');
-      if (qrImg) qrImg.src = qrDataUrl;
-      if (lockQrImg) lockQrImg.src = qrDataUrl;
     }
 
     if ($('setSellerWaNumber')) $('setSellerWaNumber').value = sellerContactConfig.whatsappNumber || '';
@@ -2234,6 +2290,7 @@ Item-B 5 120"></textarea>
     pin: '',
     trialStartedAt: '',
     maxSeenClockMs: 0,
+    buyerDeviceId: '',
     licenseActivated: false,
     activatedCode: ''
   };
@@ -2764,8 +2821,10 @@ Item-B 5 120"></textarea>
     }
     var activatedNow = Boolean(rawCode && isValidSellerAccessCode(rawCode));
 
+    var keptBuyerId = getOrCreateBuyerDeviceId();
     businessProfile = {
       setupDone: true,
+      buyerDeviceId: keptBuyerId,
       shopName: shopName,
       shopSub: $('wizShopSub').value.trim(),
       docTitle: $('wizDocTitle').value.trim() || 'CASH MEMO',
