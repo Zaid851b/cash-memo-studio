@@ -1260,6 +1260,137 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
   font-size:12.5px;font-weight:700;color:#065f46;margin-bottom:12px;
   display:flex;align-items:center;justify-content:space-between;gap:8px;
 }
+.seller-support-box{
+  margin-top:14px;
+  background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);
+  border:1.5px solid #f59e0b;
+  border-radius:14px;
+  padding:13px;
+  box-shadow:0 6px 18px rgba(217,119,6,0.12);
+}
+.seller-support-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-bottom:6px;
+}
+.seller-support-badge{
+  background:#081b33;
+  color:#f8e29c;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:10px;
+  font-weight:800;
+  padding:3px 9px;
+  border-radius:99px;
+  letter-spacing:.5px;
+  text-transform:uppercase;
+}
+.seller-support-price{
+  background:#15803d;
+  color:#ffffff;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:11px;
+  font-weight:800;
+  padding:3px 9px;
+  border-radius:99px;
+}
+.seller-support-grid{
+  display:grid;
+  grid-template-columns:104px minmax(0,1fr);
+  gap:12px;
+  align-items:center;
+  margin-top:8px;
+}
+.seller-qr-card{
+  background:#ffffff;
+  border:1.5px solid #081b33;
+  border-radius:11px;
+  padding:6px;
+  text-align:center;
+  box-shadow:0 4px 10px rgba(8,27,51,0.08);
+}
+.seller-qr-card img{
+  width:88px;
+  height:88px;
+  display:block;
+  margin:0 auto;
+  border-radius:4px;
+}
+.seller-qr-cap{
+  font-size:10px;
+  font-weight:800;
+  color:#081b33;
+  margin-top:4px;
+  letter-spacing:.2px;
+}
+.seller-wa-btn{
+  width:100%;
+  border:0;
+  border-radius:10px;
+  padding:9px 11px;
+  background:linear-gradient(135deg,#22c55e 0%,#15803d 100%);
+  color:#ffffff;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12px;
+  font-weight:800;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  text-decoration:none;
+  box-shadow:0 6px 14px rgba(21,128,61,0.24);
+  margin-top:8px;
+  transition:transform .15s ease, filter .15s ease;
+}
+.seller-wa-btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+@media(max-width:440px){
+  .seller-support-grid{grid-template-columns:1fr;text-align:center}
+  .seller-qr-card{margin:0 auto}
+}
+.trial-banner-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  background:rgba(245,158,11,0.18);
+  border:1px solid rgba(245,158,11,0.45);
+  color:#fde68a;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:11px;
+  font-weight:800;
+  padding:4px 10px;
+  border-radius:99px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:all .15s ease;
+}
+.trial-banner-pill:hover{background:rgba(245,158,11,0.28)}
+.trial-banner-pill.licensed{
+  background:rgba(34,197,94,0.18);
+  border-color:rgba(34,197,94,0.45);
+  color:#bbf7d0;
+}
+.license-lock-card{
+  background:#ffffff;
+  border:1px solid #cbd5e1;
+  border-top:5px solid #dc2626;
+  border-radius:20px;
+  padding:22px;
+  max-width:450px;
+  width:100%;
+  max-height:94vh;
+  overflow-y:auto;
+  box-shadow:0 28px 64px rgba(0,0,0,0.5);
+  animation:popIn .25s ease;
+}
+.license-lock-card h3{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:19.5px;
+  font-weight:800;
+  color:#081b33;
+  margin:4px 0 6px;
+}
 .divider-label{
   text-align:center;font-size:11px;font-weight:700;color:#94a3b8;
   margin:12px 0;position:relative;text-transform:uppercase;letter-spacing:.6px;
@@ -1277,6 +1408,7 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
         <div class="ws-brand-title" id="navBusinessTitle">CASH MEMO STUDIO</div>
         <div class="ws-brand-sub"><span class="ws-live-dot"></span> <span id="navBusinessSub">Cloud Billing &amp; Khata</span></div>
       </div>
+      <button type="button" class="trial-banner-pill" id="navLicenseBadge" title="Tap to view or activate license">⏳ 7-Day Free Trial</button>
     </div>
     <div class="ws-tabs">
       <button type="button" class="ws-tab-btn active" id="navEditorBtn">📝 Editor</button>
@@ -1348,9 +1480,42 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
       <input id="wizPin" type="password" placeholder="e.g. 2580">
     </div>
 
-    <button type="button" class="btn btn-primary" id="wizFinishBtn" style="margin-top:12px;padding:12px;font-size:14px">✅ Save &amp; Start Billing</button>
-    <button type="button" class="btn btn-ghost" id="wizOfflineSkipBtn">Use Offline Only (Without Google Drive)</button>
+    <div class="field" style="margin-top:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:9px">
+      <label for="wizAccessCodeInput">🔑 Seller Access Code (Optional — Leave blank for 7-Day Free Trial)</label>
+      <input id="wizAccessCodeInput" type="text" placeholder="Already paid? Enter Seller Access Code here">
+      <div class="file-note">Agar abhi payment nahi kiya hai toh blank chhod dein — <strong>7 din bilkul free</strong> chalega!</div>
+    </div>
+
+    <button type="button" class="btn btn-primary" id="wizFinishBtn" style="margin-top:12px;padding:12px;font-size:14px">🚀 Start 7-Day Free Trial (Drive Sync)</button>
+    <button type="button" class="btn btn-ghost" id="wizOfflineSkipBtn">Start 7-Day Free Trial (Offline Only)</button>
     <div class="pin-err" id="wizErrorMsg" style="text-align:center"></div>
+
+    <div class="seller-support-box" id="wizardSellerActivationBox">
+      <div class="seller-support-head">
+        <span class="seller-support-badge">💳 LIFETIME ACCESS • ₹500</span>
+        <span class="seller-support-price">7 DAYS FREE TRIAL</span>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:#78350f;line-height:1.4">
+        First <strong>7 days free</strong> use karein. Lifetime access ke liye <strong>₹500</strong> scan karke payment bhejein aur WhatsApp par apna <strong>Seller Access Code</strong> lein.
+      </div>
+      <div class="seller-support-grid">
+        <div class="seller-qr-card">
+          <img id="wizardSellerQrImg" src="" width="88" height="88" alt="Scan ₹500 QR">
+          <div class="seller-qr-cap">SCAN ₹500 UPI</div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#081b33">
+            WhatsApp Support: <span id="wizardSellerWaDisplay">+91 94082 00297</span>
+          </div>
+          <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35">
+            Payment ke baad WhatsApp par bhejein: <em>"Maine ₹500 payment kar diya, mujhe access code do."</em>
+          </div>
+          <a class="seller-wa-btn" id="wizardSellerWaLink" href="#" target="_blank" rel="noopener noreferrer">
+            <span>💬 WhatsApp Payment Confirmation</span>
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1362,6 +1527,51 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
     <input id="pinInput" type="password" placeholder="Enter Secret PIN" autocomplete="current-password">
     <button class="btn btn-primary" id="pinSubmitBtn" type="button" style="margin-top:10px">Unlock Studio</button>
     <div class="pin-err" id="pinErrorMsg"></div>
+  </div>
+</div>
+
+<!-- 7-Day Trial Expired / Seller Access Code Activation Modal -->
+<div class="modal-overlay" id="licenseLockModal" hidden>
+  <div class="license-lock-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span class="setup-step-pill" id="licenseLockPill" style="background:#fee2e2;color:#b91c1c;border-color:#fecdd3;margin-bottom:0">🔒 7-DAY FREE TRIAL ENDED</span>
+      <button type="button" class="modal-close" id="closeLicenseModalBtn" title="Close" hidden>×</button>
+    </div>
+    <h3 id="licenseLockTitle">Activate Lifetime Access (₹500)</h3>
+    <p class="hint" id="licenseLockSub" style="margin-bottom:10px">
+      Aapka 7-day free trial poora ho gaya hai (aapka saara khata aur Google Drive data bilkul safe hai). Continue karne ke liye ₹500 pay karke <strong>Seller Access Code</strong> daalein.
+    </p>
+
+    <div class="seller-support-box" style="margin-top:0;margin-bottom:12px">
+      <div class="seller-support-head">
+        <span class="seller-support-badge">💳 SCAN &amp; PAY ₹500</span>
+        <span class="seller-support-price">ONE-TIME ACCESS</span>
+      </div>
+      <div class="seller-support-grid">
+        <div class="seller-qr-card">
+          <img id="lockSellerQrImg" src="" width="88" height="88" alt="Scan ₹500 QR">
+          <div class="seller-qr-cap">SCAN ₹500 UPI</div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#081b33">
+            WhatsApp: <span id="lockSellerWaDisplay">+91 94082 00297</span>
+          </div>
+          <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35">
+            Payment ke baad WhatsApp par screenshot bhejein—aapko <strong>Seller Access Code</strong> mil jayega.
+          </div>
+          <a class="seller-wa-btn" id="lockSellerWaLink" href="#" target="_blank" rel="noopener noreferrer">
+            <span>💬 Send Payment on WhatsApp</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="licenseCodeInput">Enter Seller Access Code (Alag from your App PIN)</label>
+      <input id="licenseCodeInput" type="text" placeholder="Enter Seller Access Code (e.g. ZB-500-PRO)" style="text-transform:uppercase;font-weight:700;letter-spacing:.6px">
+    </div>
+    <button type="button" class="btn btn-primary" id="activateLicenseCodeBtn" style="margin-top:8px">🔓 Verify Access Code &amp; Unlock</button>
+    <div class="pin-err" id="licenseCodeErrorMsg" style="text-align:center"></div>
   </div>
 </div>
 
@@ -1707,6 +1917,28 @@ Item-B 5 120"></textarea>
         <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Calculated balance / total">
       </div>
 
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
+
+      <div class="section-title" style="margin-bottom:8px">
+        <span>🔑 License Status &amp; Seller Access Control</span>
+        <span class="badge-pill" id="settingsLicenseStatusPill" style="background:#d97706">7-Day Trial</span>
+      </div>
+      <div class="pin-bar" style="margin-top:0;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <span id="settingsLicenseDetailTxt">Trial Active</span>
+        <button type="button" id="openActivateModalBtn" style="background:#15803d;color:#fff;border-color:#15803d">🔑 Enter Access Code</button>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="setSellerWaNumber">Seller WhatsApp Number</label>
+          <input id="setSellerWaNumber" type="tel" placeholder="919408200297">
+        </div>
+        <div class="field">
+          <label for="setSellerUpiId">Seller ₹500 UPI ID</label>
+          <input id="setSellerUpiId" type="text" placeholder="bastawala@kotakbank">
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary" id="saveSellerContactBtn" style="margin-bottom:10px">💾 Save Seller WhatsApp &amp; ₹500 QR</button>
+
       <div class="field" style="margin-top:10px">
         <label for="signatureUpload">Authorized Signature Image</label>
         <input id="signatureUpload" type="file" accept="image/*">
@@ -1731,6 +1963,253 @@ Item-B 5 120"></textarea>
    */
   var GOOGLE_OAUTH_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com'.trim();
   var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+  var SELLER_CONTACT_STORAGE_KEY = 'cashMemoStudio_SellerContact_v1';
+  var TRIAL_DAYS = 7;
+  var TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  /*
+   * SELLER MASTER ACCESS CODES (Separate from Buyer's App PIN):
+   * Jab buyer ₹500 pay kare, WhatsApp par inme se koi bhi Access Code bhej dein.
+   * Buyer ka khud ka 4-digit PIN alag rahega aur aapka Seller Access Code alag!
+   */
+  var VALID_SELLER_ACCESS_CODES = [
+    'ZAID-500-PRO',
+    'BASTAWALA-500',
+    'CMS-PRO-2026',
+    'CASHMEMO-500'
+  ];
+
+  var sellerContactConfig = {
+    whatsappNumber: '919408200297',
+    upiId: 'bastawala@kotakbank',
+    payeeName: 'Bastawala Bearing Stores',
+    amountInr: 500
+  };
+
+  function normalizeAccessCode(code) {
+    return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+  }
+
+  function isValidSellerAccessCode(code) {
+    var clean = normalizeAccessCode(code);
+    if (!clean) return false;
+    for (var i = 0; i < VALID_SELLER_ACCESS_CODES.length; i++) {
+      if (normalizeAccessCode(VALID_SELLER_ACCESS_CODES[i]) === clean) return true;
+    }
+    return false;
+  }
+
+  function ensureTrialStartTimestamp() {
+    if (!businessProfile.trialStartedAt) {
+      businessProfile.trialStartedAt = new Date().toISOString();
+    }
+    // Anti-clock-rollback guard: track latest seen timestamp
+    var nowMs = Date.now();
+    var maxSeen = Number(businessProfile.maxSeenClockMs || 0);
+    if (nowMs > maxSeen) {
+      businessProfile.maxSeenClockMs = nowMs;
+    }
+  }
+
+  function getLicenseEvaluation() {
+    if (businessProfile.licenseActivated && isValidSellerAccessCode(businessProfile.activatedCode)) {
+      return {
+        status: 'activated',
+        expired: false,
+        daysLeft: 9999,
+        hoursLeft: 9999
+      };
+    }
+    ensureTrialStartTimestamp();
+    var startMs = Date.parse(businessProfile.trialStartedAt);
+    if (isNaN(startMs)) startMs = Date.now();
+    var effectiveNow = Math.max(Date.now(), Number(businessProfile.maxSeenClockMs || 0));
+    var elapsed = Math.max(0, effectiveNow - startMs);
+    var remaining = TRIAL_MS - elapsed;
+    var expired = remaining <= 0;
+    var daysLeft = expired ? 0 : Math.max(1, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
+    return {
+      status: expired ? 'expired' : 'trial',
+      expired: expired,
+      daysLeft: daysLeft
+    };
+  }
+
+  function refreshLicenseUI() {
+    var info = getLicenseEvaluation();
+    var navPill = $('navLicenseBadge');
+    var setPill = $('settingsLicenseStatusPill');
+    var setTxt = $('settingsLicenseDetailTxt');
+
+    if (info.status === 'activated') {
+      if (navPill) {
+        navPill.textContent = '✅ Lifetime Pro Active';
+        navPill.classList.add('licensed');
+      }
+      if (setPill) {
+        setPill.textContent = 'Activated';
+        setPill.style.background = '#15803d';
+      }
+      if (setTxt) {
+        setTxt.textContent = '✅ Lifetime License Active (' + esc(businessProfile.activatedCode || '') + ')';
+      }
+    } else if (info.expired) {
+      if (navPill) {
+        navPill.textContent = '🔒 Trial Ended • Pay ₹500';
+        navPill.classList.remove('licensed');
+      }
+      if (setPill) {
+        setPill.textContent = 'Trial Expired';
+        setPill.style.background = '#dc2626';
+      }
+      if (setTxt) {
+        setTxt.textContent = '🔒 7-Day Free Trial Ended — Enter Seller Access Code';
+      }
+    } else {
+      if (navPill) {
+        navPill.textContent = '⏳ Free Trial: ' + info.daysLeft + ' Day' + (info.daysLeft === 1 ? '' : 's') + ' Left';
+        navPill.classList.remove('licensed');
+      }
+      if (setPill) {
+        setPill.textContent = info.daysLeft + 'd Trial Left';
+        setPill.style.background = '#d97706';
+      }
+      if (setTxt) {
+        setTxt.textContent = '⏳ Free Trial Active (' + info.daysLeft + ' day' + (info.daysLeft === 1 ? '' : 's') + ' remaining)';
+      }
+    }
+  }
+
+  function openLicenseActivationModal(allowDismiss) {
+    renderSellerWizardSupport();
+    var modal = $('licenseLockModal');
+    var closeBtn = $('closeLicenseModalBtn');
+    var pill = $('licenseLockPill');
+    var title = $('licenseLockTitle');
+    var sub = $('licenseLockSub');
+    if (!modal) return;
+
+    if (closeBtn) closeBtn.hidden = !allowDismiss;
+    if (allowDismiss) {
+      if (pill) {
+        pill.textContent = '🚀 UPGRADE TO LIFETIME ACCESS';
+        pill.style.background = '#eff6ff';
+        pill.style.color = '#1d4ed8';
+        pill.style.borderColor = '#bfdbfe';
+      }
+      if (title) title.textContent = 'Activate Lifetime Access (₹500)';
+      if (sub) sub.innerHTML = 'Abhi aap <strong>7-Day Free Trial</strong> par hain. Kabhi bhi ₹500 pay karke <strong>Seller Access Code</strong> daalein aur lifetime ke liye unlock karein.';
+    } else {
+      if (pill) {
+        pill.textContent = '🔒 7-DAY FREE TRIAL ENDED';
+        pill.style.background = '#fee2e2';
+        pill.style.color = '#b91c1c';
+        pill.style.borderColor = '#fecdd3';
+      }
+      if (title) title.textContent = '7-Day Free Trial Completed — Pay ₹500';
+      if (sub) sub.innerHTML = 'Aapke 7 din ke free trial ka samay poora ho gaya hai (aapka saara billing aur Google Drive data bilkul safe hai). Continue karne ke liye ₹500 pay karke <strong>Seller Access Code</strong> daalein.';
+    }
+    $('licenseCodeInput').value = '';
+    $('licenseCodeErrorMsg').textContent = '';
+    modal.hidden = false;
+    setTimeout(function() { $('licenseCodeInput').focus(); }, 80);
+  }
+
+  function enforceTrialGateIfNeeded() {
+    if (!businessProfile.setupDone) return false;
+    var info = getLicenseEvaluation();
+    saveBusinessProfileToLocal();
+    refreshLicenseUI();
+    if (info.expired) {
+      openLicenseActivationModal(false);
+      return true;
+    }
+    return false;
+  }
+
+  function loadSellerContactConfig() {
+    try {
+      var raw = localStorage.getItem(SELLER_CONTACT_STORAGE_KEY);
+      if (raw) {
+        sellerContactConfig = Object.assign({}, sellerContactConfig, JSON.parse(raw));
+      }
+    } catch (e) {}
+  }
+
+  function saveSellerContactConfig() {
+    try {
+      localStorage.setItem(SELLER_CONTACT_STORAGE_KEY, JSON.stringify(sellerContactConfig));
+    } catch (e) {}
+  }
+
+  function formatWaDisplayNumber(rawNum) {
+    var digits = String(rawNum || '').replace(/\D/g, '');
+    if (!digits) return '+91 94082 00297';
+    if (digits.length === 10) digits = '91' + digits;
+    if (digits.length === 12 && digits.indexOf('91') === 0) {
+      return '+91 ' + digits.slice(2, 7) + ' ' + digits.slice(7);
+    }
+    return '+' + digits;
+  }
+
+  function renderSellerWizardSupport() {
+    var waDigits = String(sellerContactConfig.whatsappNumber || '').replace(/\D/g, '');
+    if (waDigits.length === 10) waDigits = '91' + waDigits;
+    var dispEl = $('wizardSellerWaDisplay');
+    if (dispEl) dispEl.textContent = formatWaDisplayNumber(waDigits);
+
+    var waLinkEl = $('wizardSellerWaLink');
+    if (waLinkEl) {
+      var msg = 'Hello, maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai (Cash Memo Studio). Mujhe access/setup me help karein.';
+      waLinkEl.href = waDigits
+        ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg))
+        : ('https://wa.me/?text=' + encodeURIComponent(msg));
+    }
+
+    var lockDispEl = $('lockSellerWaDisplay');
+    if (lockDispEl) lockDispEl.textContent = formatWaDisplayNumber(waDigits);
+    var lockWaLinkEl = $('lockSellerWaLink');
+    if (lockWaLinkEl) {
+      var lockMsg = 'Hello, mera 7-day trial complete ho gaya hai. Maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai, mujhe Seller Access Code bhej dein.';
+      lockWaLinkEl.href = waDigits
+        ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(lockMsg))
+        : ('https://wa.me/?text=' + encodeURIComponent(lockMsg));
+    }
+
+    var qrImg = $('wizardSellerQrImg');
+    var lockQrImg = $('lockSellerQrImg');
+    var upi = String(sellerContactConfig.upiId || '').trim();
+    if ((qrImg || lockQrImg) && upi && typeof window.qrcode === 'function') {
+      var amt = Number(sellerContactConfig.amountInr || 500) || 500;
+      var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
+        '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
+        '&am=' + amt.toFixed(2) +
+        '&tn=' + encodeURIComponent('CASHMEMO500') +
+        '&cu=INR';
+      var qr = window.qrcode(0, 'L');
+      qr.addData(upiUri);
+      qr.make();
+      var cnt = qr.getModuleCount();
+      var sc = 8;
+      var cvs = document.createElement('canvas');
+      cvs.width = cnt * sc;
+      cvs.height = cnt * sc;
+      var ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cvs.width, cvs.height);
+      ctx.fillStyle = '#081b33';
+      for (var r = 0; r < cnt; r++) {
+        for (var c = 0; c < cnt; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(c * sc, r * sc, sc, sc);
+        }
+      }
+      var qrDataUrl = cvs.toDataURL('image/png');
+      if (qrImg) qrImg.src = qrDataUrl;
+      if (lockQrImg) lockQrImg.src = qrDataUrl;
+    }
+
+    if ($('setSellerWaNumber')) $('setSellerWaNumber').value = sellerContactConfig.whatsappNumber || '';
+    if ($('setSellerUpiId')) $('setSellerUpiId').value = sellerContactConfig.upiId || '';
+  }
 
   var $ = function(id) { return document.getElementById(id); };
   var FULL_PAGE_ROWS = 13;
@@ -1752,7 +2231,11 @@ Item-B 5 120"></textarea>
     itemPrefix: '',
     signSub: '',
     footerText: 'Thank you for your business!',
-    pin: ''
+    pin: '',
+    trialStartedAt: '',
+    maxSeenClockMs: 0,
+    licenseActivated: false,
+    activatedCode: ''
   };
 
   var businessProfile = Object.assign({}, defaultProfile);
@@ -2122,6 +2605,7 @@ Item-B 5 120"></textarea>
         .then(function() {
           updateDriveStatusUI();
           renderAllPages(false);
+  renderSellerWizardSupport();
           if ($('summaryWorkspace') && !$('summaryWorkspace').hidden) {
             populateMonthFilterDropdown();
             renderSummaryWorkspace();
@@ -2272,6 +2756,14 @@ Item-B 5 120"></textarea>
       return;
     }
 
+    var rawCode = ($('wizAccessCodeInput') ? $('wizAccessCodeInput').value : '').trim();
+    if (rawCode && !isValidSellerAccessCode(rawCode)) {
+      errEl.textContent = 'Invalid Seller Access Code. Blank chhodein 7-day free trial ke liye, ya sahi code daalein.';
+      $('wizAccessCodeInput').focus();
+      return;
+    }
+    var activatedNow = Boolean(rawCode && isValidSellerAccessCode(rawCode));
+
     businessProfile = {
       setupDone: true,
       shopName: shopName,
@@ -2282,11 +2774,16 @@ Item-B 5 120"></textarea>
       itemPrefix: $('wizItemPrefix').value.trim(),
       signSub: 'For, ' + shopName,
       footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
-      pin: pin
+      pin: pin,
+      trialStartedAt: businessProfile.trialStartedAt || new Date().toISOString(),
+      maxSeenClockMs: Date.now(),
+      licenseActivated: activatedNow || Boolean(businessProfile.licenseActivated),
+      activatedCode: activatedNow ? normalizeAccessCode(rawCode) : (businessProfile.activatedCode || '')
     };
     isUnlockedSession = true;
     saveBusinessProfileToLocal();
     applyBusinessProfileToUI();
+    refreshLicenseUI();
     $('firstSetupModal').hidden = true;
     renderAllPages(false);
 
@@ -2298,6 +2795,13 @@ Item-B 5 120"></textarea>
   $('wizOfflineSkipBtn').addEventListener('click', function() {
     var shopName = $('wizShopName').value.trim() || 'MY BUSINESS STORE';
     var pin = $('wizPin').value.trim() || '1234';
+    var rawCode = ($('wizAccessCodeInput') ? $('wizAccessCodeInput').value : '').trim();
+    if (rawCode && !isValidSellerAccessCode(rawCode)) {
+      $('wizErrorMsg').textContent = 'Invalid Seller Access Code. Blank chhodein 7-day free trial ke liye, ya sahi code daalein.';
+      $('wizAccessCodeInput').focus();
+      return;
+    }
+    var activatedNow = Boolean(rawCode && isValidSellerAccessCode(rawCode));
     businessProfile = Object.assign({}, businessProfile, {
       setupDone: true,
       shopName: shopName,
@@ -2308,11 +2812,16 @@ Item-B 5 120"></textarea>
       itemPrefix: $('wizItemPrefix').value.trim(),
       signSub: 'For, ' + shopName,
       footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
-      pin: pin
+      pin: pin,
+      trialStartedAt: businessProfile.trialStartedAt || new Date().toISOString(),
+      maxSeenClockMs: Date.now(),
+      licenseActivated: activatedNow || Boolean(businessProfile.licenseActivated),
+      activatedCode: activatedNow ? normalizeAccessCode(rawCode) : (businessProfile.activatedCode || '')
     });
     isUnlockedSession = true;
     saveBusinessProfileToLocal();
     applyBusinessProfileToUI();
+    refreshLicenseUI();
     $('firstSetupModal').hidden = true;
     renderAllPages(false);
   });
@@ -2327,6 +2836,7 @@ Item-B 5 120"></textarea>
       isUnlockedSession = true;
       hidePinPrompt();
       updatePinStatusLabel();
+      enforceTrialGateIfNeeded();
       if (driveMeta.spreadsheetId && hasValidClientId()) {
         connectAndSyncUserDrive(false).catch(function() {});
       }
@@ -2455,7 +2965,7 @@ Item-B 5 120"></textarea>
   var lastContainerWidth = 0;
   var activeTab = 'editor';
 
-  window.onQrLibReady = function() { renderAllPages(false); };
+  window.onQrLibReady = function() { renderAllPages(false); renderSellerWizardSupport(); };
 
   function today() {
     var d = new Date();
@@ -2952,7 +3462,7 @@ Item-B 5 120"></textarea>
 
   document.addEventListener('touchend', function(e) {
     if (touchIgnore || !e.changedTouches || e.changedTouches.length !== 1) return;
-    if (!$('pinModal').hidden || !$('changePinModal').hidden || !$('firstSetupModal').hidden) return;
+    if (!$('pinModal').hidden || !$('changePinModal').hidden || !$('firstSetupModal').hidden || !$('licenseLockModal').hidden) return;
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.75) return;
@@ -3671,7 +4181,20 @@ Item-B 5 120"></textarea>
       .finally(function() { btn.disabled = false; btn.textContent = oldText; });
   });
 
+  if ($('saveSellerContactBtn')) {
+    $('saveSellerContactBtn').addEventListener('click', function() {
+      var waVal = ($('setSellerWaNumber').value || '').trim();
+      var upiVal = ($('setSellerUpiId').value || '').trim();
+      if (waVal) sellerContactConfig.whatsappNumber = waVal;
+      if (upiVal) sellerContactConfig.upiId = upiVal;
+      saveSellerContactConfig();
+      renderSellerWizardSupport();
+      alert('✅ Seller WhatsApp number & ₹500 QR scanner updated!');
+    });
+  }
+
   /* ================= INIT ================= */
+  loadSellerContactConfig();
   loadBusinessProfile();
   loadArchiveFromLocal();
   applyBusinessProfileToUI();
@@ -3683,10 +4206,67 @@ Item-B 5 120"></textarea>
   renderAllPages(false);
   refreshSavedStatusBadge('idle');
 
+  if ($('navLicenseBadge')) {
+    $('navLicenseBadge').addEventListener('click', function() {
+      var info = getLicenseEvaluation();
+      if (info.status === 'activated') {
+        alert('✅ Lifetime Pro License Active (' + (businessProfile.activatedCode || '') + ')!');
+      } else {
+        openLicenseActivationModal(!info.expired);
+      }
+    });
+  }
+  if ($('openActivateModalBtn')) {
+    $('openActivateModalBtn').addEventListener('click', function() {
+      var info = getLicenseEvaluation();
+      openLicenseActivationModal(!info.expired);
+    });
+  }
+  if ($('closeLicenseModalBtn')) {
+    $('closeLicenseModalBtn').addEventListener('click', function() {
+      $('licenseLockModal').hidden = true;
+    });
+  }
+  if ($('activateLicenseCodeBtn')) {
+    $('activateLicenseCodeBtn').addEventListener('click', function() {
+      var entered = ($('licenseCodeInput').value || '').trim();
+      var errEl = $('licenseCodeErrorMsg');
+      errEl.textContent = '';
+      if (!entered) {
+        errEl.textContent = 'Please enter the Seller Access Code received on WhatsApp.';
+        $('licenseCodeInput').focus();
+        return;
+      }
+      if (!isValidSellerAccessCode(entered)) {
+        errEl.textContent = '❌ Invalid Seller Access Code. ₹500 payment ke baad WhatsApp (+91 94082 00297) se sahi code lein.';
+        $('licenseCodeInput').focus();
+        return;
+      }
+      businessProfile.licenseActivated = true;
+      businessProfile.activatedCode = normalizeAccessCode(entered);
+      saveBusinessProfileToLocal();
+      refreshLicenseUI();
+      $('licenseLockModal').hidden = true;
+      if (driveMeta.spreadsheetId && googleAccessToken) {
+        pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+      }
+      alert('🎉 Lifetime Pro Access Activated! Thank you for choosing Cash Memo Studio.');
+    });
+  }
+  if ($('licenseCodeInput')) {
+    $('licenseCodeInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') $('activateLicenseCodeBtn').click();
+    });
+  }
+
+  refreshLicenseUI();
   if (!businessProfile.setupDone) {
     $('firstSetupModal').hidden = false;
-  } else if (businessProfile.pin && !isUnlockedSession) {
-    showPinPrompt('');
+  } else {
+    enforceTrialGateIfNeeded();
+    if (businessProfile.pin && !isUnlockedSession) {
+      showPinPrompt('');
+    }
   }
 
   if (typeof ResizeObserver !== 'undefined' && $('pagesContainer')) {
