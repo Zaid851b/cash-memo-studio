@@ -1228,13 +1228,13 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
 /* ================= COMMERCIAL WHITE-LABEL SETUP WIZARD & CLOUD STYLES ================= */
 .setup-overlay{
   position:fixed;inset:0;background:rgba(9,17,34,0.88);backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);z-index:10000;display:flex;align-items:center;
-  justify-content:center;padding:14px;overflow-y:auto;
+  -webkit-backdrop-filter:blur(8px);z-index:10000;display:flex;align-items:flex-start;
+  justify-content:center;padding:22px 14px 38px;overflow-y:auto;-webkit-overflow-scrolling:touch;
 }
 .setup-overlay[hidden]{display:none!important}
 .setup-wizard-card{
   background:#ffffff;border:1px solid #cbd5e1;border-top:5px solid var(--gold);
-  border-radius:20px;padding:22px;max-width:480px;width:100%;max-height:94vh;overflow-y:auto;
+  border-radius:20px;padding:20px 18px 22px;max-width:480px;width:100%;margin:auto;
   box-shadow:0 28px 64px rgba(0,0,0,0.45);animation:popIn .25s ease;
 }
 .setup-wizard-card h2{
@@ -1518,33 +1518,7 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
     <button type="button" class="btn btn-ghost" id="wizOfflineSkipBtn">Start 7-Day Free Trial (Offline Only)</button>
     <div class="pin-err" id="wizErrorMsg" style="text-align:center"></div>
 
-    <div class="seller-support-box" id="wizardSellerActivationBox">
-      <div class="seller-support-head">
-        <span class="seller-support-badge">💳 LIFETIME ACCESS • ₹500</span>
-        <span class="seller-support-price">7 DAYS FREE TRIAL</span>
       </div>
-      <div style="font-size:12px;font-weight:700;color:#78350f;line-height:1.4">
-        First <strong>7 days free</strong> use karein. Lifetime access ke liye <strong>₹500</strong> scan karke payment bhejein aur WhatsApp par apna <strong>Seller Access Code</strong> lein.
-      </div>
-      <div class="seller-support-grid">
-        <div class="seller-qr-card">
-          <img id="wizardSellerQrImg" src="data:image/svg+xml;utf8,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2788%27%20height=%2788%27%20viewBox=%270%200%2088%2088%27%3E%3Crect%20width=%2788%27%20height=%2788%27%20rx=%278%27%20fill=%27%23f8fafc%27/%3E%3Crect%20x=%2714%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2754%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2714%27%20y=%2750%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Ctext%20x=%2744%27%20y=%2744%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%279.5%27%20font-weight=%27bold%27%20fill=%27%23081b33%27%3E₹500%20UPI%3C/text%3E%3Ctext%20x=%2744%27%20y=%2782%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%278%27%20fill=%27%23475569%27%3ELoading%20QR...%3C/text%3E%3C/svg%3E" width="88" height="88" alt="Scan ₹500 QR">
-          <div class="seller-qr-cap">SCAN ₹500 UPI</div>
-        </div>
-        <div>
-          <div style="font-size:12px;font-weight:800;color:#081b33">
-            WhatsApp Support: <span id="wizardSellerWaDisplay">+91 94082 00297</span>
-          </div>
-          <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35">
-            Payment ke baad WhatsApp par bhejein: <em>"Maine ₹500 payment kar diya, mujhe access code do."</em>
-          </div>
-          <a class="seller-wa-btn" id="wizardSellerWaLink" href="#" target="_blank" rel="noopener noreferrer">
-            <span>💬 WhatsApp Payment Confirmation</span>
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <!-- Secret PIN Unlock Modal -->
@@ -2237,20 +2211,9 @@ window.__loadQrFallback = function() {
   function renderSellerWizardSupport() {
     var waDigits = String(sellerContactConfig.whatsappNumber || '').replace(/\D/g, '');
     if (waDigits.length === 10) waDigits = '91' + waDigits;
-    var dispEl = $('wizardSellerWaDisplay');
-    if (dispEl) dispEl.textContent = formatWaDisplayNumber(waDigits);
-
-    var buyerIdStr = getOrCreateBuyerDeviceId();
+        var buyerIdStr = getOrCreateBuyerDeviceId();
     if ($('wizBuyerIdBadge')) $('wizBuyerIdBadge').textContent = buyerIdStr;
     if ($('lockBuyerIdBadge')) $('lockBuyerIdBadge').textContent = buyerIdStr;
-
-    var waLinkEl = $('wizardSellerWaLink');
-    if (waLinkEl) {
-      var msg = 'Hello, maine ₹' + (sellerContactConfig.amountInr || 500) + ' payment kar diya hai (Cash Memo Studio). Mera Buyer ID: ' + buyerIdStr + ' hai. Mujhe mera unique Access Code bhej dein.';
-      waLinkEl.href = waDigits
-        ? ('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg))
-        : ('https://wa.me/?text=' + encodeURIComponent(msg));
-    }
 
     var topDispEl = $('wizardTopSellerWaDisplay');
     if (topDispEl) topDispEl.textContent = formatWaDisplayNumber(waDigits);
@@ -2273,10 +2236,9 @@ window.__loadQrFallback = function() {
     }
 
     var topQrImg = $('wizardTopSellerQrImg');
-    var qrImg = $('wizardSellerQrImg');
     var lockQrImg = $('lockSellerQrImg');
     var upi = String(sellerContactConfig.upiId || '').trim();
-    if ((topQrImg || qrImg || lockQrImg) && upi) {
+    if ((topQrImg || lockQrImg) && upi) {
       var amt = Number(sellerContactConfig.amountInr || 500) || 500;
       var upiUri = 'upi://pay?pa=' + encodeURIComponent(upi) +
         '&pn=' + encodeURIComponent(sellerContactConfig.payeeName || 'Cash Memo Studio') +
@@ -2307,7 +2269,6 @@ window.__loadQrFallback = function() {
         qrDataUrl = _encodeQrMatrix(upiUri, 8);
       }
       if (topQrImg) topQrImg.src = qrDataUrl;
-      if (qrImg) qrImg.src = qrDataUrl;
       if (lockQrImg) lockQrImg.src = qrDataUrl;
     }
 
