@@ -1504,7 +1504,7 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
       </div>
       <div class="seller-support-grid">
         <div class="seller-qr-card">
-          <img id="wizardSellerQrImg" src="" width="88" height="88" alt="Scan ₹500 QR">
+          <img id="wizardSellerQrImg" src="data:image/svg+xml;utf8,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2788%27%20height=%2788%27%20viewBox=%270%200%2088%2088%27%3E%3Crect%20width=%2788%27%20height=%2788%27%20rx=%278%27%20fill=%27%23f8fafc%27/%3E%3Crect%20x=%2714%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2754%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2714%27%20y=%2750%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Ctext%20x=%2744%27%20y=%2744%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%279.5%27%20font-weight=%27bold%27%20fill=%27%23081b33%27%3E₹500%20UPI%3C/text%3E%3Ctext%20x=%2744%27%20y=%2782%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%278%27%20fill=%27%23475569%27%3ELoading%20QR...%3C/text%3E%3C/svg%3E" width="88" height="88" alt="Scan ₹500 QR">
           <div class="seller-qr-cap">SCAN ₹500 UPI</div>
         </div>
         <div>
@@ -1553,7 +1553,7 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
       </div>
       <div class="seller-support-grid">
         <div class="seller-qr-card">
-          <img id="lockSellerQrImg" src="" width="88" height="88" alt="Scan ₹500 QR">
+          <img id="lockSellerQrImg" src="data:image/svg+xml;utf8,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2788%27%20height=%2788%27%20viewBox=%270%200%2088%2088%27%3E%3Crect%20width=%2788%27%20height=%2788%27%20rx=%278%27%20fill=%27%23f8fafc%27/%3E%3Crect%20x=%2714%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2754%27%20y=%2712%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Crect%20x=%2714%27%20y=%2750%27%20width=%2720%27%20height=%2720%27%20fill=%27none%27%20stroke=%27%23081b33%27%20stroke-width=%273%27/%3E%3Ctext%20x=%2744%27%20y=%2744%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%279.5%27%20font-weight=%27bold%27%20fill=%27%23081b33%27%3E₹500%20UPI%3C/text%3E%3Ctext%20x=%2744%27%20y=%2782%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%278%27%20fill=%27%23475569%27%3ELoading%20QR...%3C/text%3E%3C/svg%3E" width="88" height="88" alt="Scan ₹500 QR">
           <div class="seller-qr-cap">SCAN ₹500 UPI</div>
         </div>
         <div>
@@ -2257,9 +2257,16 @@ window.__loadQrFallback = function() {
         if (qrImg) qrImg.src = qrDataUrl;
         if (lockQrImg) lockQrImg.src = qrDataUrl;
       } else {
-        setTimeout(function() {
-          if (typeof window.qrcode === 'function') renderSellerWizardSupport();
-        }, 500);
+        var qrAttempts = 0;
+        var qrTimer = setInterval(function() {
+          qrAttempts++;
+          if (typeof window.qrcode === 'function') {
+            clearInterval(qrTimer);
+            renderSellerWizardSupport();
+          } else if (qrAttempts >= 12) {
+            clearInterval(qrTimer);
+          }
+        }, 400);
       }
     }
 
@@ -4255,6 +4262,7 @@ window.__loadQrFallback = function() {
   /* ================= INIT ================= */
   loadSellerContactConfig();
   loadBusinessProfile();
+  getOrCreateBuyerDeviceId();
   loadArchiveFromLocal();
   applyBusinessProfileToUI();
 
