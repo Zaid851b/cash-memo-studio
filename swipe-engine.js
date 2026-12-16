@@ -199,9 +199,23 @@
       if (el) el.classList.add('ws-swipe-container');
     });
 
+    function isKeyboardOrCursorActive(target) {
+      var ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.readOnly && !ae.disabled) {
+        return true;
+      }
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+        return true;
+      }
+      if (window.visualViewport && window.innerHeight && (window.innerHeight - window.visualViewport.height) > 120) {
+        return true;
+      }
+      return false;
+    }
+
     document.addEventListener('touchstart', function (e) {
       clearTimeout(snapTimer);
-      if (!e.touches || e.touches.length !== 1 || isBlockingOverlayOpen()) {
+      if (!e.touches || e.touches.length !== 1 || isBlockingOverlayOpen() || isKeyboardOrCursorActive(e.target)) {
         lockState = 'ignore';
         touchOriginEl = null;
         return;

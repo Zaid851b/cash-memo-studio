@@ -1955,7 +1955,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-mode.css">
+<link rel="stylesheet" href="./gst-tax-invoice.css">
 </head>
 <body>
 
@@ -3752,8 +3752,13 @@ window.__loadQrFallback = function() {
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return String(d.getDate()).padStart(2, '0') + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
   }
-  function defaultStartMemoNo() {
-    return 'MEMO-' + new Date().getFullYear() + '-01';
+  function isGstDocMode() {
+    return (window.__currentDocMode === 'gst');
+  }
+  function defaultStartMemoNo(modeOverride) {
+    var mode = modeOverride || (isGstDocMode() ? 'gst' : 'cash_memo');
+    var yr = new Date().getFullYear();
+    return mode === 'gst' ? ('GST-' + yr + '-01') : ('MEMO-' + yr + '-01');
   }
 
   $('memoDate').value = today();
@@ -3823,10 +3828,18 @@ window.__loadQrFallback = function() {
 
   function updateEditingModeUI() {
     var isEditing = Boolean(activeSavedKey);
+    var isGst = isGstDocMode();
     var banner = $('editModeBanner');
     var panel = $('editorControlsPanel');
     var nav = $('workspaceNav');
     var heading = $('editorMainHeading');
+    var memoLbl = document.querySelector('label[for="memoNo"]');
+    var nextBtn = $('nextMemoBtn');
+    var bannerNewBtn = $('bannerNewKhataBtn');
+
+    if (memoLbl) memoLbl.textContent = isGst ? 'GST Invoice Number' : 'Memo Number';
+    if (nextBtn) nextBtn.textContent = isGst ? '+ New GST Bill' : '+ New Khata';
+    if (bannerNewBtn) bannerNewBtn.textContent = isGst ? '+ New GST Bill' : '+ New Khata';
 
     if (banner) banner.hidden = !isEditing;
     if (panel) panel.classList.toggle('is-editing-panel', isEditing);
@@ -3835,12 +3848,13 @@ window.__loadQrFallback = function() {
     if (isEditing) {
       var rec = savedMemos[activeSavedKey];
       var party = rec && (rec.clientName || '').trim() ? ' — ' + rec.clientName.trim() : '';
-      if (heading) heading.textContent = 'Editing Old Khata';
+      if (heading) heading.textContent = isGst ? 'Editing GST Invoice' : 'Editing Old Khata';
       if ($('editModeTitle')) $('editModeTitle').textContent = 'Editing: ' + activeSavedKey + party;
     } else {
-      if (heading) heading.textContent = 'New Cash Memo';
+      if (heading) heading.textContent = isGst ? 'New GST Tax Invoice' : 'New Cash Memo';
     }
   }
+  window.__syncEditorDocModeUI = updateEditingModeUI;
 
   function computeTotals() {
     var activeItems = items.filter(function(x) {
@@ -3853,7 +3867,18 @@ window.__loadQrFallback = function() {
     var discountVal = Math.max(0, Number($('discountAmount').value) || 0);
     var grossTotal = itemsSubtotal + freightVal;
     var appliedDiscount = Math.min(discountVal, grossTotal);
-    var netTotal = Math.max(0, grossTotal - appliedDiscount);
+    var taxableAmount = Math.max(0, grossTotal - appliedDiscount);
+
+    var isGst = isGstDocMode();
+    var gstCfg = window.__getGstLiveState ? window.__getGstLiveState() : { gstRate: 0, gstTaxType: 'cgst_sgst' };
+    var gstRatePct = isGst ? Math.max(0, Number(gstCfg.gstRate) || 0) : 0;
+    var gstTaxType = gstCfg.gstTaxType || 'cgst_sgst';
+    var totalGstAmount = isGst ? (taxableAmount * gstRatePct / 100) : 0;
+    var cgstAmount = (isGst && gstTaxType !== 'igst') ? (totalGstAmount / 2) : 0;
+    var sgstAmount = (isGst && gstTaxType !== 'igst') ? (totalGstAmount / 2) : 0;
+    var igstAmount = (isGst && gstTaxType === 'igst') ? totalGstAmount : 0;
+
+    var netTotal = Math.max(0, taxableAmount + totalGstAmount);
     var status = $('paymentStatus').value;
     var advanceVal = Math.max(0, Number($('advanceAmount').value) || 0);
     var isPartial = status === 'partial';
@@ -3861,7 +3886,8 @@ window.__loadQrFallback = function() {
     var jamaCredit = isOverpaid ? (advanceVal - netTotal) : 0;
     var balanceDue = status === 'paid' ? 0 : (isPartial ? Math.max(0, netTotal - advanceVal) : netTotal);
 
-    var extraFooterLines = (freightVal > 0 ? 1 : 0) + (discountVal > 0 ? 1 : 0) + (isPartial ? 1 : 0);
+    var gstLines = isGst && gstRatePct > 0 ? (gstTaxType === 'igst' ? 1 : 2) : 0;
+    var extraFooterLines = (freightVal > 0 ? 1 : 0) + (discountVal > 0 ? 1 : 0) + gstLines + (isPartial ? 1 : 0);
     var lastPageRowCapacity = extraFooterLines >= 3 ? 11 : (extraFooterLines > 0 ? 12 : FULL_PAGE_ROWS);
 
     return {
@@ -3870,6 +3896,14 @@ window.__loadQrFallback = function() {
       freightVal: freightVal,
       discountVal: discountVal,
       appliedDiscount: appliedDiscount,
+      taxableAmount: taxableAmount,
+      isGst: isGst,
+      gstRatePct: gstRatePct,
+      gstTaxType: gstTaxType,
+      cgstAmount: cgstAmount,
+      sgstAmount: sgstAmount,
+      igstAmount: igstAmount,
+      totalGstAmount: totalGstAmount,
       netTotal: netTotal,
       status: status,
       advanceVal: advanceVal,
@@ -3955,8 +3989,13 @@ window.__loadQrFallback = function() {
     return str + '-1';
   }
 
-  function getLatestSavedMemoNumber() {
-    var entries = Object.values(savedMemos).filter(function(m) { return m && m.memoNo; });
+  function getLatestSavedMemoNumber(modeOverride) {
+    var targetMode = modeOverride || (isGstDocMode() ? 'gst' : 'cash_memo');
+    var entries = Object.values(savedMemos).filter(function(m) {
+      if (!m || !m.memoNo) return false;
+      var recMode = m.docType || (/^GST[-_]/i.test(String(m.memoNo)) ? 'gst' : 'cash_memo');
+      return recMode === targetMode;
+    });
     if (!entries.length) return '';
     entries.sort(function(a, b) {
       var timeDiff = String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
@@ -3968,9 +4007,14 @@ window.__loadQrFallback = function() {
     return String(entries[0].memoNo).trim();
   }
 
-  function getNextAvailableMemoNumber(baseOverride) {
-    var base = baseOverride || getLatestSavedMemoNumber() || $('memoNo').value.trim();
-    if (!base) return defaultStartMemoNo();
+  function getNextAvailableMemoNumber(baseOverride, modeOverride) {
+    var targetMode = modeOverride || (isGstDocMode() ? 'gst' : 'cash_memo');
+    var base = baseOverride || getLatestSavedMemoNumber(targetMode);
+    if (!base) {
+      var startCand = defaultStartMemoNo(targetMode);
+      while (savedMemos[startCand]) startCand = incrementMemoNumber(startCand);
+      return startCand;
+    }
     var candidate = incrementMemoNumber(base);
     var guard = 0;
     while (savedMemos[candidate] && guard < 1000) {
@@ -3979,6 +4023,19 @@ window.__loadQrFallback = function() {
     }
     return candidate;
   }
+  window.__getNextAvailableDocNoForMode = function(mode) {
+    return getNextAvailableMemoNumber('', mode);
+  };
+  window.__isCurrentMemoBlankDraft = function() {
+    var calc = computeTotals();
+    return !activeSavedKey &&
+      calc.activeItems.length === 0 &&
+      !$('clientName').value.trim() &&
+      !$('location').value.trim() &&
+      !$('clientMobile').value.trim() &&
+      calc.freightVal === 0 &&
+      calc.discountVal === 0;
+  };
 
   function refreshSavedStatusBadge(state) {
     var badge = $('savedStatusBadge');
@@ -4024,7 +4081,10 @@ window.__loadQrFallback = function() {
       delete savedMemos[previousKey];
     }
 
+    var gstSnap = window.__getGstLiveState ? window.__getGstLiveState() : {};
     var snapshot = {
+      docType: isGstDocMode() ? 'gst' : 'cash_memo',
+      gstDetails: gstSnap,
       memoNo: memoNo,
       memoDate: $('memoDate').value,
       clientName: $('clientName').value,
@@ -4082,8 +4142,10 @@ window.__loadQrFallback = function() {
     captureCurrentMemoSnapshot(true);
     activeSavedKey = '';
     hasUnsavedChanges = false;
-    var latestNo = getLatestSavedMemoNumber();
-    $('memoNo').value = latestNo ? getNextAvailableMemoNumber(latestNo) : defaultStartMemoNo();
+    var curMode = isGstDocMode() ? 'gst' : 'cash_memo';
+    var latestNo = getLatestSavedMemoNumber(curMode);
+    $('memoNo').value = latestNo ? getNextAvailableMemoNumber(latestNo, curMode) : getNextAvailableMemoNumber('', curMode);
+    if (window.__resetGstDraftFields) window.__resetGstDraftFields();
     $('memoDate').value = today();
     $('clientName').value = '';
     $('location').value = '';
@@ -4109,6 +4171,10 @@ window.__loadQrFallback = function() {
     flushPendingSaveSync();
     clearTimeout(saveTimer);
     var cleanKey = String(rec.memoNo || memoNo).trim();
+    var recMode = rec.docType || (/^GST[-_]/i.test(cleanKey) ? 'gst' : 'cash_memo');
+    if (window.__applySavedRecordGstState) {
+      window.__applySavedRecordGstState(recMode, rec.gstDetails || {});
+    }
     activeSavedKey = cleanKey;
     hasUnsavedChanges = false;
     $('memoNo').value = cleanKey;
@@ -4645,6 +4711,17 @@ window.__loadQrFallback = function() {
   }
 
   function renderAllPages(triggerSave) {
+    if (window.__currentDocMode === 'gst' && typeof window.__renderGstTaxInvoicePages === 'function') {
+      var mNo = $('memoNo').value;
+      var cTotals = computeTotals();
+      $('itemCountBadge').textContent = cTotals.activeItems.length + ' Item' + (cTotals.activeItems.length === 1 ? '' : 's') + ' • 1 Page';
+      $('downloadBtn').textContent = 'Download GST Tax Invoice PNG (3× HD)';
+      if (!qrOverrideEdited) $('qrAmountOverride').value = cTotals.balanceDue.toFixed(2);
+      window.__renderGstTaxInvoicePages(cTotals, mNo);
+      fitPreviewSheets(true);
+      if (triggerSave) scheduleAutoSave();
+      return;
+    }
     var memoNo = $('memoNo').value;
     var memoDate = $('memoDate').value;
     var client = $('clientName').value.trim();
@@ -4664,7 +4741,8 @@ window.__loadQrFallback = function() {
     var totalPages = pages.length;
 
     $('itemCountBadge').textContent = calc.activeItems.length + ' Item' + (calc.activeItems.length === 1 ? '' : 's') + ' • ' + totalPages + ' Page' + (totalPages === 1 ? '' : 's');
-    $('downloadBtn').textContent = totalPages > 1 ? 'Download All ' + totalPages + ' Pages (PNG)' : 'Download Cash Memo PNG (3× HD)';
+    var docLabelName = calc.isGst ? 'GST Invoice' : 'Cash Memo';
+    $('downloadBtn').textContent = totalPages > 1 ? 'Download All ' + totalPages + ' Pages (PNG)' : 'Download ' + docLabelName + ' PNG (3× HD)';
 
     var pageSubtotals = pages.map(function(p) {
       return p.items.reduce(function(sum, entry) {
@@ -4724,6 +4802,15 @@ window.__loadQrFallback = function() {
         }
         if (calc.freightVal > 0) summaryRows.push({cls: 'sum-freight', label: 'FREIGHT & PACKING (+):', val: '+ ₹' + money(calc.freightVal)});
         if (calc.discountVal > 0) summaryRows.push({cls: 'sum-disc', label: 'DISCOUNT (-):', val: '- ₹' + money(calc.appliedDiscount)});
+        if (calc.isGst && calc.gstRatePct > 0) {
+          if (calc.gstTaxType === 'igst') {
+            summaryRows.push({cls: 'sum-freight', label: 'IGST (' + calc.gstRatePct + '%):', val: '+ ₹' + money(calc.igstAmount)});
+          } else {
+            var halfPct = (calc.gstRatePct / 2);
+            summaryRows.push({cls: 'sum-freight', label: 'CGST (' + halfPct + '%):', val: '+ ₹' + money(calc.cgstAmount)});
+            summaryRows.push({cls: 'sum-freight', label: 'SGST (' + halfPct + '%):', val: '+ ₹' + money(calc.sgstAmount)});
+          }
+        }
 
         var wordsTitle = 'Amount in Words', wordsText = amountWords(calc.netTotal);
         if (calc.isPartial) {
@@ -4810,6 +4897,7 @@ window.__loadQrFallback = function() {
     fitPreviewSheets(true);
     if (triggerSave) scheduleAutoSave();
   }
+  window.__triggerMemoRender = renderAllPages;
 
   window.addEventListener('resize', function() { fitPreviewSheets(false); });
 
@@ -5421,7 +5509,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.26';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.30';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5578,6 +5666,6 @@ window.__loadQrFallback = function() {
 <script src="./smart-catalog.js"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-mode.js"></script>
+<script src="./gst-tax-invoice.js"></script>
 </body>
 </html>

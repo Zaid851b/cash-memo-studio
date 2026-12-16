@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRIVATE — Cash Memo Studio Unique Code Generator (Zaid Only)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px;font-family:'Segoe UI',Arial,sans-serif;background:#091122;color:#0f172a;display:flex;justify-content:center;align-items:center;min-height:100vh}
+  .card{background:#ffffff;border-top:5px solid #c59b27;border-radius:18px;padding:24px;max-width:460px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.45)}
+  .warn{background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;font-size:12px;font-weight:700;padding:9px 12px;border-radius:10px;margin-bottom:14px}
+  h1{font-size:20px;color:#081b33;margin:0 0 6px}
+  p{font-size:13px;color:#475569;margin:0 0 14px;line-height:1.45}
+  label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px}
+  input{width:100%;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px}
+  input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.15)}
+  .btn{width:100%;border:0;border-radius:10px;padding:12px;font-size:14px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#081b33,#1e3a8a);color:#fff;margin-bottom:10px}
+  .btn-wa{background:linear-gradient(135deg,#22c55e,#15803d);display:block;text-align:center;text-decoration:none}
+  .out-box{background:#f8fafc;border:1.5px dashed #081b33;border-radius:12px;padding:14px;text-align:center;margin-top:8px}
+  .code-val{font-family:monospace;font-size:22px;font-weight:900;color:#15803d;letter-spacing:1.2px;margin:6px 0}
+  .copy-btn{border:1px solid #cbd5e1;background:#fff;color:#081b33;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="warn">⚠️ PRIVATE SELLER TOOL — Is file ko GitHub par UPLOAD MAT KARNA! Sirf apne phone/PC mein rakhein.</div>
+  <h1>🔑 Unique Buyer Access Code Generator</h1>
+  <p>Jab buyer ₹500 pay karke WhatsApp par apna <strong>Buyer ID</strong> (e.g. <code>CMS-7K9P2X</code>) bheje, toh yahan daal kar uska unique lifetime code generate karein.</p>
+
+  <label for="buyerIdInp">Buyer ID (From Buyer's WhatsApp Message)</label>
+  <input id="buyerIdInp" type="text" placeholder="e.g. CMS-7K9P2X">
+
+  <label for="buyerWaInp">Buyer WhatsApp Number (Optional — For 1-Click Reply)</label>
+  <input id="buyerWaInp" type="tel" placeholder="e.g. 9876543210" style="text-transform:none;letter-spacing:0">
+
+  <button class="btn" id="genBtn" type="button">⚡ Generate Unique Access Code</button>
+
+  <div class="out-box" id="resultBox" hidden>
+    <div style="font-size:11px;font-weight:800;color:#64748b">UNIQUE LIFETIME CODE FOR <span id="outBuyerId"></span>:</div>
+    <div class="code-val" id="outCode">PRO-XXXX-XXXX</div>
+    <button class="copy-btn" id="copyBtn" type="button">📋 Copy Code</button>
+    <a class="btn btn-wa" id="sendWaBtn" href="#" target="_blank" style="margin-top:12px;margin-bottom:0">💬 Send Code to Buyer on WhatsApp</a>
+  </div>
+</div>
+
+<script>
+(function(){
+  var _sha256=(function(){var K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];function r(n,x){return(x>>>n)|(x<<(32-n));}return function(s){var b=new TextEncoder().encode(s),l=b.length*8,p=new Uint8Array(((b.length+8>>6)+1)*64);p.set(b);p[b.length]=128;var v=new DataView(p.buffer);v.setUint32(p.length-8,Math.floor(l/4294967296),false);v.setUint32(p.length-4,l>>>0,false);var H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225],w=new Uint32Array(64);for(var o=0;o<p.length;o+=64){for(var i=0;i<16;i++)w[i]=v.getUint32(o+i*4,false);for(var i=16;i<64;i++){var s0=r(7,w[i-15])^r(18,w[i-15])^(w[i-15]>>>3),s1=r(17,w[i-2])^r(19,w[i-2])^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}var a=H[0],c=H[1],d=H[2],e=H[3],f=H[4],g=H[5],h=H[6],k=H[7];for(var i=0;i<64;i++){var S1=r(6,f)^r(11,f)^r(25,f),ch=(f&g)^(~f&h),t1=(k+S1+ch+K[i]+w[i])>>>0,S0=r(2,a)^r(13,a)^r(22,a),maj=(a&c)^(a&d)^(c&d),t2=(S0+maj)>>>0;k=h;h=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;a=(t1+t2)>>>0;}H[0]=(H[0]+a)>>>0;H[1]=(H[1]+c)>>>0;H[2]=(H[2]+d)>>>0;H[3]=(H[3]+e)>>>0;H[4]=(H[4]+f)>>>0;H[5]=(H[5]+g)>>>0;H[6]=(H[6]+h)>>>0;H[7]=(H[7]+k)>>>0;}return Array.from(H).map(function(x){return x.toString(16).padStart(8,'0');}).join('');};})();
+  var PEP = "ZB_BASTAWALA_BHAVNAGAR_2026_KOTAK500_#9408200297";
+
+  function stretched(txt){
+    var h = _sha256(txt);
+    for(var i=0;i<250;i++){ h = _sha256(h + ':' + txt); }
+    return h;
+  }
+
+  document.getElementById('genBtn').addEventListener('click', function(){
+    var bid = document.getElementById('buyerIdInp').value.trim().toUpperCase().replace(/\s+/g,'');
+    if(!bid){ alert('Buyer ID daalein (e.g. CMS-7K9P2X)'); return; }
+    var d = stretched('BUYER|' + PEP + '|' + bid);
+    var code = 'PRO-' + d.slice(0,4).toUpperCase() + '-' + d.slice(4,8).toUpperCase();
+    document.getElementById('outBuyerId').textContent = bid;
+    document.getElementById('outCode').textContent = code;
+    document.getElementById('resultBox').hidden = false;
+
+    var waRaw = document.getElementById('buyerWaInp').value.replace(/\D/g,'');
+    if(waRaw.length === 10) waRaw = '91' + waRaw;
+    var msg = '✅ Payment ₹500 Received! Thank you for choosing Cash Memo Studio.\n\n' +
+              'Your Buyer ID: *' + bid + '*\n' +
+              'Your Unique Lifetime Access Code: *' + code + '*\n\n' +
+              'App khol kar ye Access Code daalein—aapka lifetime license turant unlock ho jayega!';
+    document.getElementById('sendWaBtn').href = waRaw
+      ? ('https://wa.me/' + waRaw + '?text=' + encodeURIComponent(msg))
+      : ('https://wa.me/?text=' + encodeURIComponent(msg));
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    var txt = document.getElementById('outCode').textContent;
+    if(navigator.clipboard) navigator.clipboard.writeText(txt);
+    alert('Copied: ' + txt);
+  });
+})();
+</script>
+</body>
+</html>

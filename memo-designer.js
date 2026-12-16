@@ -130,6 +130,10 @@
 
       syncWatermarkLayers(sh);
     }
+    window.__currentMemoDesignCfg = Object.assign({}, cfg);
+    if (typeof window.__applyGstDesignStyles === 'function') {
+      window.__applyGstDesignStyles(window.__currentMemoDesignCfg);
+    }
     syncDrawerControls();
   }
 
