@@ -1935,6 +1935,37 @@ tr{
   0%{opacity:0.45;transform:translate3d(-42px, 0, 0)}
   100%{opacity:1;transform:translate3d(0, 0, 0)}
 }
+
+.rail-update-btn{
+  width:34px;
+  height:30px;
+  padding:0;
+  border-radius:8px;
+  border:1px solid rgba(34,197,94,0.55);
+  background:rgba(22,163,74,0.22);
+  color:#86efac;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:12px;
+  font-weight:800;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  overflow:hidden;
+  white-space:nowrap;
+  animation:pulseDot 2.2s infinite;
+}
+.left-sidebar-drawer.open .rail-update-btn{
+  width:100%;
+  height:auto;
+  padding:8px 10px;
+  justify-content:flex-start;
+  font-size:12px;
+}
+.rail-update-btn[hidden]{
+  display:none !important;
+}
 </style>
 </head>
 <body>
@@ -1969,6 +2000,7 @@ tr{
     <button type="button" class="ws-tab-btn" id="navSettingsBtn" title="Settings"><span>⚙️</span><span class="nav-btn-label">Settings</span></button>
   </nav>
   <div class="left-drawer-foot">
+    <button type="button" class="rail-update-btn" id="railUpdateAppBtn" hidden title="New Update Available — Tap to Update"><span>🚀</span><span class="rail-install-label">Update App</span></button>
     <button type="button" class="rail-install-btn" id="railInstallAppBtn" title="Install Cash Memo Studio App"><span>📲</span><span class="rail-install-label">Install App</span></button>
     <div class="rail-mode-switcher">
       <div class="rail-mode-title">Sidebar Display Mode</div>
@@ -2534,6 +2566,7 @@ Item-B 5 120"></textarea>
         Google Drive se sign out karein ya Sign Out + Drive file &amp; device ka poora data delete karke fresh start karein.
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-secondary" id="settingsCheckUpdateBtn" type="button">🔄 Check for App Update (<span id="settingsBuildVerLabel">Latest</span>)</button>
         <button class="btn btn-secondary" id="signOutDriveBtn" type="button">🚪 Sign Out (Google Drive)</button>
         <button class="btn btn-ghost" id="signOutDeleteAllBtn" type="button" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2">🗑️ Sign Out &amp; Remove All Data</button>
       </div>
@@ -4292,6 +4325,7 @@ window.__loadQrFallback = function() {
 
   function resetLiveSwipeEffect(el) {
     if (!el) return;
+    el.style.animation = 'none';
     el.style.transition = 'transform .24s cubic-bezier(.16,1,.3,1), box-shadow .24s ease';
     el.style.transform = 'translate3d(0, 0, 0)';
     el.style.boxShadow = '';
@@ -4299,6 +4333,7 @@ window.__loadQrFallback = function() {
       if (el) {
         el.style.transition = '';
         el.style.transform = '';
+        el.style.willChange = '';
       }
     }, 260);
   }
@@ -4333,7 +4368,7 @@ window.__loadQrFallback = function() {
     var dx = e.touches[0].clientX - touchStartX;
     var dy = e.touches[0].clientY - touchStartY;
     if (!isSwipingTabs) {
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         isSwipingTabs = true;
       } else {
         return;
@@ -4346,14 +4381,16 @@ window.__loadQrFallback = function() {
     var hasNext = curIdx < TAB_ORDER.length - 1;
     var effectiveDx = dx;
     if ((dx > 0 && !hasPrev) || (dx < 0 && !hasNext)) {
-      effectiveDx = dx * 0.22;
+      effectiveDx = dx * 0.25;
     }
-    var slideX = Math.max(-130, Math.min(130, effectiveDx * 0.65));
+    var slideX = Math.max(-145, Math.min(145, effectiveDx * 0.72));
+    wsEl.style.animation = 'none';
+    wsEl.style.willChange = 'transform';
     wsEl.style.transition = 'none';
     wsEl.style.transform = 'translate3d(' + slideX + 'px, 0, 0)';
     wsEl.style.boxShadow = slideX < 0
-      ? '12px 0 28px rgba(15, 23, 42, 0.14)'
-      : '-12px 0 28px rgba(15, 23, 42, 0.14)';
+      ? '14px 0 30px rgba(15, 23, 42, 0.16)'
+      : '-14px 0 30px rgba(15, 23, 42, 0.16)';
   }, {passive: true});
 
   document.addEventListener('touchend', function(e) {
@@ -4365,7 +4402,7 @@ window.__loadQrFallback = function() {
     }
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
-    var movedHorizontally = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+    var movedHorizontally = Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1;
     var curIdx = TAB_ORDER.indexOf(activeTab);
     var nextTab = null;
     var slideDir = null;
@@ -4378,13 +4415,10 @@ window.__loadQrFallback = function() {
         slideDir = 'right';
       }
     }
+    resetLiveSwipeEffect(wsEl);
+    isSwipingTabs = false;
     if (nextTab) {
-      resetLiveSwipeEffect(wsEl);
-      isSwipingTabs = false;
       switchWorkspace(nextTab, slideDir);
-    } else {
-      resetLiveSwipeEffect(wsEl);
-      isSwipingTabs = false;
     }
   }, {passive: true});
 
@@ -5500,9 +5534,13 @@ window.__loadQrFallback = function() {
   }
   syncInstallUiVisibility();
 
-  /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.09';
+  /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.11';
   var latestDetectedVersion = '';
+
+  if ($('settingsBuildVerLabel')) {
+    $('settingsBuildVerLabel').textContent = APP_BUILD_VERSION;
+  }
 
   function extractBuildVersionFromHtml(htmlText) {
     if (!htmlText) return '';
@@ -5510,44 +5548,76 @@ window.__loadQrFallback = function() {
     return m && m[1] ? m[1].trim() : '';
   }
 
-  function showUpdateAvailablePopup(remoteVer) {
+  function showUpdateAvailablePopup(remoteVer, forceOpen) {
     if (!remoteVer || remoteVer === APP_BUILD_VERSION) return;
     latestDetectedVersion = remoteVer;
-    try {
-      if (sessionStorage.getItem('cashMemoStudio_DismissedUpdate_' + remoteVer) === '1') return;
-    } catch (e) {}
+    if ($('railUpdateAppBtn')) $('railUpdateAppBtn').hidden = false;
+    if (!forceOpen) {
+      try {
+        if (sessionStorage.getItem('cashMemoStudio_DismissedUpdate_' + remoteVer) === '1') return;
+      } catch (e) {}
+    }
     var modal = $('appUpdateModal');
     var sub = $('updateVersionSub');
     if (sub) sub.textContent = 'Latest Build: ' + remoteVer + ' (Current: ' + APP_BUILD_VERSION + ')';
     if (modal) modal.hidden = false;
   }
 
-  function checkRepoForLatestUpdate() {
-    if (!navigator.onLine) return;
-    if (window.location.protocol === 'file:') return;
-    var bustUrl = window.location.pathname + '?update_check=' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-    fetch(bustUrl, {
+  function fetchLatestIndexVersion() {
+    var ts = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    var candidateUrl = './index.html?update_check=' + ts;
+    return fetch(candidateUrl, {
       cache: 'no-store',
       headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
     })
       .then(function(res) {
-        if (!res || !res.ok) return '';
-        return res.text();
+        if (res && res.ok) return res.text();
+        return fetch(window.location.pathname + '?update_check=' + ts, { cache: 'no-store' }).then(function(r2) {
+          return (r2 && r2.ok) ? r2.text() : '';
+        });
       })
       .then(function(txt) {
-        var remoteVer = extractBuildVersionFromHtml(txt);
+        return extractBuildVersionFromHtml(txt);
+      });
+  }
+
+  function checkRepoForLatestUpdate(manualTrigger) {
+    if (!navigator.onLine) {
+      if (manualTrigger) alert('Internet offline hai. Online aane par update check karein.');
+      return;
+    }
+    if (window.location.protocol === 'file:') return;
+    var checkBtn = $('settingsCheckUpdateBtn');
+    if (manualTrigger && checkBtn) {
+      checkBtn.disabled = true;
+      checkBtn.textContent = '⏳ Checking GitHub for updates...';
+    }
+    fetchLatestIndexVersion()
+      .then(function(remoteVer) {
+        if (manualTrigger && checkBtn) {
+          checkBtn.disabled = false;
+          checkBtn.innerHTML = '🔄 Check for App Update (<span id="settingsBuildVerLabel">' + APP_BUILD_VERSION + '</span>)';
+        }
         if (remoteVer && remoteVer !== APP_BUILD_VERSION) {
-          showUpdateAvailablePopup(remoteVer);
+          showUpdateAvailablePopup(remoteVer, Boolean(manualTrigger));
+        } else if (manualTrigger) {
+          alert('✅ Aapki installed app pehle se latest version (' + APP_BUILD_VERSION + ') par hai!');
         }
       })
-      .catch(function() {});
+      .catch(function() {
+        if (manualTrigger && checkBtn) {
+          checkBtn.disabled = false;
+          checkBtn.innerHTML = '🔄 Check for App Update (<span id="settingsBuildVerLabel">' + APP_BUILD_VERSION + '</span>)';
+          alert('Update check nahi ho saka. Kripya thodi der baad try karein.');
+        }
+      });
   }
 
   function performHardRefreshFromRepo() {
     var btn = $('confirmUpdateNowBtn');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '⏳ Updating...';
+      btn.textContent = '⏳ Updating App...';
     }
     var clearCachesPromise = Promise.resolve();
     if (window.caches && typeof window.caches.keys === 'function') {
@@ -5555,9 +5625,14 @@ window.__loadQrFallback = function() {
         return Promise.all(keys.map(function(k) { return window.caches.delete(k); }));
       }).catch(function() {});
     }
-    clearCachesPromise.then(function() {
-      var baseUrl = window.location.origin + window.location.pathname;
-      var targetUrl = baseUrl + '?v=' + encodeURIComponent(latestDetectedVersion || Date.now()) + '&_hr=' + Date.now();
+    var clearSwPromise = Promise.resolve();
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      clearSwPromise = navigator.serviceWorker.getRegistrations().then(function(regs) {
+        return Promise.all(regs.map(function(r) { return r.unregister(); }));
+      }).catch(function() {});
+    }
+    Promise.all([clearCachesPromise, clearSwPromise]).then(function() {
+      var targetUrl = './index.html?v=' + encodeURIComponent(latestDetectedVersion || Date.now()) + '&_hr=' + Date.now();
       try {
         window.location.replace(targetUrl);
       } catch (e) {
@@ -5566,6 +5641,21 @@ window.__loadQrFallback = function() {
     });
   }
 
+  if ($('railUpdateAppBtn')) {
+    $('railUpdateAppBtn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      if (latestDetectedVersion) {
+        showUpdateAvailablePopup(latestDetectedVersion, true);
+      } else {
+        checkRepoForLatestUpdate(true);
+      }
+    });
+  }
+  if ($('settingsCheckUpdateBtn')) {
+    $('settingsCheckUpdateBtn').addEventListener('click', function() {
+      checkRepoForLatestUpdate(true);
+    });
+  }
   if ($('laterUpdateModalBtn')) {
     $('laterUpdateModalBtn').addEventListener('click', function() {
       if (latestDetectedVersion) {
@@ -5588,10 +5678,10 @@ window.__loadQrFallback = function() {
     $('confirmUpdateNowBtn').addEventListener('click', performHardRefreshFromRepo);
   }
 
-  setTimeout(checkRepoForLatestUpdate, 1500);
-  setInterval(checkRepoForLatestUpdate, 180000);
+  setTimeout(function() { checkRepoForLatestUpdate(false); }, 1200);
+  setInterval(function() { checkRepoForLatestUpdate(false); }, 120000);
   document.addEventListener('visibilitychange', function() {
-    if (!document.hidden) checkRepoForLatestUpdate();
+    if (!document.hidden) checkRepoForLatestUpdate(false);
   });
 
 })();
