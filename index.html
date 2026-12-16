@@ -1971,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=25">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=26">
 </head>
 <body>
 
@@ -3827,12 +3827,7 @@ window.__loadQrFallback = function() {
       saveBusinessProfileToLocal();
 
       var subject = 'Cash Memo Studio PIN Reset OTP';
-      var body = 'Namaste,
-
-Aapka Cash Memo Studio PIN Reset OTP hai: ' + otpCode + '
-Yeh OTP 5 minutes ke liye valid hai.
-
-- Cash Memo Studio';
+      var body = 'Namaste,\n\nAapka Cash Memo Studio PIN Reset OTP hai: ' + otpCode + '\nYeh OTP 5 minutes ke liye valid hai.\n\n- Cash Memo Studio';
       var gmailWebUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(gm) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       try {
         window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
@@ -5872,7 +5867,7 @@ Yeh OTP 5 minutes ke liye valid hai.
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.44-V25-PIN-OTP';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.45-V26-HOTFIX';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -6026,9 +6021,9 @@ Yeh OTP 5 minutes ke liye valid hai.
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=25"></script>
+<script src="./smart-catalog.js?v=26"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=25"></script>
+<script src="./gst-tax-invoice.js?v=26"></script>
 </body>
 </html>
