@@ -1,0 +1,126 @@
+/* ==========================================================================
+   CASH MEMO STUDIO — 120FPS SPRING ANIMATIONS & MOTION LAYER (animations.css)
+   ========================================================================== */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes wsEnterFromRight {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(44px, 0, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes wsEnterFromLeft {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(-44px, 0, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalSpringPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes railBeaconPulse {
+  0% {
+    transform: scale(0.9);
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6);
+  }
+  65% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+  }
+}
+
+/* GPU-Composited Swipe Container */
+.ws-swipe-container {
+  touch-action: pan-y;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Zero-lag real-time finger tracking */
+.ws-swipe-container.is-dragging {
+  transition: none !important;
+  animation: none !important;
+  will-change: transform, opacity;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Spring snap-back when swipe threshold not met */
+.ws-swipe-container.is-snapping {
+  transition: transform 0.28s var(--ease-spring), opacity 0.24s ease !important;
+}
+
+/* Directional entrance when switching tabs */
+.ws-anim-right {
+  animation: wsEnterFromRight 0.32s var(--ease-spring) both;
+}
+
+.ws-anim-left {
+  animation: wsEnterFromLeft 0.32s var(--ease-spring) both;
+}
+
+/* Armed Sidebar Rail Icon Feedback During Swipe */
+.left-sidebar-drawer .ws-tab-btn.swipe-armed {
+  background: rgba(245, 158, 11, 0.28) !important;
+  border-color: #fbbf24 !important;
+  color: #fef08a !important;
+  animation: railBeaconPulse 0.42s var(--ease-spring);
+}
+
+/* Modals & Drawers Spring Entry */
+.pin-card,
+.setup-wizard-card,
+.license-lock-card {
+  animation: modalSpringPop 0.32s var(--ease-spring) both;
+}
+
+/* Tactile Press Feel (Without Overriding Transform During Drag) */
+.btn,
+.ws-tab-btn,
+.sw-filter-pill,
+.mini-btn {
+  transition: transform 0.16s var(--ease-press), background-color 0.2s ease, box-shadow 0.22s var(--ease-spring), border-color 0.2s ease;
+}
+
+.btn:active:not(:disabled),
+.ws-tab-btn:active,
+.sw-filter-pill:active,
+.mini-btn:active {
+  transform: scale(0.968);
+}
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

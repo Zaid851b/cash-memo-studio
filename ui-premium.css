@@ -1,0 +1,133 @@
+/* ==========================================================================
+   CASH MEMO STUDIO — HIGH-END STUDIO UI & ELEVATED SURFACES (ui-premium.css)
+   ========================================================================== */
+
+:root {
+  --studio-surface: rgba(255, 255, 255, 0.97);
+  --studio-border: rgba(203, 213, 225, 0.88);
+  --studio-shadow-sm: 0 4px 14px -2px rgba(8, 27, 51, 0.06);
+  --studio-shadow-md: 0 14px 34px -6px rgba(8, 27, 51, 0.11), 0 4px 12px -3px rgba(8, 27, 51, 0.05);
+  --studio-gold-glow: 0 8px 24px -4px rgba(197, 155, 39, 0.36);
+}
+
+/* Sticky Top Segmented Pill Switcher (Syncs with Left-Right Swipe) */
+.swipe-hint-bar {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(203, 213, 225, 0.8);
+  position: sticky;
+  top: 49px;
+  z-index: 220;
+  box-shadow: 0 4px 14px rgba(8, 27, 51, 0.04);
+}
+
+.ws-pill-stepper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 999px;
+  gap: 3px;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.10);
+}
+
+.ws-step-dot {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  letter-spacing: 0.15px;
+  transition: color 0.22s ease, background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, transform 0.16s ease;
+}
+
+.ws-step-dot:hover:not(.active) {
+  color: #081b33;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.ws-step-dot.active {
+  background: linear-gradient(135deg, #081b33 0%, #102c52 100%);
+  color: #f8e29c;
+  box-shadow: 0 4px 12px rgba(8, 27, 51, 0.28);
+}
+
+/* High-Performance Crisp Cards (Zero Nested Blur Repaint Lag During Swipe) */
+.controls,
+.sw-card,
+.settings-card,
+.reader-panel {
+  background: var(--studio-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--studio-border) !important;
+  box-shadow: var(--studio-shadow-md) !important;
+}
+
+.editor-card-group {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 13px;
+  margin-bottom: 14px;
+  box-shadow: var(--studio-shadow-sm);
+}
+
+/* Crisp Inputs & Smooth Focus Ring */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.14) !important;
+  background: #ffffff !important;
+}
+
+/* Elevated A4 Cash Memo Sheet */
+.invoice-sheet {
+  box-shadow:
+    0 24px 55px -10px rgba(8, 27, 51, 0.24),
+    0 6px 18px -4px rgba(8, 27, 51, 0.10) !important;
+  border-radius: 4px;
+}
+
+/* Smooth Touch Horizontal Table Scroll Inside Khata Summary */
+.ledger-table-wrap {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Premium Left Rail Glow Cue */
+.ws-logo-btn {
+  position: relative !important;
+  overflow: visible !important;
+}
+
+.logo-menu-cue {
+  position: absolute !important;
+  right: -4px !important;
+  bottom: -3px !important;
+  left: auto !important;
+  top: auto !important;
+  background: #0f172a;
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.75);
+  border-radius: 99px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 3.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  display: inline-block !important;
+}
