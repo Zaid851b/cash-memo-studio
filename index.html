@@ -1971,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=26">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=27">
 </head>
 <body>
 
@@ -2145,7 +2145,7 @@ tr{
         <h3 style="margin:0;font-size:17px">📧 Reset PIN via Gmail OTP</h3>
         <button type="button" class="modal-close" id="backToPinFromOtpBtn" title="Back to PIN">←</button>
       </div>
-      <p style="text-align:left;font-size:12px;margin-bottom:10px">Apna Gmail address daalein—OTP Gmail par bheja jayega. Phir OTP daal kar naya PIN set karein.</p>
+      <p style="text-align:left;font-size:12px;margin-bottom:10px">Aapke login kiye hue Gmail par 6-digit OTP bheja jayega. Gmail check karke OTP daalein aur naya PIN set karein.</p>
 
       <div class="field">
         <label for="otpGmailInput">Your Gmail Address</label>
@@ -2730,7 +2730,7 @@ window.__loadQrFallback = function() {
    * Example: '1234567890-abcdefg.apps.googleusercontent.com'
    */
   var GOOGLE_OAUTH_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com'.trim();
-  var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+  var DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
   var SELLER_CONTACT_STORAGE_KEY = 'cashMemoStudio_SellerContact_v1';
   var TRIAL_DAYS = 7;
   var TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
@@ -3199,10 +3199,15 @@ window.__loadQrFallback = function() {
           }).then(function(uRes) { return uRes.ok ? uRes.json() : null; })
             .then(function(uInfo) {
               if (uInfo && uInfo.email) {
-                driveMeta.connectedEmail = String(uInfo.email).trim().toLowerCase();
+                var cleanEmail = String(uInfo.email).trim().toLowerCase();
+                driveMeta.connectedEmail = cleanEmail;
                 driveMeta.permanentlyBound = true;
+                businessProfile.recoveryEmail = cleanEmail;
                 saveBusinessProfileToLocal();
                 updateDriveStatusUI();
+                if ($('otpGmailInput') && !$('otpGmailInput').value.trim()) {
+                  $('otpGmailInput').value = cleanEmail;
+                }
               }
             }).catch(function() {});
           driveMeta.permanentlyBound = true;
@@ -3590,17 +3595,54 @@ window.__loadQrFallback = function() {
     }
   }
 
+  function resolveLoggedInGmailAddress() {
+    var known = (driveMeta && driveMeta.connectedEmail) || (businessProfile && businessProfile.recoveryEmail) || '';
+    known = String(known).trim().toLowerCase();
+    if (known) return Promise.resolve(known);
+    if (googleAccessToken) {
+      return fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { 'Authorization': 'Bearer ' + googleAccessToken }
+      }).then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(info) {
+          if (info && info.email) {
+            var em = String(info.email).trim().toLowerCase();
+            driveMeta.connectedEmail = em;
+            businessProfile.recoveryEmail = em;
+            saveBusinessProfileToLocal();
+            return em;
+          }
+          return '';
+        }).catch(function() { return ''; });
+    }
+    return Promise.resolve('');
+  }
+
   function openOtpResetView() {
     if ($('pinUnlockStepBox')) $('pinUnlockStepBox').hidden = true;
     if ($('pinOtpResetBox')) $('pinOtpResetBox').hidden = false;
-    if ($('otpGmailInput') && businessProfile.recoveryEmail && !$('otpGmailInput').value.trim()) {
-      $('otpGmailInput').value = businessProfile.recoveryEmail;
-    }
     if ($('otpCodeInput')) $('otpCodeInput').value = '';
     if ($('resetNewPinInput')) $('resetNewPinInput').value = '';
     if ($('resetConfirmPinInput')) $('resetConfirmPinInput').value = '';
     if ($('otpResetErrMsg')) $('otpResetErrMsg').textContent = '';
-    setTimeout(function() { if ($('otpGmailInput')) $('otpGmailInput').focus(); }, 60);
+    if ($('gmailOtpSentInfo')) $('gmailOtpSentInfo').textContent = '';
+
+    resolveLoggedInGmailAddress().then(function(loggedGmail) {
+      var gmInp = $('otpGmailInput');
+      if (gmInp && loggedGmail) {
+        gmInp.value = loggedGmail;
+        gmInp.readOnly = true;
+        gmInp.style.background = '#e2e8f0';
+        gmInp.style.fontWeight = '700';
+        if ($('gmailOtpSentInfo')) {
+          $('gmailOtpSentInfo').textContent = '🔒 Linked Login Gmail: ' + loggedGmail + ' — "Send OTP" dabakar Gmail par OTP bhejein.';
+        }
+        if ($('otpCodeInput')) $('otpCodeInput').focus();
+      } else if (gmInp) {
+        gmInp.readOnly = false;
+        gmInp.style.background = '#f8fafc';
+        gmInp.focus();
+      }
+    });
   }
 
   function closeOtpResetViewToPin() {
@@ -3834,10 +3876,10 @@ window.__loadQrFallback = function() {
       } catch (e) {}
 
       if (infoEl) {
-        infoEl.textContent = '✅ OTP (' + otpCode + ') ' + gm + ' ke liye generate & Gmail open kiya gaya (5 min valid).';
+        infoEl.textContent = '✅ 6-Digit OTP ' + gm + ' par bhejne ke liye Gmail open ho gaya hai (5 min valid). Apna Gmail check karke OTP neeche daalein.';
       }
       if ($('otpCodeInput')) {
-        $('otpCodeInput').value = otpCode;
+        $('otpCodeInput').value = '';
         $('otpCodeInput').focus();
       }
     });
@@ -5867,7 +5909,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.45-V26-HOTFIX';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.46-V27-AUTO-GMAIL-OTP';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -6021,9 +6063,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=26"></script>
+<script src="./smart-catalog.js?v=27"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=26"></script>
+<script src="./gst-tax-invoice.js?v=27"></script>
 </body>
 </html>
