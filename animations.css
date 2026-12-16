@@ -8,10 +8,11 @@
   --ease-press: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* 1. Depth-Stack Directional Tab Transitions */
 @keyframes wsEnterFromRight {
   0% {
-    opacity: 0.25;
-    transform: translate3d(44px, 0, 0) scale(0.99);
+    opacity: 0.18;
+    transform: translate3d(48px, 0, 0) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -21,8 +22,8 @@
 
 @keyframes wsEnterFromLeft {
   0% {
-    opacity: 0.25;
-    transform: translate3d(-44px, 0, 0) scale(0.99);
+    opacity: 0.18;
+    transform: translate3d(-48px, 0, 0) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -30,30 +31,109 @@
   }
 }
 
-@keyframes modalSpringPop {
+/* 2. Staggered Card & Row Cascade */
+@keyframes cascadeSlideUp {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.95);
+    transform: translate3d(0, 14px, 0) scale(0.988);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 3. Memo Item Add / Remove Spring Pop */
+@keyframes itemRowSpringIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 8px, 0) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(2px, -1px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 4. Error Horizontal Shake (Wrong PIN / Access Code) */
+@keyframes errorShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(-9px, 0, 0); }
+  36% { transform: translate3d(8px, 0, 0); }
+  54% { transform: translate3d(-6px, 0, 0); }
+  72% { transform: translate3d(5px, 0, 0); }
+  88% { transform: translate3d(-2px, 0, 0); }
+}
+
+.anim-shake {
+  animation: errorShake 0.42s var(--ease-spring) both !important;
+  border-color: #ef4444 !important;
+}
+
+/* 5. Success Pulse & Live Sheet Update Flash */
+@keyframes successCheckPulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+  60% { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+.anim-success-pulse {
+  animation: successCheckPulse 0.55s var(--ease-spring) both !important;
+}
+
+@keyframes liveSheetPulse {
+  0% { box-shadow: 0 24px 55px -10px rgba(8, 27, 51, 0.24), 0 0 0 0 rgba(37, 99, 235, 0.35); }
+  50% { box-shadow: 0 24px 55px -10px rgba(8, 27, 51, 0.24), 0 0 0 5px rgba(37, 99, 235, 0.16); }
+  100% { box-shadow: 0 24px 55px -10px rgba(8, 27, 51, 0.24), 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+.invoice-sheet.live-updated-flash {
+  animation: liveSheetPulse 0.45s var(--ease-spring);
+}
+
+/* 6. Skeleton Shimmer Loader (During Sync / Export) */
+@keyframes skeletonShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.is-shimmer-loading {
+  background: linear-gradient(90deg, rgba(226, 232, 240, 0.55) 25%, rgba(255, 255, 255, 0.95) 50%, rgba(226, 232, 240, 0.55) 75%) !important;
+  background-size: 200% 100% !important;
+  animation: skeletonShimmer 1.25s infinite linear !important;
+}
+
+/* 7. Modal & Mobile Bottom-Sheet Spring Transitions */
+@keyframes modalSpringPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bottomSheetSlideUp {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes railBeaconPulse {
-  0% {
-    transform: scale(0.9);
-    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6);
-  }
-  65% {
-    transform: scale(1.1);
-    box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
-  }
+  0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6); }
+  65% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
 }
 
 /* GPU-Composited Swipe Container */
@@ -64,7 +144,6 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* Zero-lag real-time finger tracking */
 .ws-swipe-container.is-dragging {
   transition: none !important;
   animation: none !important;
@@ -73,18 +152,45 @@
   -webkit-user-select: none;
 }
 
-/* Spring snap-back when swipe threshold not met */
 .ws-swipe-container.is-snapping {
   transition: transform 0.28s var(--ease-spring), opacity 0.24s ease !important;
 }
 
-/* Directional entrance when switching tabs */
 .ws-anim-right {
-  animation: wsEnterFromRight 0.32s var(--ease-spring) both;
+  animation: wsEnterFromRight 0.34s var(--ease-spring) both;
 }
 
 .ws-anim-left {
-  animation: wsEnterFromLeft 0.32s var(--ease-spring) both;
+  animation: wsEnterFromLeft 0.34s var(--ease-spring) both;
+}
+
+/* Staggered Cascades for KPI Cards, Ledger Rows & Settings Cards */
+.kpi-strip .kpi-box,
+.settings-grid .settings-card {
+  animation: cascadeSlideUp 0.36s var(--ease-spring) both;
+}
+.kpi-strip .kpi-box:nth-child(1) { animation-delay: 0.02s; }
+.kpi-strip .kpi-box:nth-child(2) { animation-delay: 0.06s; }
+.kpi-strip .kpi-box:nth-child(3) { animation-delay: 0.10s; }
+.kpi-strip .kpi-box:nth-child(4) { animation-delay: 0.14s; }
+
+.ledger-tbl tbody tr {
+  animation: cascadeSlideUp 0.28s var(--ease-spring) both;
+}
+.ledger-tbl tbody tr:nth-child(1) { animation-delay: 0.02s; }
+.ledger-tbl tbody tr:nth-child(2) { animation-delay: 0.04s; }
+.ledger-tbl tbody tr:nth-child(3) { animation-delay: 0.06s; }
+.ledger-tbl tbody tr:nth-child(4) { animation-delay: 0.08s; }
+.ledger-tbl tbody tr:nth-child(5) { animation-delay: 0.10s; }
+
+/* Item Row Spring Pop */
+.item-editor {
+  animation: itemRowSpringIn 0.26s var(--ease-spring) both;
+}
+
+/* Accordion Reveal for Received Amount Field */
+#advanceWrap:not([hidden]) {
+  animation: cascadeSlideUp 0.24s var(--ease-spring) both;
 }
 
 /* Armed Sidebar Rail Icon Feedback During Swipe */
@@ -95,26 +201,45 @@
   animation: railBeaconPulse 0.42s var(--ease-spring);
 }
 
-/* Modals & Drawers Spring Entry */
+/* Modals: Desktop Pop & Mobile Bottom-Sheet Slide */
 .pin-card,
 .setup-wizard-card,
 .license-lock-card {
   animation: modalSpringPop 0.32s var(--ease-spring) both;
 }
 
-/* Tactile Press Feel (Without Overriding Transform During Drag) */
+@media (max-width: 640px) {
+  .modal-overlay,
+  .pin-overlay {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .pin-card,
+  .license-lock-card {
+    max-width: 100% !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+    animation: bottomSheetSlideUp 0.34s var(--ease-spring) both !important;
+  }
+}
+
+/* Tactile Press Feel */
 .btn,
 .ws-tab-btn,
 .sw-filter-pill,
-.mini-btn {
+.mini-btn,
+.mobile-dock-btn,
+.zoom-pill-btn {
   transition: transform 0.16s var(--ease-press), background-color 0.2s ease, box-shadow 0.22s var(--ease-spring), border-color 0.2s ease;
 }
 
 .btn:active:not(:disabled),
 .ws-tab-btn:active,
 .sw-filter-pill:active,
-.mini-btn:active {
-  transform: scale(0.968);
+.mini-btn:active,
+.mobile-dock-btn:active,
+.zoom-pill-btn:active {
+  transform: scale(0.962);
 }
 
 @media print {

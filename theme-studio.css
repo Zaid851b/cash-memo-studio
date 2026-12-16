@@ -1,0 +1,245 @@
+/* ==========================================================================
+   CASH MEMO STUDIO — THEME MODES, MOBILE STICKY DOCK & ZOOM CONTROLS
+   ========================================================================== */
+
+.ws-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-cycle-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.theme-cycle-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.preview-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.zoom-pill-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #081b33;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.zoom-pill-btn.active {
+  background: #081b33;
+  color: #f8e29c;
+  border-color: #081b33;
+}
+
+.mobile-sticky-dock {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  body {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .mobile-sticky-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 235;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: rgba(9, 17, 34, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    padding: 6px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  }
+  .mobile-dock-btn {
+    border: 0;
+    background: rgba(255, 255, 255, 0.07);
+    color: #f1f5f9;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 8px 4px;
+    border-radius: 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .mobile-dock-btn.dock-gold {
+    background: linear-gradient(135deg, #c59b27 0%, #eab308 100%);
+    color: #081b33;
+  }
+  .mobile-dock-btn.dock-green {
+    background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+    color: #ffffff;
+  }
+}
+
+/* ==================== DARK / SLATE PRO THEME ==================== */
+body.theme-dark {
+  --shell-bg: #0b1220;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --studio-surface: #111c30;
+  --studio-border: rgba(71, 85, 105, 0.65);
+  background:
+    radial-gradient(circle at 14% 0%, rgba(37, 99, 235, 0.18), transparent 40%),
+    radial-gradient(circle at 86% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
+    #0b1220 !important;
+  color: #f1f5f9 !important;
+}
+
+body.theme-dark .controls,
+body.theme-dark .sw-card,
+body.theme-dark .settings-card,
+body.theme-dark .reader-panel,
+body.theme-dark .kpi-box,
+body.theme-dark .pin-card,
+body.theme-dark .setup-wizard-card,
+body.theme-dark .license-lock-card {
+  background: #111c30 !important;
+  border-color: #26354f !important;
+  color: #f1f5f9 !important;
+}
+
+body.theme-dark .editor-card-group,
+body.theme-dark .bulk-box,
+body.theme-dark .sw-collection-bar-wrap,
+body.theme-dark .pin-bar,
+body.theme-dark .sig-preview-box,
+body.theme-dark .top-items-list {
+  background: #16233b !important;
+  border-color: #2b3d5c !important;
+  color: #e2e8f0 !important;
+}
+
+body.theme-dark h2,
+body.theme-dark h3,
+body.theme-dark .section-title,
+body.theme-dark .kpi-num,
+body.theme-dark label {
+  color: #f8fafc !important;
+}
+
+body.theme-dark .hint,
+body.theme-dark .file-note,
+body.theme-dark .kpi-lbl,
+body.theme-dark .kpi-sub {
+  color: #94a3b8 !important;
+}
+
+body.theme-dark input[type=text],
+body.theme-dark input[type=tel],
+body.theme-dark input[type=number],
+body.theme-dark input[type=password],
+body.theme-dark textarea,
+body.theme-dark select {
+  background: #0b1324 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+body.theme-dark .btn-secondary,
+body.theme-dark .btn-outline,
+body.theme-dark .btn-ghost,
+body.theme-dark .sw-filter-pill,
+body.theme-dark .tbl-btn:not(.edit):not(.del) {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.theme-dark table.ledger-tbl,
+body.theme-dark table.ledger-tbl td,
+body.theme-dark .ledger-tbl tr {
+  background: #111c30 !important;
+  border-color: #26354f !important;
+  color: #e2e8f0 !important;
+}
+
+body.theme-dark .preview-stage-bar {
+  background: rgba(17, 28, 48, 0.9) !important;
+  border-color: #26354f !important;
+  color: #e2e8f0 !important;
+}
+
+body.theme-dark .zoom-pill-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.theme-dark .zoom-pill-btn.active {
+  background: #c59b27;
+  color: #081b33;
+  border-color: #c59b27;
+}
+
+/* ==================== HIGH-CONTRAST DAYLIGHT THEME ==================== */
+body.theme-contrast {
+  --shell-bg: #ffffff;
+  --studio-surface: #ffffff;
+  --studio-border: #0f172a;
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+body.theme-contrast .controls,
+body.theme-contrast .sw-card,
+body.theme-contrast .settings-card,
+body.theme-contrast .editor-card-group,
+body.theme-contrast .kpi-box {
+  background: #ffffff !important;
+  border: 2px solid #0f172a !important;
+  box-shadow: none !important;
+}
+
+body.theme-contrast input,
+body.theme-contrast select,
+body.theme-contrast textarea {
+  background: #ffffff !important;
+  border: 2px solid #0f172a !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+@media print {
+  .mobile-sticky-dock,
+  .theme-cycle-btn,
+  .preview-zoom-controls {
+    display: none !important;
+  }
+  body {
+    padding-bottom: 0 !important;
+    background: #ffffff !important;
+  }
+}
