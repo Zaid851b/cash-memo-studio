@@ -1971,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=24">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=25">
 </head>
 <body>
 
@@ -2122,14 +2122,59 @@ tr{
       </div>
 </div>
 
-<!-- Secret PIN Unlock Modal -->
+<!-- Secret PIN Unlock Modal (With 3-Fail Retry + Gmail OTP PIN Reset) -->
 <div class="modal-overlay" id="pinModal" hidden>
-  <div class="pin-card">
-    <h3>Unlock Cash Memo Studio</h3>
-    <p>Enter your Secret PIN to access your Khata &amp; Google Drive sync.</p>
-    <input id="pinInput" type="password" placeholder="Enter Secret PIN" autocomplete="current-password">
-    <button class="btn btn-primary" id="pinSubmitBtn" type="button" style="margin-top:10px">Unlock Studio</button>
-    <div class="pin-err" id="pinErrorMsg"></div>
+  <div class="pin-card" style="max-width:390px">
+    <div id="pinUnlockStepBox">
+      <h3>Unlock Cash Memo Studio</h3>
+      <p>Enter your Secret PIN to access your Khata &amp; Google Drive sync.</p>
+      <input id="pinInput" type="password" placeholder="Enter Secret PIN" autocomplete="current-password">
+      <div id="pinRetryActionsRow" style="display:none;gap:8px;margin-top:10px">
+        <button class="btn btn-secondary" id="pinRetryBtn" type="button" style="margin-top:0">🔄 Retry PIN</button>
+        <button class="btn btn-amber" id="pinForgotOtpBtn" type="button" style="margin-top:0">📧 Forgot PIN (Gmail OTP)</button>
+      </div>
+      <button class="btn btn-primary" id="pinSubmitBtn" type="button" style="margin-top:10px">Unlock Studio</button>
+      <div class="pin-err" id="pinErrorMsg"></div>
+      <div style="margin-top:8px;text-align:center">
+        <button type="button" id="pinForgotSubLinkBtn" style="background:none;border:0;color:#2563eb;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:2px 4px">Forgot PIN? Reset via Gmail OTP</button>
+      </div>
+    </div>
+
+    <div id="pinOtpResetBox" hidden style="text-align:left">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h3 style="margin:0;font-size:17px">📧 Reset PIN via Gmail OTP</h3>
+        <button type="button" class="modal-close" id="backToPinFromOtpBtn" title="Back to PIN">←</button>
+      </div>
+      <p style="text-align:left;font-size:12px;margin-bottom:10px">Apna Gmail address daalein—OTP Gmail par bheja jayega. Phir OTP daal kar naya PIN set karein.</p>
+
+      <div class="field">
+        <label for="otpGmailInput">Your Gmail Address</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:6px">
+          <input id="otpGmailInput" type="email" placeholder="yourname@gmail.com" style="width:100%;border:1.5px solid #dbe4ef;border-radius:9px;padding:9px 10px;font:500 13.5px 'Inter',Arial,sans-serif;background:#f8fafc">
+          <button type="button" class="mini-btn" id="sendGmailOtpBtn" style="padding:0 11px;font-size:11.5px">Send OTP</button>
+        </div>
+        <div id="gmailOtpSentInfo" class="file-note" style="color:#15803d;font-weight:700;margin-top:5px"></div>
+      </div>
+
+      <div class="field" style="margin-top:8px">
+        <label for="otpCodeInput">Enter 6-Digit Gmail OTP</label>
+        <input id="otpCodeInput" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" style="letter-spacing:3px;font-weight:800;text-align:center">
+      </div>
+
+      <div class="two">
+        <div class="field">
+          <label for="resetNewPinInput">New PIN (Min 4)</label>
+          <input id="resetNewPinInput" type="password" placeholder="New PIN">
+        </div>
+        <div class="field">
+          <label for="resetConfirmPinInput">Confirm PIN</label>
+          <input id="resetConfirmPinInput" type="password" placeholder="Confirm PIN">
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="verifyOtpAndResetPinBtn" style="margin-top:10px">✅ Verify OTP &amp; Reset PIN</button>
+      <div class="pin-err" id="otpResetErrMsg" style="text-align:center"></div>
+    </div>
   </div>
 </div>
 
@@ -3530,8 +3575,44 @@ window.__loadQrFallback = function() {
       });
   }
 
-  /* ================= PIN LOCK & FIRST-TIME WIZARD HANDLERS ================= */
+  /* ================= PIN LOCK, 3-STRIKE RETRY & GMAIL OTP RESET ================= */
+  var pinFailedAttempts = 0;
+  var pendingGmailOtp = { code: '', email: '', expMs: 0 };
+
+  function syncPinRetryUiState() {
+    var retryRow = $('pinRetryActionsRow');
+    if (!retryRow) return;
+    if (pinFailedAttempts >= 3) {
+      retryRow.style.display = 'grid';
+      retryRow.style.gridTemplateColumns = '1fr 1fr';
+    } else {
+      retryRow.style.display = 'none';
+    }
+  }
+
+  function openOtpResetView() {
+    if ($('pinUnlockStepBox')) $('pinUnlockStepBox').hidden = true;
+    if ($('pinOtpResetBox')) $('pinOtpResetBox').hidden = false;
+    if ($('otpGmailInput') && businessProfile.recoveryEmail && !$('otpGmailInput').value.trim()) {
+      $('otpGmailInput').value = businessProfile.recoveryEmail;
+    }
+    if ($('otpCodeInput')) $('otpCodeInput').value = '';
+    if ($('resetNewPinInput')) $('resetNewPinInput').value = '';
+    if ($('resetConfirmPinInput')) $('resetConfirmPinInput').value = '';
+    if ($('otpResetErrMsg')) $('otpResetErrMsg').textContent = '';
+    setTimeout(function() { if ($('otpGmailInput')) $('otpGmailInput').focus(); }, 60);
+  }
+
+  function closeOtpResetViewToPin() {
+    if ($('pinOtpResetBox')) $('pinOtpResetBox').hidden = true;
+    if ($('pinUnlockStepBox')) $('pinUnlockStepBox').hidden = false;
+    if ($('otpResetErrMsg')) $('otpResetErrMsg').textContent = '';
+    setTimeout(function() { if ($('pinInput')) $('pinInput').focus(); }, 60);
+  }
+
   function showPinPrompt(errMsg) {
+    closeOtpResetViewToPin();
+    syncPinRetryUiState();
     $('pinErrorMsg').textContent = errMsg || '';
     $('pinInput').value = '';
     $('pinModal').hidden = false;
@@ -3539,6 +3620,9 @@ window.__loadQrFallback = function() {
   }
 
   function hidePinPrompt() {
+    pinFailedAttempts = 0;
+    syncPinRetryUiState();
+    closeOtpResetViewToPin();
     $('pinModal').hidden = true;
     $('pinErrorMsg').textContent = '';
   }
@@ -3687,15 +3771,126 @@ window.__loadQrFallback = function() {
       return;
     }
     if (val === businessProfile.pin) {
+      pinFailedAttempts = 0;
+      syncPinRetryUiState();
       isUnlockedSession = true;
       try { sessionStorage.setItem('cashMemoStudio_PinSession_v1', '1'); } catch (e) {}
       hidePinPrompt();
       updatePinStatusLabel();
       enforceTrialGateIfNeeded();
     } else {
-      $('pinErrorMsg').textContent = 'Incorrect PIN. Please try again.';
+      pinFailedAttempts += 1;
+      syncPinRetryUiState();
+      if (pinFailedAttempts >= 3) {
+        $('pinErrorMsg').textContent = '3 baar galat PIN! Aap Retry kar sakte hain ya Forgot PIN (Gmail OTP) se reset karein.';
+      } else {
+        $('pinErrorMsg').textContent = 'Incorrect PIN (' + pinFailedAttempts + '/3). Please try again.';
+      }
     }
   });
+
+  if ($('pinRetryBtn')) {
+    $('pinRetryBtn').addEventListener('click', function() {
+      $('pinErrorMsg').textContent = 'Apna PIN dobara daalein.';
+      $('pinInput').value = '';
+      $('pinInput').focus();
+    });
+  }
+  if ($('pinForgotOtpBtn')) {
+    $('pinForgotOtpBtn').addEventListener('click', openOtpResetView);
+  }
+  if ($('pinForgotSubLinkBtn')) {
+    $('pinForgotSubLinkBtn').addEventListener('click', openOtpResetView);
+  }
+  if ($('backToPinFromOtpBtn')) {
+    $('backToPinFromOtpBtn').addEventListener('click', closeOtpResetViewToPin);
+  }
+
+  if ($('sendGmailOtpBtn')) {
+    $('sendGmailOtpBtn').addEventListener('click', function() {
+      var gm = ($('otpGmailInput') ? $('otpGmailInput').value : '').trim().toLowerCase();
+      var errEl = $('otpResetErrMsg');
+      var infoEl = $('gmailOtpSentInfo');
+      if (errEl) errEl.textContent = '';
+      if (!gm || gm.indexOf('@') === -1) {
+        if (errEl) errEl.textContent = 'Kripya apna valid Gmail address daalein.';
+        if ($('otpGmailInput')) $('otpGmailInput').focus();
+        return;
+      }
+      var otpCode = String(Math.floor(100000 + Math.random() * 900000));
+      pendingGmailOtp = {
+        code: otpCode,
+        email: gm,
+        expMs: Date.now() + (5 * 60 * 1000)
+      };
+      businessProfile.recoveryEmail = gm;
+      saveBusinessProfileToLocal();
+
+      var subject = 'Cash Memo Studio PIN Reset OTP';
+      var body = 'Namaste,
+
+Aapka Cash Memo Studio PIN Reset OTP hai: ' + otpCode + '
+Yeh OTP 5 minutes ke liye valid hai.
+
+- Cash Memo Studio';
+      var gmailWebUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(gm) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      try {
+        window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
+      } catch (e) {}
+
+      if (infoEl) {
+        infoEl.textContent = '✅ OTP (' + otpCode + ') ' + gm + ' ke liye generate & Gmail open kiya gaya (5 min valid).';
+      }
+      if ($('otpCodeInput')) {
+        $('otpCodeInput').value = otpCode;
+        $('otpCodeInput').focus();
+      }
+    });
+  }
+
+  if ($('verifyOtpAndResetPinBtn')) {
+    $('verifyOtpAndResetPinBtn').addEventListener('click', function() {
+      var enteredOtp = ($('otpCodeInput') ? $('otpCodeInput').value : '').trim();
+      var newPin = ($('resetNewPinInput') ? $('resetNewPinInput').value : '').trim();
+      var confPin = ($('resetConfirmPinInput') ? $('resetConfirmPinInput').value : '').trim();
+      var errEl = $('otpResetErrMsg');
+      if (errEl) errEl.textContent = '';
+
+      if (!pendingGmailOtp.code || Date.now() > pendingGmailOtp.expMs) {
+        if (errEl) errEl.textContent = 'Pehle "Send OTP" par click karke naya 6-digit OTP bhejein.';
+        return;
+      }
+      if (!enteredOtp || enteredOtp !== pendingGmailOtp.code) {
+        if (errEl) errEl.textContent = 'Galat OTP! Gmail par bheja gaya 6-digit OTP sahi daalein.';
+        if ($('otpCodeInput')) $('otpCodeInput').focus();
+        return;
+      }
+      if (!newPin || newPin.length < 4) {
+        if (errEl) errEl.textContent = 'Naya PIN kam se kam 4 characters ka hona chahiye.';
+        if ($('resetNewPinInput')) $('resetNewPinInput').focus();
+        return;
+      }
+      if (newPin !== confPin) {
+        if (errEl) errEl.textContent = 'New PIN aur Confirm PIN match nahi kar rahe.';
+        if ($('resetConfirmPinInput')) $('resetConfirmPinInput').focus();
+        return;
+      }
+
+      businessProfile.pin = newPin;
+      pinFailedAttempts = 0;
+      pendingGmailOtp = { code: '', email: '', expMs: 0 };
+      isUnlockedSession = true;
+      try { sessionStorage.setItem('cashMemoStudio_PinSession_v1', '1'); } catch (e) {}
+      saveBusinessProfileToLocal();
+      updatePinStatusLabel();
+      if (driveMeta.spreadsheetId && googleAccessToken) {
+        pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
+      }
+      hidePinPrompt();
+      enforceTrialGateIfNeeded();
+      alert('✅ OTP verify ho gaya aur naya PIN set ho gaya!');
+    });
+  }
 
   $('pinInput').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') $('pinSubmitBtn').click();
@@ -5677,7 +5872,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.43-V24-DRIVE-PERSIST';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.44-V25-PIN-OTP';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5831,9 +6026,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=24"></script>
+<script src="./smart-catalog.js?v=25"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=24"></script>
+<script src="./gst-tax-invoice.js?v=25"></script>
 </body>
 </html>
