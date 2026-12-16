@@ -1,0 +1,117 @@
+/* ==========================================================================
+   CASH MEMO STUDIO — ENTERPRISE HIGH-END UI ARCHITECTURE (enterprise-ui.css)
+   Refined elevation, crisp typography hierarchy, high-end cards & dark-mode parity
+   ========================================================================== */
+
+:root {
+  --ent-surface: #ffffff;
+  --ent-surface-alt: #f8fafc;
+  --ent-border: rgba(148, 163, 184, 0.34);
+  --ent-accent-gold: #c59b27;
+  --ent-accent-navy: #081b33;
+  --ent-shadow-elevated: 0 18px 42px -12px rgba(8, 27, 51, 0.14), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+}
+
+/* Elevated Header & Left Sidebar Enterprise Polish */
+.workspace-nav {
+  box-shadow: 0 10px 28px -4px rgba(5, 11, 24, 0.36);
+}
+
+.left-sidebar-drawer {
+  border-right: 1px solid rgba(251, 191, 36, 0.22);
+}
+
+/* High-End Card Hierarchy Across Workspaces */
+.controls,
+.sw-card,
+.settings-card,
+.reader-panel,
+.kp-panel {
+  border-radius: 18px !important;
+  box-shadow: var(--ent-shadow-elevated) !important;
+}
+
+.editor-card-group {
+  border-radius: 14px;
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+body.theme-dark .editor-card-group {
+  background: linear-gradient(180deg, #16233b 0%, #111c30 100%);
+  border-color: #2b3d5c;
+}
+
+/* Mode Switcher Pill Bar Upgrade */
+.doc-mode-bar {
+  padding: 5px;
+  border-radius: 13px;
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+}
+
+body.theme-dark .doc-mode-bar {
+  background: #0b1324;
+  border-color: #2b3d5c;
+}
+
+/* Quotation / Proforma Mode Badge & Styling */
+.doc-mode-btn[data-doc-mode="quotation"].active {
+  background: linear-gradient(135deg, #1d4ed8 0%, #081b33 100%);
+  color: #f8e29c;
+}
+
+/* Party Ledger Statement Modal & Multi-Page GST Controls */
+.stmt-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 520px) {
+  .stmt-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stmt-stat-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 11px;
+  padding: 9px 10px;
+}
+
+body.theme-dark .stmt-stat-box {
+  background: #16233b;
+  border-color: #2b3d5c;
+}
+
+.stmt-stat-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.4px;
+}
+
+.stmt-stat-val {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.buyer-brand-lock-banner {
+  background: linear-gradient(135deg, #081b33 0%, #102c52 100%);
+  color: #f8fafc;
+  border: 1.5px solid #c59b27;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
