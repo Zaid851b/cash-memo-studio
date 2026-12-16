@@ -1949,13 +1949,28 @@ tr{
   display:none !important;
 }
 
+
+@media (max-width: 640px) {
+  body.kb-open .modal-overlay:not([hidden]),
+  body.kb-open .pin-overlay:not([hidden]) {
+    align-items: flex-start !important;
+    padding-top: 14px !important;
+  }
+  body.kb-open .pin-card,
+  body.kb-open .license-lock-card {
+    transform: translateY(-28px) !important;
+    max-height: calc(100vh - 280px) !important;
+    overflow-y: auto !important;
+  }
+}
+
 </style>
 <link rel="stylesheet" href="./ui-premium.css">
 <link rel="stylesheet" href="./animations.css">
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=21">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=22">
 </head>
 <body>
 
@@ -5346,6 +5361,29 @@ window.__loadQrFallback = function() {
 
 
 
+
+  (function() {
+    function syncKeyboardOpenState() {
+      var isOpen = false;
+      if (window.visualViewport && window.innerHeight) {
+        isOpen = (window.innerHeight - window.visualViewport.height) > 130;
+      }
+      var ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('.modal-overlay, .pin-overlay')) {
+        isOpen = true;
+      }
+      document.body.classList.toggle('kb-open', isOpen);
+      if (isOpen && ae && typeof ae.scrollIntoView === 'function') {
+        setTimeout(function() { try { ae.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncKeyboardOpenState);
+    }
+    document.addEventListener('focusin', syncKeyboardOpenState, true);
+    document.addEventListener('focusout', function() { setTimeout(syncKeyboardOpenState, 80); }, true);
+  })();
+
   /* ================= INIT ================= */
   loadSellerContactConfig();
   loadBusinessProfile();
@@ -5562,7 +5600,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.40-V21-LIVE-SYNC';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.41-V22-DARK-KB';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5716,9 +5754,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=21"></script>
+<script src="./smart-catalog.js?v=22"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=21"></script>
+<script src="./gst-tax-invoice.js?v=22"></script>
 </body>
 </html>

@@ -591,3 +591,31 @@ body.theme-dark .item-editor.gst-item-editor {
   background: #16233b;
   border-color: #2b3d5c;
 }
+
+
+/* ==================== DARK MODE FIXES FOR GST CONTROLS ==================== */
+body.theme-dark .doc-mode-bar {
+  background: #0b1324;
+  border-color: #2b3d5c;
+}
+
+body.theme-dark .doc-mode-btn {
+  color: #cbd5e1;
+}
+
+body.theme-dark .doc-mode-btn.active {
+  background: linear-gradient(135deg, #c59b27 0%, #eab308 100%);
+  color: #081b33;
+}
+
+body.theme-dark .gst-extra-box {
+  background: #16233b;
+  border-color: #2b3d5c;
+  border-left-color: #eab308;
+  color: #f1f5f9;
+}
+
+body.theme-dark .gst-extra-box .section-title {
+  color: #f8e29c;
+  border-bottom-color: #2b3d5c;
+}
