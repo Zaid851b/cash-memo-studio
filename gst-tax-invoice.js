@@ -301,13 +301,14 @@
   }
 
   function buildGstSettingsCard() {
-    var grid = document.querySelector('#settingsWorkspace .settings-grid');
+    var grid = byId('gstSetupMountHost') || document.querySelector('#settingsWorkspace .settings-grid');
     if (!grid || byId('gstFullSettingsCard')) return;
 
     var card = document.createElement('div');
     card.id = 'gstFullSettingsCard';
     card.className = 'settings-card';
-    card.style.gridColumn = '1 / -1';
+    card.style.maxWidth = '820px';
+    card.style.margin = '0 auto';
     card.innerHTML =
       '<h3>🏛️ GST Tax Invoice Separate Profile, Default HSN/Unit, Bank Details &amp; Terms</h3>' +
       '<p class="hint">Ye saari details sirf <strong>GST Tax Invoice</strong> mode ke liye alag save hongi (Cash Memo profile alag rahega).</p>' +

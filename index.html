@@ -367,6 +367,7 @@ body{
 }
 body:not(.rail-hidden-mode) #editorWorkspace,
 body:not(.rail-hidden-mode) #summaryWorkspace,
+body:not(.rail-hidden-mode) #gstSetupWorkspace,
 body:not(.rail-hidden-mode) #settingsWorkspace{
   padding-left:52px !important;
 }
@@ -1965,13 +1966,56 @@ tr{
   }
 }
 
+
+.settings-subtabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+.set-subtab-btn {
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 9px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.set-subtab-btn.active {
+  background: #081b33;
+  color: #f8e29c;
+  border-color: #081b33;
+  box-shadow: 0 4px 12px rgba(8, 27, 51, 0.18);
+}
+@media (max-width: 720px) {
+  .settings-subtabs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+body.theme-dark .set-subtab-btn {
+  background: #16233b;
+  border-color: #2b3d5c;
+  color: #cbd5e1;
+}
+body.theme-dark .set-subtab-btn.active {
+  background: linear-gradient(135deg, #c59b27 0%, #eab308 100%);
+  color: #081b33;
+  border-color: transparent;
+}
+
 </style>
 <link rel="stylesheet" href="./ui-premium.css">
 <link rel="stylesheet" href="./animations.css">
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=28">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=30">
 </head>
 <body>
 
@@ -2002,8 +2046,9 @@ tr{
   <nav class="left-nav-list">
     <button type="button" class="ws-tab-btn active" id="navEditorBtn" title="Editor"><span>📝</span><span class="nav-btn-label">Editor</span></button>
     <button type="button" class="ws-tab-btn" id="navSummaryBtn" title="Khata Summary"><span>📊</span><span class="nav-btn-label">Khata Summary</span></button>
-    <button type="button" class="ws-tab-btn" id="navSettingsBtn" title="Settings"><span>⚙️</span><span class="nav-btn-label">Settings</span></button>
+    <button type="button" class="ws-tab-btn" id="navGstSetupBtn" title="GST &amp; Bank Setup"><span>🏛️</span><span class="nav-btn-label">GST &amp; Bank</span></button>
     <button type="button" class="ws-tab-btn" id="navDesignBtn" title="Design Memo"><span>🎨</span><span class="nav-btn-label">Design Memo</span></button>
+    <button type="button" class="ws-tab-btn" id="navSettingsBtn" title="Settings"><span>⚙️</span><span class="nav-btn-label">Settings</span></button>
   </nav>
   <div class="left-drawer-foot">
     <button type="button" class="rail-update-btn" id="railUpdateAppBtn" hidden title="New Update Available — Tap to Update"><span>🚀</span><span class="rail-install-label">Update App</span></button>
@@ -2187,7 +2232,7 @@ tr{
 
     <div class="editor-card-group">
       <div class="field">
-        <label for="memoNo">Memo Number</label>
+        <label for="memoNo">1. Memo Number &amp; Party Details</label>
         <div class="inv-row">
           <input id="memoNo" type="text" value="MEMO-2026-01">
           <button class="mini-btn" id="nextMemoBtn" type="button">+ New Khata</button>
@@ -2206,7 +2251,7 @@ tr{
 
     <div class="editor-card-group">
       <div class="section-title">
-        <span>Memo Items</span>
+        <span>2. Items, HSN &amp; Rate</span>
         <span class="badge-pill" id="itemCountBadge">0 Items • 1 Page</span>
       </div>
       <div id="itemEditors"></div>
@@ -2227,7 +2272,7 @@ Item-B 5 120"></textarea>
     </div>
 
     <div class="editor-card-group">
-      <div class="section-title">Freight, Packing &amp; Status</div>
+      <div class="section-title">3. Charges &amp; Payment Status</div>
       <div class="two">
         <div class="field" style="margin-bottom:8px">
           <label for="freightCharge">Freight &amp; Packing (+₹)</label>
@@ -2396,23 +2441,47 @@ Item-B 5 120"></textarea>
   </div>
 </section>
 
-<!-- ================= WORKSPACE 3: BUSINESS PROFILE, DRIVE CLOUD & SETTINGS ================= -->
-<section class="settings-workspace" id="settingsWorkspace" hidden>
+<!-- ================= WORKSPACE 3: DEDICATED GST TAX INVOICE & BANK SETUP PAGE ================= -->
+<section class="settings-workspace" id="gstSetupWorkspace" hidden>
   <div class="sw-card">
     <div class="sw-top-bar" style="margin-bottom:0">
       <div>
-        <h2>⚙️ Business Header, Footer, Google Drive &amp; Security</h2>
-        <div class="hint" style="margin:2px 0 0">Apni shop ka naam, address, footer, UPI QR, signature, aur Google Drive cloud sync yahan se manage karein.</div>
+        <h2>🏛️ GST Tax Invoice Profile, Bank Details &amp; Terms</h2>
+        <div class="hint" style="margin:2px 0 0">Apni GST firm profile, default HSN/Unit, bank account aur invoice terms yahan alag page par manage karein.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary" id="gstOpenEditorGstBtn" style="width:auto;margin:0;padding:9px 14px">🧾 Open GST Bill Editor</button>
+        <button type="button" class="btn btn-primary" id="gstSetupBackBtn" style="width:auto;margin:0;padding:9px 16px">← Back to Editor</button>
+      </div>
+    </div>
+  </div>
+  <div id="gstSetupMountHost"></div>
+</section>
+
+<!-- ================= WORKSPACE 4: ORGANIZED SETTINGS (SHOP, CLOUD, BRANDING & ACCOUNT) ================= -->
+<section class="settings-workspace" id="settingsWorkspace" hidden>
+  <div class="sw-card">
+    <div class="sw-top-bar">
+      <div>
+        <h2>⚙️ App Settings &amp; Account</h2>
+        <div class="hint" style="margin:2px 0 0">Har setting ko clean sections mein sort kiya gaya hai — tap karke switch karein.</div>
       </div>
       <button type="button" class="btn btn-primary" id="settingsBackBtn" style="width:auto;margin:0;padding:9px 16px">← Back to Editor</button>
     </div>
+
+    <div class="settings-subtabs" id="settingsSubTabs">
+      <button type="button" class="set-subtab-btn active" data-set-tab="shop">🏪 Shop &amp; Bill</button>
+      <button type="button" class="set-subtab-btn" data-set-tab="cloud">☁️ Google Drive &amp; Backup</button>
+      <button type="button" class="set-subtab-btn" data-set-tab="branding">✒️ QR &amp; Signature</button>
+      <button type="button" class="set-subtab-btn" data-set-tab="account">🔑 License &amp; Account</button>
+    </div>
   </div>
 
-  <div class="settings-grid">
-    <!-- Card 1: Personal Business Header, Footer & UPI Profile -->
-    <div class="settings-card">
-      <h3>🏪 Your Shop Header, Footer &amp; UPI</h3>
-      <p class="hint">Ye details aapke har Cash Memo par print hongi aur aapki Google Drive mein save rahengi.</p>
+  <!-- Sub-Page 1: Shop Header, Footer & UPI -->
+  <div class="settings-subpanel" id="setPanel_shop">
+    <div class="settings-card" style="max-width:760px;margin:0 auto">
+      <h3>🏪 Shop Header, Footer &amp; Default UPI</h3>
+      <p class="hint">Ye details aapke Cash Memo aur default payment QR par use hongi.</p>
 
       <div class="field">
         <label for="setShopName">Shop / Business Name (Header)</label>
@@ -2424,7 +2493,7 @@ Item-B 5 120"></textarea>
           <input id="setShopSub" type="text" placeholder="CITY - PINCODE • MOBILE">
         </div>
         <div class="field">
-          <label for="setDocTitle">Document Heading</label>
+          <label for="setDocTitle">Cash Memo Heading</label>
           <input id="setDocTitle" type="text" placeholder="CASH MEMO">
         </div>
       </div>
@@ -2455,72 +2524,88 @@ Item-B 5 120"></textarea>
 
       <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">💾 Save Business Profile</button>
     </div>
+  </div>
 
-    <!-- Card 2: Google Drive Cloud Sync, PIN, QR & Signature -->
-    <div class="settings-card">
-      <h3>☁️ My Google Drive Cloud &amp; Branding</h3>
-      <p class="hint">Aapka data seedha aapki apni Google Drive Sheet mein save hota hai.</p>
+  <!-- Sub-Page 2: Google Drive Device Lock & JSON Backup -->
+  <div class="settings-subpanel" id="setPanel_cloud" hidden>
+    <div class="settings-card" style="max-width:760px;margin:0 auto">
+      <h3>☁️ Google Drive Cloud Sync &amp; Local Backup</h3>
+      <p class="hint">Ek baar Google Drive connect karne ke baad wahi account is device par permanent lock rehta hai jab tak aap Sign Out na karein.</p>
 
       <div class="drive-connected-box" id="settingsDriveBox">
         <span id="settingsDriveLabel">Google Drive: Not Connected</span>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button type="button" id="settingsConnectDriveBtn" style="border:0;background:#065f46;color:#fff;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer">Connect Drive</button>
-          <button type="button" id="settingsSwitchDriveBtn" style="border:1px solid #065f46;background:#ffffff;color:#065f46;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer">Change Account</button>
+          <button type="button" id="settingsConnectDriveBtn" style="border:0;background:#065f46;color:#fff;border-radius:6px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer">Connect Drive</button>
+          <button type="button" id="settingsSwitchDriveBtn" style="border:1px solid #065f46;background:#ffffff;color:#065f46;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer">Change Account</button>
         </div>
       </div>
 
       <button class="btn btn-sheet-sync" id="syncSheetBtn" type="button" style="font-weight:800">🔄 Sync All Records with My Google Drive</button>
 
-      <div class="two" style="margin-top:10px">
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">
+      <div class="section-title" style="margin-bottom:8px"><span>💾 Offline JSON Backup &amp; Restore</span></div>
+      <div class="two">
         <button class="btn btn-secondary" id="exportBackupBtn" type="button">⬇️ Export JSON Backup</button>
         <button class="btn btn-secondary" id="importBackupBtn" type="button">⬆️ Import JSON Backup</button>
       </div>
       <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
 
-
-      <div class="field">
-        <label for="qrUpload">Custom UPI QR Image (Optional)</label>
-        <input id="qrUpload" type="file" accept="image/*">
-        <button class="btn btn-ghost" id="clearQrBtn" type="button" hidden>Reset to Auto UPI QR</button>
+  <!-- Sub-Page 3: Branding (QR & Signature) -->
+  <div class="settings-subpanel" id="setPanel_branding" hidden>
+    <div class="settings-grid">
+      <div class="settings-card">
+        <h3>📱 Payment QR Settings</h3>
+        <p class="hint">Auto UPI QR use karein ya apna custom QR image upload karein.</p>
+        <div class="field">
+          <label for="qrUpload">Custom UPI QR Image (Optional)</label>
+          <input id="qrUpload" type="file" accept="image/*">
+          <button class="btn btn-ghost" id="clearQrBtn" type="button" hidden>Reset to Auto UPI QR</button>
+        </div>
+        <label class="check-row"><input id="lockQrAmount" type="checkbox">Lock exact bill amount inside QR</label>
+        <div class="field">
+          <label for="qrAmountOverride">QR Amount Override (₹)</label>
+          <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Calculated balance / total">
+        </div>
       </div>
 
-      <label class="check-row"><input id="lockQrAmount" type="checkbox">Lock exact amount in QR</label>
-      <div class="field">
-        <label for="qrAmountOverride">QR Amount Override (₹)</label>
-        <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Calculated balance / total">
+      <div class="settings-card">
+        <h3>✒️ Authorized Signature</h3>
+        <p class="hint">White background automatically remove hokar clean signature Cash Memo aur GST Invoice dono par lagega.</p>
+        <div class="field">
+          <label for="signatureUpload">Upload Signature Image</label>
+          <input id="signatureUpload" type="file" accept="image/*">
+          <div class="sig-preview-box" id="settingsSigPreview">
+            <span class="file-note">No signature uploaded yet</span>
+          </div>
+          <button class="btn btn-ghost" id="clearSigBtn" type="button" hidden>Remove Saved Signature</button>
+        </div>
       </div>
+    </div>
+  </div>
 
-      <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
-
+  <!-- Sub-Page 4: License, App Updates & Account Controls -->
+  <div class="settings-subpanel" id="setPanel_account" hidden>
+    <div class="settings-card" style="max-width:760px;margin:0 auto">
       <div id="settingsLicenseSection">
         <div class="section-title" style="margin-bottom:8px">
           <span>🔑 License &amp; Trial Status</span>
           <span class="badge-pill" id="settingsLicenseStatusPill" style="background:#d97706">7-Day Trial</span>
         </div>
-        <div class="pin-bar" style="margin-top:0;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div class="pin-bar" style="margin-top:0;margin-bottom:14px;flex-wrap:wrap;gap:8px">
           <span id="settingsLicenseDetailTxt">Trial Active</span>
           <button type="button" id="openActivateModalBtn" style="background:#15803d;color:#fff;border-color:#15803d">🔑 Enter Access Code</button>
         </div>
       </div>
 
-      <div class="field" style="margin-top:10px">
-        <label for="signatureUpload">Authorized Signature Image</label>
-        <input id="signatureUpload" type="file" accept="image/*">
-        <div class="sig-preview-box" id="settingsSigPreview">
-          <span class="file-note">No signature uploaded yet</span>
-        </div>
-        <button class="btn btn-ghost" id="clearSigBtn" type="button" hidden>Remove Saved Signature</button>
-      </div>
-
-      <hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">
-
       <div class="section-title" style="margin-bottom:8px">
-        <span>👤 Account &amp; Data Controls</span>
+        <span>🚀 App Updates &amp; Account Controls</span>
       </div>
-      <div class="hint" style="margin-bottom:10px">
-        Google Drive se sign out karein ya Sign Out + Drive file &amp; device ka poora data delete karke fresh start karein.
+      <div class="hint" style="margin-bottom:12px">
+        Latest version check karein, Google Drive se sign out karein, ya poora data wipe karke fresh start karein.
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;flex-direction:column;gap:9px">
         <button class="btn btn-secondary" id="settingsCheckUpdateBtn" type="button">🔄 Check for App Update (<span id="settingsBuildVerLabel">Latest</span>)</button>
         <button class="btn btn-secondary" id="signOutDriveBtn" type="button">🚪 Sign Out (Google Drive)</button>
         <button class="btn btn-ghost" id="signOutDeleteAllBtn" type="button" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2">🗑️ Sign Out &amp; Remove All Data</button>
@@ -3052,35 +3137,53 @@ window.__loadQrFallback = function() {
   }
 
   /* ================= DIRECT GOOGLE DRIVE & SHEETS REST API ENGINE ================= */
+  function getValidCachedGoogleToken() {
+    try {
+      var cachedRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem('cashMemoStudio_DriveTokenCache_v1');
+      if (cachedRaw) {
+        var cObj = JSON.parse(cachedRaw);
+        if (cObj && cObj.token && (!cObj.exp || Date.now() < (cObj.exp - 60000))) {
+          return cObj.token;
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+
   function requestGoogleToken(promptMode, allowCachedToken) {
     return new Promise(function(resolve, reject) {
       if (!hasValidClientId()) {
-        reject(new Error('Seller ne abhi Google OAuth Client ID configure nahi ki hai. Offline mode use karein ya Client ID daalein.'));
+        reject(new Error('Google OAuth Client ID configure nahi hai.'));
         return;
       }
-      if (allowCachedToken !== false && googleAccessToken) {
-        try {
-          var cachedRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem('cashMemoStudio_DriveTokenCache_v1');
-          if (cachedRaw) {
-            var cObj = JSON.parse(cachedRaw);
-            if (cObj && cObj.token === googleAccessToken && (!cObj.exp || Date.now() < (cObj.exp - 60000))) {
-              resolve(googleAccessToken);
-              return;
-            }
-          }
-        } catch (e) {}
+      if (allowCachedToken !== false) {
+        var cachedTok = getValidCachedGoogleToken();
+        if (cachedTok) {
+          googleAccessToken = cachedTok;
+          resolve(googleAccessToken);
+          return;
+        }
       }
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
         reject(new Error('Google Sign-In library load ho rahi hai. 2 second baad try karein.'));
         return;
       }
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_OAUTH_CLIENT_ID,
-          scope: DRIVE_SCOPES,
-          callback: function() {}
-        });
+
+      var lockedEmail = (driveMeta && driveMeta.permanentlyBound && driveMeta.connectedEmail)
+        ? String(driveMeta.connectedEmail).trim().toLowerCase()
+        : ((driveMeta && driveMeta.connectedEmail) ? String(driveMeta.connectedEmail).trim().toLowerCase() : '');
+
+      var initCfg = {
+        client_id: GOOGLE_OAUTH_CLIENT_ID,
+        scope: DRIVE_SCOPES,
+        callback: function() {}
+      };
+      if (lockedEmail) {
+        initCfg.hint = lockedEmail;
+        initCfg.login_hint = lockedEmail;
       }
+      tokenClient = google.accounts.oauth2.initTokenClient(initCfg);
+
       tokenClient.callback = function(resp) {
         if (resp && resp.access_token) {
           googleAccessToken = resp.access_token;
@@ -3096,32 +3199,34 @@ window.__loadQrFallback = function() {
             .then(function(uInfo) {
               if (uInfo && uInfo.email) {
                 var cleanEmail = String(uInfo.email).trim().toLowerCase();
-                driveMeta.connectedEmail = cleanEmail;
-                driveMeta.permanentlyBound = true;
-                businessProfile.recoveryEmail = cleanEmail;
-                saveBusinessProfileToLocal();
-                updateDriveStatusUI();
-                if ($('otpGmailInput') && !$('otpGmailInput').value.trim()) {
-                  $('otpGmailInput').value = cleanEmail;
+                if (!lockedEmail || cleanEmail === lockedEmail) {
+                  driveMeta.connectedEmail = cleanEmail;
+                  driveMeta.permanentlyBound = true;
+                  businessProfile.recoveryEmail = cleanEmail;
+                  saveBusinessProfileToLocal();
+                  updateDriveStatusUI();
                 }
               }
             }).catch(function() {});
-          driveMeta.permanentlyBound = true;
+          if (driveMeta.connectedEmail) {
+            driveMeta.permanentlyBound = true;
+          }
           saveBusinessProfileToLocal();
           updateDriveStatusUI();
           resolve(googleAccessToken);
         } else {
-          reject(new Error((resp && resp.error_description) || 'Google Sign-In cancel hua.'));
+          reject(new Error((resp && (resp.error_description || resp.error)) || 'Google Sign-In cancel hua.'));
         }
       };
+
       var effectivePrompt = promptMode;
-      if (effectivePrompt === 'consent' && driveMeta && driveMeta.connectedEmail && driveMeta.permanentlyBound) {
+      if (lockedEmail && effectivePrompt !== 'none' && effectivePrompt !== 'select_account') {
         effectivePrompt = '';
       }
-      var reqOpts = { prompt: effectivePrompt || '' };
-      if (driveMeta && driveMeta.connectedEmail) {
-        reqOpts.hint = driveMeta.connectedEmail;
-        reqOpts.login_hint = driveMeta.connectedEmail;
+      var reqOpts = { prompt: effectivePrompt != null ? effectivePrompt : '' };
+      if (lockedEmail) {
+        reqOpts.hint = lockedEmail;
+        reqOpts.login_hint = lockedEmail;
       }
       tokenClient.requestAccessToken(reqOpts);
     });
@@ -3134,8 +3239,8 @@ window.__loadQrFallback = function() {
       'Content-Type': 'application/json'
     }, opts.headers || {});
     return fetch(url, opts).then(function(res) {
-      if (res.status === 401 && !_retriedAuth && window.google && google.accounts && google.accounts.oauth2) {
-        return requestGoogleToken('', false).then(function(newTok) {
+      if (res.status === 401 && !_retriedAuth && driveMeta && driveMeta.connectedEmail && window.google && google.accounts && google.accounts.oauth2) {
+        return requestGoogleToken('none', false).then(function(newTok) {
           if (!newTok) {
             googleAccessToken = '';
             throw new Error('AUTH_EXPIRED');
@@ -3390,7 +3495,17 @@ window.__loadQrFallback = function() {
       saveSyncStateToLocal();
       return Promise.resolve(false);
     }
-    if (googleAccessToken) {
+    var cachedTok = getValidCachedGoogleToken();
+    if (cachedTok) googleAccessToken = cachedTok;
+
+    var tokenPromise = googleAccessToken
+      ? Promise.resolve(googleAccessToken)
+      : ((driveMeta.spreadsheetId && driveMeta.connectedEmail && window.google && google.accounts && google.accounts.oauth2)
+          ? requestGoogleToken('none', false)
+          : Promise.resolve(''));
+
+    return tokenPromise.then(function(tok) {
+      if (!tok) return false;
       refreshSavedStatusBadge('syncing');
       return findOrCreateUserSpreadsheet(false)
         .then(function() {
@@ -3402,49 +3517,19 @@ window.__loadQrFallback = function() {
         .then(function() {
           updateDriveStatusUI();
           renderAllPages(false);
-  renderSellerWizardSupport();
+          renderSellerWizardSupport();
           if ($('summaryWorkspace') && !$('summaryWorkspace').hidden) {
             populateMonthFilterDropdown();
             renderSummaryWorkspace();
           }
           return true;
-        })
-        .catch(function() {
-          hasPendingDriveSync = true;
-          saveSyncStateToLocal();
-          refreshSavedStatusBadge('idle');
-          return false;
         });
-    }
-    // If already linked, keep local/cached records active without popping up account chooser automatically
-    if (false && driveMeta.spreadsheetId && window.google && google.accounts && google.accounts.oauth2) {
-      return requestGoogleToken('')
-        .then(function() {
-          return findOrCreateUserSpreadsheet(false);
-        })
-        .then(function() {
-          return pullDataFromUserDriveSheet();
-        })
-        .then(function() {
-          return pushDataToUserDriveSheet(savedMemos, businessProfile);
-        })
-        .then(function() {
-          updateDriveStatusUI();
-          renderAllPages(false);
-          if ($('summaryWorkspace') && !$('summaryWorkspace').hidden) {
-            populateMonthFilterDropdown();
-            renderSummaryWorkspace();
-          }
-          return true;
-        })
-        .catch(function() {
-          hasPendingDriveSync = true;
-          saveSyncStateToLocal();
-          refreshSavedStatusBadge('idle');
-          return false;
-        });
-    }
-    return Promise.resolve(false);
+    }).catch(function() {
+      hasPendingDriveSync = true;
+      saveSyncStateToLocal();
+      refreshSavedStatusBadge('idle');
+      return false;
+    });
   }
 
   function connectAndSyncUserDrive(interactive) {
@@ -4098,13 +4183,18 @@ window.__loadQrFallback = function() {
   }
 
   /* ================= WORKSPACE NAVIGATION & TOUCH SWIPE ================= */
-  var TAB_ORDER = ['editor', 'summary', 'settings'];
+  var TAB_ORDER = ['editor', 'summary', 'gst_setup', 'settings'];
   function switchWorkspace(target, slideDir) {
     if (TAB_ORDER.indexOf(target) === -1) target = 'editor';
     activeTab = target;
-    var activeSection = target === 'summary' ? $('summaryWorkspace') : (target === 'settings' ? $('settingsWorkspace') : $('editorWorkspace'));
+    var activeSection = target === 'summary'
+      ? $('summaryWorkspace')
+      : (target === 'gst_setup'
+          ? $('gstSetupWorkspace')
+          : (target === 'settings' ? $('settingsWorkspace') : $('editorWorkspace')));
     $('editorWorkspace').hidden = target !== 'editor';
     $('summaryWorkspace').hidden = target !== 'summary';
+    if ($('gstSetupWorkspace')) $('gstSetupWorkspace').hidden = target !== 'gst_setup';
     $('settingsWorkspace').hidden = target !== 'settings';
     if (activeSection) {
       activeSection.style.transform = '';
@@ -4122,6 +4212,7 @@ window.__loadQrFallback = function() {
     }
     $('navEditorBtn').classList.toggle('active', target === 'editor');
     $('navSummaryBtn').classList.toggle('active', target === 'summary');
+    if ($('navGstSetupBtn')) $('navGstSetupBtn').classList.toggle('active', target === 'gst_setup');
     $('navSettingsBtn').classList.toggle('active', target === 'settings');
     if ($('navDesignBtn')) $('navDesignBtn').classList.remove('active');
     if (window.__closeMemoDesignerDrawer) window.__closeMemoDesignerDrawer(true);
@@ -4135,6 +4226,7 @@ window.__loadQrFallback = function() {
     }
     if (window.scrollY > 0) window.scrollTo(0, 0);
   }
+  window.__switchAppWorkspace = switchWorkspace;
 
   function setLeftSidebarOpen(open) {
     var drawer = $('leftSidebarDrawer');
@@ -4199,7 +4291,28 @@ window.__loadQrFallback = function() {
 
   $('navEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); setLeftSidebarOpen(false); });
   $('navSummaryBtn').addEventListener('click', function() { switchWorkspace('summary'); setLeftSidebarOpen(false); });
+  if ($('navGstSetupBtn')) $('navGstSetupBtn').addEventListener('click', function() { switchWorkspace('gst_setup'); setLeftSidebarOpen(false); });
   $('navSettingsBtn').addEventListener('click', function() { switchWorkspace('settings'); setLeftSidebarOpen(false); });
+  if ($('gstSetupBackBtn')) $('gstSetupBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
+  if ($('gstOpenEditorGstBtn')) $('gstOpenEditorGstBtn').addEventListener('click', function() {
+    switchWorkspace('editor');
+    var gstBtn = document.querySelector('.doc-mode-btn[data-doc-mode="gst"]');
+    if (gstBtn) gstBtn.click();
+  });
+  if ($('settingsSubTabs')) {
+    $('settingsSubTabs').querySelectorAll('.set-subtab-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var key = btn.getAttribute('data-set-tab') || 'shop';
+        $('settingsSubTabs').querySelectorAll('.set-subtab-btn').forEach(function(b) {
+          b.classList.toggle('active', b === btn);
+        });
+        ['shop', 'cloud', 'branding', 'account'].forEach(function(k) {
+          var p = $('setPanel_' + k);
+          if (p) p.hidden = (k !== key);
+        });
+      });
+    });
+  }
   $('summaryBackEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); });
   $('backToEditorBtn').addEventListener('click', startBrandNewKhata);
   $('settingsBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
@@ -4930,10 +5043,12 @@ window.__loadQrFallback = function() {
       if (!confirm('Google Drive account se sign out karna hai? Local saved memos & profile safe rahenge.')) return;
       revokeGoogleTokenQuietly(googleAccessToken);
       driveMeta.spreadsheetId = '';
+      driveMeta.connectedEmail = '';
+      driveMeta.permanentlyBound = false;
       saveBusinessProfileToLocal();
       updateDriveStatusUI();
       refreshSavedStatusBadge('idle');
-      alert('✅ Google Drive se sign out ho gaya.');
+      alert('✅ Google Drive se sign out ho gaya. Ab aap naya account link kar sakte hain.');
     });
   }
 
@@ -5381,7 +5496,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.47-V28-NO-PIN';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.17.02-SORTED-PRO-V30';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5535,9 +5650,10 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=28"></script>
+<script src="./smart-catalog.js?v=30"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=28"></script>
+<script src="./gst-tax-invoice.js?v=30"></script>
+<script src="./studio-toolkit.js?v=30"></script>
 </body>
 </html>

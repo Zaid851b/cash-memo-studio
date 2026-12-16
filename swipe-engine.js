@@ -5,16 +5,18 @@
 (function () {
   'use strict';
 
-  var TAB_ORDER = ['editor', 'summary', 'settings', 'design'];
+  var TAB_ORDER = ['editor', 'summary', 'gst_setup', 'design', 'settings'];
   var WORKSPACE_IDS = {
     editor: 'editorWorkspace',
     summary: 'summaryWorkspace',
+    gst_setup: 'gstSetupWorkspace',
     settings: 'settingsWorkspace',
     design: 'editorWorkspace'
   };
   var NAV_BTN_IDS = {
     editor: 'navEditorBtn',
     summary: 'navSummaryBtn',
+    gst_setup: 'navGstSetupBtn',
     settings: 'navSettingsBtn',
     design: 'navDesignBtn'
   };
@@ -39,6 +41,7 @@
   function getActiveTabKey() {
     if (isDesignDrawerOpen()) return 'design';
     if (byId('summaryWorkspace') && !byId('summaryWorkspace').hidden) return 'summary';
+    if (byId('gstSetupWorkspace') && !byId('gstSetupWorkspace').hidden) return 'gst_setup';
     if (byId('settingsWorkspace') && !byId('settingsWorkspace').hidden) return 'settings';
     return 'editor';
   }
