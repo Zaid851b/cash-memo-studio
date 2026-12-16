@@ -1,19 +1,22 @@
 /* ==========================================================================
-   CASH MEMO STUDIO — FULL-SCREEN ANYWHERE 120FPS SWIPE ENGINE (swipe-engine.js)
+   CASH MEMO STUDIO — FULL-SCREEN 4-TAB 120FPS SWIPE ENGINE (swipe-engine.js)
+   Order: Editor (Memo) -> Khata Summary -> Settings -> Design Memo
    ========================================================================== */
 (function () {
   'use strict';
 
-  var TAB_ORDER = ['editor', 'summary', 'settings'];
+  var TAB_ORDER = ['editor', 'summary', 'settings', 'design'];
   var WORKSPACE_IDS = {
     editor: 'editorWorkspace',
     summary: 'summaryWorkspace',
-    settings: 'settingsWorkspace'
+    settings: 'settingsWorkspace',
+    design: 'editorWorkspace'
   };
   var NAV_BTN_IDS = {
     editor: 'navEditorBtn',
     summary: 'navSummaryBtn',
-    settings: 'navSettingsBtn'
+    settings: 'navSettingsBtn',
+    design: 'navDesignBtn'
   };
 
   var startX = 0;
@@ -28,17 +31,25 @@
     return document.getElementById(id);
   }
 
+  function isDesignDrawerOpen() {
+    var d = byId('memoDesignerDrawer');
+    return Boolean(d && !d.hidden);
+  }
+
   function getActiveTabKey() {
+    if (isDesignDrawerOpen()) return 'design';
     if (byId('summaryWorkspace') && !byId('summaryWorkspace').hidden) return 'summary';
     if (byId('settingsWorkspace') && !byId('settingsWorkspace').hidden) return 'settings';
     return 'editor';
   }
 
-  function getWorkspaceEl(key) {
-    return byId(WORKSPACE_IDS[key || getActiveTabKey()]);
+  function getDragTargetEl(key) {
+    var active = key || getActiveTabKey();
+    if (active === 'design') return byId('memoDesignerDrawer');
+    return byId(WORKSPACE_IDS[active]);
   }
 
-  function isOverlayOpen() {
+  function isBlockingOverlayOpen() {
     var drawer = byId('leftSidebarDrawer');
     if (drawer && drawer.classList.contains('open')) return true;
     var overlays = [
@@ -64,7 +75,6 @@
     if (scrollable.hasAttribute('data-no-swipe')) return true;
     var maxScrollLeft = scrollable.scrollWidth - scrollable.clientWidth;
     if (maxScrollLeft <= 4) return false;
-    // Allow inner scroll only if there is still scroll room in the swipe direction
     if (dx < 0 && scrollable.scrollLeft < maxScrollLeft - 2) return true;
     if (dx > 0 && scrollable.scrollLeft > 2) return true;
     return false;
@@ -84,8 +94,13 @@
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    TAB_ORDER.forEach(function (k) {
-      var el = getWorkspaceEl(k);
+    var targets = [
+      byId('editorWorkspace'),
+      byId('summaryWorkspace'),
+      byId('settingsWorkspace'),
+      byId('memoDesignerDrawer')
+    ];
+    targets.forEach(function (el) {
       if (!el) return;
       el.classList.remove('is-dragging');
       if (instant) {
@@ -102,8 +117,7 @@
     if (!instant) {
       clearTimeout(snapTimer);
       snapTimer = setTimeout(function () {
-        TAB_ORDER.forEach(function (k) {
-          var el = getWorkspaceEl(k);
+        targets.forEach(function (el) {
           if (!el) return;
           el.classList.remove('is-snapping');
           el.style.transform = '';
@@ -118,15 +132,15 @@
     if (lockState !== 'horizontal') return;
 
     var activeKey = getActiveTabKey();
-    var wsEl = getWorkspaceEl(activeKey);
-    if (!wsEl) return;
+    var targetEl = getDragTargetEl(activeKey);
+    if (!targetEl) return;
 
     var curIdx = TAB_ORDER.indexOf(activeKey);
     var hasPrev = curIdx > 0;
     var hasNext = curIdx < TAB_ORDER.length - 1;
     var dx = currentX - startX;
 
-    // Rubber-band edge resistance on first & last tabs
+    // Rubber-band edge resistance on first ('editor') & last ('design') tabs
     var effectiveDx = dx;
     if ((dx > 0 && !hasPrev) || (dx < 0 && !hasNext)) {
       effectiveDx = dx * 0.24;
@@ -137,8 +151,8 @@
     var clampedX = Math.max(-185, Math.min(185, effectiveDx));
     var opacityVal = Math.max(0.86, 1 - Math.abs(clampedX) / 920);
 
-    wsEl.style.transform = 'translate3d(' + clampedX.toFixed(1) + 'px, 0, 0)';
-    wsEl.style.opacity = opacityVal.toFixed(3);
+    targetEl.style.transform = 'translate3d(' + clampedX.toFixed(1) + 'px, 0, 0)';
+    targetEl.style.opacity = opacityVal.toFixed(3);
 
     if (Math.abs(dx) >= 44) {
       if (dx < 0 && hasNext) setArmedRailButton(TAB_ORDER[curIdx + 1]);
@@ -154,10 +168,24 @@
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
     }
+
+    if (targetKey === 'design') {
+      if (typeof window.__openMemoDesignerDrawer === 'function') {
+        window.__openMemoDesignerDrawer(dir);
+      } else if (byId('navDesignBtn')) {
+        byId('navDesignBtn').click();
+      }
+      return;
+    }
+
+    if (isDesignDrawerOpen() && typeof window.__closeMemoDesignerDrawer === 'function') {
+      window.__closeMemoDesignerDrawer(true);
+    }
+
     var btn = byId(NAV_BTN_IDS[targetKey]);
     if (btn) btn.click();
 
-    var nextEl = getWorkspaceEl(targetKey);
+    var nextEl = byId(WORKSPACE_IDS[targetKey]);
     if (nextEl) {
       nextEl.classList.remove('ws-anim-left', 'ws-anim-right');
       void nextEl.offsetWidth;
@@ -166,15 +194,14 @@
   }
 
   function initSwipeEngine() {
-    TAB_ORDER.forEach(function (k) {
-      var el = getWorkspaceEl(k);
+    ['editorWorkspace', 'summaryWorkspace', 'settingsWorkspace', 'memoDesignerDrawer'].forEach(function (id) {
+      var el = byId(id);
       if (el) el.classList.add('ws-swipe-container');
     });
 
-    // Full-screen swipe anywhere (works over inputs, cards, buttons, tables, and preview sheets)
     document.addEventListener('touchstart', function (e) {
       clearTimeout(snapTimer);
-      if (!e.touches || e.touches.length !== 1 || isOverlayOpen()) {
+      if (!e.touches || e.touches.length !== 1 || isBlockingOverlayOpen()) {
         lockState = 'ignore';
         touchOriginEl = null;
         return;
@@ -194,7 +221,6 @@
       var dx = x - startX;
       var dy = y - startY;
 
-      // 14px smart deadzone so taps on inputs/buttons still work normally, while swipes anywhere trigger cleanly
       if (lockState === null) {
         if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
         if (Math.abs(dx) > Math.abs(dy) * 1.15) {
@@ -206,10 +232,10 @@
           if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
             document.activeElement.blur();
           }
-          var wsEl = getWorkspaceEl();
-          if (wsEl) {
-            wsEl.classList.remove('is-snapping', 'ws-anim-left', 'ws-anim-right');
-            wsEl.classList.add('is-dragging');
+          var targetEl = getDragTargetEl();
+          if (targetEl) {
+            targetEl.classList.remove('is-snapping', 'ws-anim-left', 'ws-anim-right');
+            targetEl.classList.add('is-dragging');
           }
         } else {
           lockState = 'vertical';

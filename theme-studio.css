@@ -243,3 +243,12 @@ body.theme-contrast textarea {
     background: #ffffff !important;
   }
 }
+
+
+/* Disabled Mobile Bottom Dock Bar as requested */
+.mobile-sticky-dock {
+  display: none !important;
+}
+body {
+  padding-bottom: 0 !important;
+}

@@ -1954,6 +1954,8 @@ tr{
 <link rel="stylesheet" href="./animations.css">
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
+<link rel="stylesheet" href="./pro-suite.css">
+<link rel="stylesheet" href="./gst-mode.css">
 </head>
 <body>
 
@@ -1985,6 +1987,7 @@ tr{
     <button type="button" class="ws-tab-btn active" id="navEditorBtn" title="Editor"><span>📝</span><span class="nav-btn-label">Editor</span></button>
     <button type="button" class="ws-tab-btn" id="navSummaryBtn" title="Khata Summary"><span>📊</span><span class="nav-btn-label">Khata Summary</span></button>
     <button type="button" class="ws-tab-btn" id="navSettingsBtn" title="Settings"><span>⚙️</span><span class="nav-btn-label">Settings</span></button>
+    <button type="button" class="ws-tab-btn" id="navDesignBtn" title="Design Memo"><span>🎨</span><span class="nav-btn-label">Design Memo</span></button>
   </nav>
   <div class="left-drawer-foot">
     <button type="button" class="rail-update-btn" id="railUpdateAppBtn" hidden title="New Update Available — Tap to Update"><span>🚀</span><span class="rail-install-label">Update App</span></button>
@@ -4224,6 +4227,8 @@ window.__loadQrFallback = function() {
     $('navEditorBtn').classList.toggle('active', target === 'editor');
     $('navSummaryBtn').classList.toggle('active', target === 'summary');
     $('navSettingsBtn').classList.toggle('active', target === 'settings');
+    if ($('navDesignBtn')) $('navDesignBtn').classList.remove('active');
+    if (window.__closeMemoDesignerDrawer) window.__closeMemoDesignerDrawer(true);
 
     if (target === 'summary') {
       flushPendingSaveSync();
@@ -5416,7 +5421,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.21';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.26';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5570,5 +5575,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
+<script src="./smart-catalog.js"></script>
+<script src="./khata-pro-analytics.js"></script>
+<script src="./pro-power-tools.js"></script>
+<script src="./gst-mode.js"></script>
 </body>
 </html>

@@ -394,15 +394,7 @@
   }
 
   function buildDesignerUI() {
-    if (byId('memoDesignerFab')) return;
-
-    var fab = document.createElement('button');
-    fab.type = 'button';
-    fab.id = 'memoDesignerFab';
-    fab.className = 'memo-designer-fab';
-    fab.title = 'Customize Memo Colors, Fonts & Design';
-    fab.innerHTML = '<span>🎨</span><span>Design Memo</span>';
-    document.body.appendChild(fab);
+    if (byId('memoDesignerDrawer')) return;
 
     var backdrop = document.createElement('div');
     backdrop.id = 'memoDesignerBackdrop';
@@ -432,27 +424,76 @@
     document.body.appendChild(drawer);
     renderPanelTabContent();
 
-    function openDrawer() {
-      if (byId('editorWorkspace') && byId('editorWorkspace').hidden && byId('navEditorBtn')) {
-        byId('navEditorBtn').click();
+    function syncRailActiveForDesign(isOpen) {
+      var navEd = byId('navEditorBtn');
+      var navSum = byId('navSummaryBtn');
+      var navSet = byId('navSettingsBtn');
+      var navDes = byId('navDesignBtn');
+      if (isOpen) {
+        if (navEd) navEd.classList.remove('active');
+        if (navSum) navSum.classList.remove('active');
+        if (navSet) navSet.classList.remove('active');
+        if (navDes) navDes.classList.add('active');
+      } else {
+        if (navDes) navDes.classList.remove('active');
+        if (navSum && byId('summaryWorkspace') && !byId('summaryWorkspace').hidden) {
+          navSum.classList.add('active');
+        } else if (navSet && byId('settingsWorkspace') && !byId('settingsWorkspace').hidden) {
+          navSet.classList.add('active');
+        } else if (navEd) {
+          navEd.classList.add('active');
+        }
       }
+    }
+
+    function openDrawer(slideDir) {
+      // Ensure Editor workspace is visible behind so live A4 sheet updates are visible immediately
+      var edWs = byId('editorWorkspace');
+      var sumWs = byId('summaryWorkspace');
+      var setWs = byId('settingsWorkspace');
+      if (edWs) edWs.hidden = false;
+      if (sumWs) sumWs.hidden = true;
+      if (setWs) setWs.hidden = true;
+
+      // Close left sidebar drawer if open
+      var leftDrawer = byId('leftSidebarDrawer');
+      var leftBackdrop = byId('leftDrawerBackdrop');
+      if (leftDrawer) leftDrawer.classList.remove('open');
+      if (leftBackdrop) leftBackdrop.classList.remove('open');
+
       drawer.hidden = false;
       backdrop.hidden = false;
+      syncRailActiveForDesign(true);
       syncDrawerControls();
+      window.dispatchEvent(new Event('resize'));
     }
 
-    function closeDrawer() {
+    function closeDrawer(skipRailSync) {
+      if (drawer.hidden) return;
       drawer.hidden = true;
       backdrop.hidden = true;
+      if (!skipRailSync) {
+        syncRailActiveForDesign(false);
+      }
     }
 
-    fab.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (drawer.hidden) openDrawer();
-      else closeDrawer();
-    });
-    backdrop.addEventListener('click', closeDrawer);
-    byId('mdCloseBtn').addEventListener('click', closeDrawer);
+    window.__openMemoDesignerDrawer = openDrawer;
+    window.__closeMemoDesignerDrawer = closeDrawer;
+    window.__isMemoDesignerOpen = function () {
+      return Boolean(drawer && !drawer.hidden);
+    };
+
+    var navDesignBtn = byId('navDesignBtn');
+    if (navDesignBtn) {
+      navDesignBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (drawer.hidden) openDrawer('left');
+        else closeDrawer(false);
+      });
+    }
+
+    backdrop.addEventListener('click', function () { closeDrawer(false); });
+    byId('mdCloseBtn').addEventListener('click', function () { closeDrawer(false); });
 
     drawer.querySelectorAll('.md-tab-btn').forEach(function (tBtn) {
       tBtn.addEventListener('click', function () {

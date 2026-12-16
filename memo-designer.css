@@ -350,6 +350,7 @@
 }
 
 .memo-designer-fab {
+  display: none !important;
   position: fixed;
   right: 18px;
   bottom: 20px;
@@ -378,6 +379,7 @@
 
 @media (max-width: 900px) {
   .memo-designer-fab {
+  display: none !important;
     bottom: calc(78px + env(safe-area-inset-bottom));
     right: 14px;
     padding: 9px 13px;

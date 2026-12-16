@@ -1,0 +1,364 @@
+/* ==========================================================================
+   CASH MEMO STUDIO — PRO POWER SUITE STYLES (pro-suite.css)
+   ========================================================================== */
+
+/* Toolbar Strip inside Editor Controls */
+.pro-editor-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pro-tool-chip {
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #081b33;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 2px 6px rgba(8, 27, 51, 0.05);
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pro-tool-chip:hover {
+  border-color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.14);
+}
+
+.pro-tool-chip:active {
+  transform: scale(0.96);
+}
+
+body.theme-dark .pro-tool-chip {
+  background: #16233b;
+  border-color: #2b3d5c;
+  color: #f8fafc;
+}
+
+/* Pro Modals (Catalog, Calculator, Command Palette, Party Statement) */
+.pro-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 17, 34, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 420;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.pro-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.pro-modal-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-top: 4px solid #c59b27;
+  border-radius: 18px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(8, 27, 51, 0.36);
+  overflow: hidden;
+  animation: modalSpringPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body.theme-dark .pro-modal-card {
+  background: #111c30;
+  color: #f1f5f9;
+  border-color: #2b3d5c;
+}
+
+.pro-modal-head {
+  padding: 13px 16px;
+  background: linear-gradient(135deg, #081b33 0%, #102c52 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pro-modal-head h3 {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8e29c;
+}
+
+.pro-modal-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Catalog Item Cards */
+.cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.cat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  padding: 9px 11px;
+}
+
+body.theme-dark .cat-row {
+  background: #16233b;
+  border-color: #2b3d5c;
+}
+
+.cat-row-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.cat-row-title {
+  font-weight: 800;
+  font-size: 13px;
+  color: #081b33;
+  word-break: break-word;
+}
+
+body.theme-dark .cat-row-title {
+  color: #f8fafc;
+}
+
+.cat-row-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Smart Calculator Pad */
+.calc-display {
+  width: 100%;
+  background: #081b33;
+  color: #f8e29c;
+  font-family: monospace;
+  font-size: 24px;
+  font-weight: 800;
+  text-align: right;
+  padding: 12px 14px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  letter-spacing: 1px;
+  overflow-x: auto;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.calc-key {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  padding: 12px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+body.theme-dark .calc-key {
+  background: #16233b;
+  border-color: #2b3d5c;
+  color: #f1f5f9;
+}
+
+.calc-key.op {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.calc-key.eq {
+  background: linear-gradient(135deg, #c59b27 0%, #eab308 100%);
+  color: #081b33;
+  border-color: transparent;
+}
+
+/* Khata Pro Analytics Visual Charts & Party Ledger */
+.khata-pro-banner {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 860px) {
+  .khata-pro-banner {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kp-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 15px 16px;
+  box-shadow: 0 10px 26px -6px rgba(8, 27, 51, 0.08);
+}
+
+body.theme-dark .kp-panel {
+  background: #111c30;
+  border-color: #26354f;
+}
+
+.kp-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: #081b33;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+body.theme-dark .kp-title {
+  color: #f8e29c;
+}
+
+.kp-bars-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 110px;
+  padding-top: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kp-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.kp-bar-fill {
+  width: 100%;
+  max-width: 34px;
+  min-height: 6px;
+  border-radius: 7px 7px 2px 2px;
+  background: linear-gradient(180deg, #2563eb 0%, #081b33 100%);
+  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kp-bar-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.kp-party-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 138px;
+  overflow-y: auto;
+}
+
+.kp-party-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.kp-party-row:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+body.theme-dark .kp-party-row {
+  background: #16233b;
+  border-color: #2b3d5c;
+}
+
+/* Command Palette Spotlight Search */
+.cmd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.cmd-item:hover {
+  background: #081b33;
+  color: #f8e29c;
+  border-color: #081b33;
+}
+
+body.theme-dark .cmd-item {
+  background: #16233b;
+  border-color: #2b3d5c;
+  color: #f1f5f9;
+}
+
+/* Tax / GST / Packaging Quick Note on Memo */
+.memo-terms-note {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  bottom: 136px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #475569;
+  font-style: italic;
+  z-index: 2;
+}
+
+@media print {
+  .pro-editor-toolbar,
+  .pro-modal-backdrop,
+  .khata-pro-banner {
+    display: none !important;
+  }
+}

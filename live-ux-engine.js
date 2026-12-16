@@ -206,6 +206,7 @@
 
   /* 6. MOBILE STICKY QUICK-ACTION DOCK */
   function initMobileStickyDock() {
+    return;
     if (byId('mobileStickyDock')) return;
     var dock = document.createElement('nav');
     dock.id = 'mobileStickyDock';
