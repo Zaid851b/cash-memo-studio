@@ -582,6 +582,65 @@ tr{
 .rail-install-btn[hidden]{
   display:none !important;
 }
+
+/* ================= OVERLAYS, MODALS & SETUP WIZARD LAYOUT FIX ================= */
+.setup-overlay,
+.modal-overlay,
+.pin-overlay{
+  position:fixed;
+  inset:0;
+  z-index:320;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:14px;
+  background:rgba(9,17,34,0.64);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  overflow-y:auto;
+}
+.setup-wizard-card,
+.pin-card,
+.license-lock-card{
+  position:relative;
+  width:100%;
+  max-width:520px;
+  max-height:90vh;
+  overflow-y:auto;
+  background:#ffffff;
+  color:#0f172a;
+  border-radius:16px;
+  padding:20px 18px;
+  box-shadow:0 24px 60px rgba(2,6,23,0.42);
+  border:1px solid #e2e8f0;
+  margin:auto;
+}
+.pin-card{
+  max-width:390px;
+  text-align:center;
+}
+.license-lock-card{
+  max-width:460px;
+}
+
+/* Keep compact rail trial badge crisp (icon only when collapsed, full label when expanded) */
+.left-sidebar-drawer:not(.open) .trial-banner-pill{
+  width:36px;
+  height:34px;
+  padding:0 !important;
+  font-size:13px !important;
+  justify-content:center !important;
+  gap:0 !important;
+  overflow:hidden;
+}
+
+/* Ensure [hidden] always cleanly hides overlays/elements even after display rules */
+[hidden]{
+  display:none !important;
+}
+.swipe-hint-bar{
+  display:none !important;
+}
 </style>
 </head>
 <body>
@@ -2918,7 +2977,17 @@ window.__loadQrFallback = function() {
 
   document.addEventListener('touchend', function(e) {
     if (touchIgnore || !e.changedTouches || e.changedTouches.length !== 1) return;
-    if (!$('pinModal').hidden || !$('changePinModal').hidden || !$('firstSetupModal').hidden || !$('licenseLockModal').hidden) return;
+    var drawerOpen = Boolean($('leftSidebarDrawer') && $('leftSidebarDrawer').classList.contains('open'));
+    if (drawerOpen) return;
+    if (
+      !$('pinModal').hidden ||
+      !$('changePinModal').hidden ||
+      !$('firstSetupModal').hidden ||
+      !$('licenseLockModal').hidden ||
+      ($('deleteAllConfirmModal') && !$('deleteAllConfirmModal').hidden) ||
+      ($('installAppModal') && !$('installAppModal').hidden) ||
+      ($('appUpdateModal') && !$('appUpdateModal').hidden)
+    ) return;
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.75) return;
@@ -4008,7 +4077,7 @@ window.__loadQrFallback = function() {
 
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.01';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.03';
   var latestDetectedVersion = '';
 
   function extractBuildVersionFromHtml(htmlText) {
