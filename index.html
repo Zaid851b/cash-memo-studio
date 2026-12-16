@@ -1230,6 +1230,29 @@ Item-B 5 120"></textarea>
   </div>
 </div>
 
+<!-- Automatic Repo Update Notification Popup Modal -->
+<div class="pin-overlay" id="appUpdateModal" hidden>
+  <div class="pin-card" style="max-width:400px;text-align:left;border-top:5px solid #16a34a">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:40px;height:40px;border-radius:12px;background:#dcfce7;color:#15803d;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;flex:none">🚀</div>
+        <div>
+          <h3 style="margin:0;font-size:16.5px;color:#081b33">New App Update Available</h3>
+          <div id="updateVersionSub" style="font-size:11px;color:#64748b;margin-top:1px">Latest version ready on GitHub</div>
+        </div>
+      </div>
+      <button type="button" class="left-drawer-close" id="closeUpdateModalBtn" style="display:inline-flex;color:#334155;background:#f1f5f9;border-color:#cbd5e1" title="Close">×</button>
+    </div>
+    <p class="hint" style="margin:8px 0 12px;color:#334155;line-height:1.45">
+      Cash Memo Studio ka naya update aa gaya hai. <strong>Update Now</strong> dabate hi purana cache clear hoga aur latest files fetch hokar page hard-refresh ho jayega (aapke memos &amp; khata bilkul safe rahenge).
+    </p>
+    <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px">
+      <button type="button" class="btn btn-ghost" id="laterUpdateModalBtn" style="margin:0">Later</button>
+      <button type="button" class="btn btn-primary" id="confirmUpdateNowBtn" style="margin:0;background:#16a34a">🔄 Update Now</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.onQrLibReady && window.onQrLibReady()" onerror="window.__loadQrFallback && window.__loadQrFallback()"></script>
 <script>
@@ -3982,6 +4005,101 @@ window.__loadQrFallback = function() {
     });
   }
   syncInstallUiVisibility();
+
+
+  /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP ================= */
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.01';
+  var latestDetectedVersion = '';
+
+  function extractBuildVersionFromHtml(htmlText) {
+    if (!htmlText) return '';
+    var m = htmlText.match(/var\s+APP_BUILD_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    return m && m[1] ? m[1].trim() : '';
+  }
+
+  function showUpdateAvailablePopup(remoteVer) {
+    if (!remoteVer || remoteVer === APP_BUILD_VERSION) return;
+    latestDetectedVersion = remoteVer;
+    try {
+      if (sessionStorage.getItem('cashMemoStudio_DismissedUpdate_' + remoteVer) === '1') return;
+    } catch (e) {}
+    var modal = $('appUpdateModal');
+    var sub = $('updateVersionSub');
+    if (sub) sub.textContent = 'Latest Build: ' + remoteVer + ' (Current: ' + APP_BUILD_VERSION + ')';
+    if (modal) modal.hidden = false;
+  }
+
+  function checkRepoForLatestUpdate() {
+    if (!navigator.onLine) return;
+    if (window.location.protocol === 'file:') return;
+    var bustUrl = window.location.pathname + '?update_check=' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    fetch(bustUrl, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+    })
+      .then(function(res) {
+        if (!res || !res.ok) return '';
+        return res.text();
+      })
+      .then(function(txt) {
+        var remoteVer = extractBuildVersionFromHtml(txt);
+        if (remoteVer && remoteVer !== APP_BUILD_VERSION) {
+          showUpdateAvailablePopup(remoteVer);
+        }
+      })
+      .catch(function() {});
+  }
+
+  function performHardRefreshFromRepo() {
+    var btn = $('confirmUpdateNowBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Updating...';
+    }
+    var clearCachesPromise = Promise.resolve();
+    if (window.caches && typeof window.caches.keys === 'function') {
+      clearCachesPromise = window.caches.keys().then(function(keys) {
+        return Promise.all(keys.map(function(k) { return window.caches.delete(k); }));
+      }).catch(function() {});
+    }
+    clearCachesPromise.then(function() {
+      var baseUrl = window.location.origin + window.location.pathname;
+      var targetUrl = baseUrl + '?v=' + encodeURIComponent(latestDetectedVersion || Date.now()) + '&_hr=' + Date.now();
+      try {
+        window.location.replace(targetUrl);
+      } catch (e) {
+        window.location.href = targetUrl;
+      }
+    });
+  }
+
+  if ($('laterUpdateModalBtn')) {
+    $('laterUpdateModalBtn').addEventListener('click', function() {
+      if (latestDetectedVersion) {
+        try { sessionStorage.setItem('cashMemoStudio_DismissedUpdate_' + latestDetectedVersion, '1'); } catch (e) {}
+      }
+      if ($('appUpdateModal')) $('appUpdateModal').hidden = true;
+    });
+  }
+  if ($('closeUpdateModalBtn')) {
+    $('closeUpdateModalBtn').addEventListener('click', function() {
+      if ($('appUpdateModal')) $('appUpdateModal').hidden = true;
+    });
+  }
+  if ($('appUpdateModal')) {
+    $('appUpdateModal').addEventListener('click', function(e) {
+      if (e.target === $('appUpdateModal')) $('appUpdateModal').hidden = true;
+    });
+  }
+  if ($('confirmUpdateNowBtn')) {
+    $('confirmUpdateNowBtn').addEventListener('click', performHardRefreshFromRepo);
+  }
+
+  setTimeout(checkRepoForLatestUpdate, 1500);
+  setInterval(checkRepoForLatestUpdate, 180000);
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) checkRepoForLatestUpdate();
+  });
 
 })();
 </script>
