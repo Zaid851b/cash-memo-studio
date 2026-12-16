@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CASH MEMO STUDIO — 120FPS HARDWARE-ACCELERATED SWIPE ENGINE (swipe-engine.js)
+   CASH MEMO STUDIO — FULL-SCREEN ANYWHERE 120FPS SWIPE ENGINE (swipe-engine.js)
    ========================================================================== */
 (function () {
   'use strict';
@@ -22,6 +22,7 @@
   var lockState = null; // null | 'horizontal' | 'vertical' | 'ignore'
   var rafId = null;
   var snapTimer = null;
+  var touchOriginEl = null;
 
   function byId(id) {
     return document.getElementById(id);
@@ -56,18 +57,16 @@
     return false;
   }
 
-  function shouldIgnoreTarget(target) {
-    if (!target) return true;
-    var tag = (target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option') {
-      return true;
-    }
-    if (target.closest && target.closest('.ledger-table-wrap, .sw-quick-pills, [data-no-swipe]')) {
-      var scrollable = target.closest('.ledger-table-wrap, .sw-quick-pills');
-      if (scrollable && scrollable.scrollWidth > scrollable.clientWidth + 4) {
-        return true;
-      }
-    }
+  function canInnerScrollHorizontally(target, dx) {
+    if (!target || !target.closest) return false;
+    var scrollable = target.closest('.ledger-table-wrap, .sw-quick-pills, [data-no-swipe]');
+    if (!scrollable) return false;
+    if (scrollable.hasAttribute('data-no-swipe')) return true;
+    var maxScrollLeft = scrollable.scrollWidth - scrollable.clientWidth;
+    if (maxScrollLeft <= 4) return false;
+    // Allow inner scroll only if there is still scroll room in the swipe direction
+    if (dx < 0 && scrollable.scrollLeft < maxScrollLeft - 2) return true;
+    if (dx > 0 && scrollable.scrollLeft > 2) return true;
     return false;
   }
 
@@ -78,13 +77,6 @@
         btn.classList.toggle('swipe-armed', Boolean(targetKey && k === targetKey && !btn.classList.contains('active')));
       }
     });
-  }
-
-  function syncStepperPills(activeKey) {
-    var dots = document.querySelectorAll('.ws-step-dot');
-    for (var i = 0; i < dots.length; i++) {
-      dots[i].classList.toggle('active', dots[i].getAttribute('data-tab') === activeKey);
-    }
   }
 
   function resetAllTransforms(instant) {
@@ -148,7 +140,7 @@
     wsEl.style.transform = 'translate3d(' + clampedX.toFixed(1) + 'px, 0, 0)';
     wsEl.style.opacity = opacityVal.toFixed(3);
 
-    if (Math.abs(dx) >= 48) {
+    if (Math.abs(dx) >= 44) {
       if (dx < 0 && hasNext) setArmedRailButton(TAB_ORDER[curIdx + 1]);
       else if (dx > 0 && hasPrev) setArmedRailButton(TAB_ORDER[curIdx - 1]);
       else setArmedRailButton(null);
@@ -159,6 +151,9 @@
 
   function triggerTabChange(targetKey, dir) {
     resetAllTransforms(true);
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
     var btn = byId(NAV_BTN_IDS[targetKey]);
     if (btn) btn.click();
 
@@ -168,7 +163,6 @@
       void nextEl.offsetWidth;
       nextEl.classList.add(dir === 'left' ? 'ws-anim-right' : 'ws-anim-left');
     }
-    syncStepperPills(targetKey);
   }
 
   function initSwipeEngine() {
@@ -177,44 +171,15 @@
       if (el) el.classList.add('ws-swipe-container');
     });
 
-    // Interactive Segmented Pill Switcher inside .swipe-hint-bar
-    var hintBar = document.querySelector('.swipe-hint-bar');
-    if (hintBar) {
-      hintBar.innerHTML =
-        '<div class="ws-pill-stepper" role="tablist" aria-label="Workspace Switcher">' +
-        '<button type="button" class="ws-step-dot active" data-tab="editor">📝 Editor</button>' +
-        '<button type="button" class="ws-step-dot" data-tab="summary">📊 Khata</button>' +
-        '<button type="button" class="ws-step-dot" data-tab="settings">⚙️ Settings</button>' +
-        '</div>';
-
-      hintBar.addEventListener('click', function (e) {
-        var dot = e.target.closest('.ws-step-dot');
-        if (!dot) return;
-        var targetKey = dot.getAttribute('data-tab');
-        var curIdx = TAB_ORDER.indexOf(getActiveTabKey());
-        var nextIdx = TAB_ORDER.indexOf(targetKey);
-        if (nextIdx !== -1 && nextIdx !== curIdx) {
-          triggerTabChange(targetKey, nextIdx > curIdx ? 'left' : 'right');
-        }
-      });
-    }
-
-    // Keep pill switcher synced with sidebar & action buttons
-    ['navEditorBtn', 'navSummaryBtn', 'navSettingsBtn', 'summaryBackEditorBtn', 'backToEditorBtn', 'settingsBackBtn'].forEach(function (id) {
-      var el = byId(id);
-      if (el) {
-        el.addEventListener('click', function () {
-          setTimeout(function () { syncStepperPills(getActiveTabKey()); }, 25);
-        });
-      }
-    });
-
+    // Full-screen swipe anywhere (works over inputs, cards, buttons, tables, and preview sheets)
     document.addEventListener('touchstart', function (e) {
       clearTimeout(snapTimer);
-      if (!e.touches || e.touches.length !== 1 || isOverlayOpen() || shouldIgnoreTarget(e.target)) {
+      if (!e.touches || e.touches.length !== 1 || isOverlayOpen()) {
         lockState = 'ignore';
+        touchOriginEl = null;
         return;
       }
+      touchOriginEl = e.target;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       currentX = startX;
@@ -229,11 +194,18 @@
       var dx = x - startX;
       var dy = y - startY;
 
-      // Strict 12px deadzone before locking horizontal vs vertical axis
+      // 14px smart deadzone so taps on inputs/buttons still work normally, while swipes anywhere trigger cleanly
       if (lockState === null) {
-        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-        if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+        if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if (canInnerScrollHorizontally(touchOriginEl, dx)) {
+            lockState = 'ignore';
+            return;
+          }
           lockState = 'horizontal';
+          if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+            document.activeElement.blur();
+          }
           var wsEl = getWorkspaceEl();
           if (wsEl) {
             wsEl.classList.remove('is-snapping', 'ws-anim-left', 'ws-anim-right');
@@ -257,6 +229,7 @@
     document.addEventListener('touchend', function (e) {
       if (lockState !== 'horizontal') {
         lockState = null;
+        touchOriginEl = null;
         return;
       }
       var endX = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : currentX;
@@ -265,10 +238,11 @@
       var curIdx = TAB_ORDER.indexOf(activeKey);
 
       lockState = null;
+      touchOriginEl = null;
 
-      if (dx <= -52 && curIdx < TAB_ORDER.length - 1) {
+      if (dx <= -48 && curIdx < TAB_ORDER.length - 1) {
         triggerTabChange(TAB_ORDER[curIdx + 1], 'left');
-      } else if (dx >= 52 && curIdx > 0) {
+      } else if (dx >= 48 && curIdx > 0) {
         triggerTabChange(TAB_ORDER[curIdx - 1], 'right');
       } else {
         resetAllTransforms(false);
@@ -280,6 +254,7 @@
         resetAllTransforms(false);
       }
       lockState = null;
+      touchOriginEl = null;
     }, { passive: true, capture: true });
   }
 
