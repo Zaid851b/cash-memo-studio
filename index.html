@@ -1925,6 +1925,33 @@ tr{
 [hidden]{
   display:none !important;
 }
+
+/* ================= LIVE SWIPE DRAG FEEDBACK & FLOATING DIRECTION PILL ================= */
+.live-swipe-hud{
+  position:fixed;
+  top:54px;
+  left:50%;
+  transform:translate(-50%, -14px) scale(0.94);
+  z-index:260;
+  background:rgba(8, 27, 51, 0.94);
+  color:#fde68a;
+  border:1px solid rgba(245, 158, 11, 0.55);
+  border-radius:999px;
+  padding:6px 14px;
+  font-family:'Plus Jakarta Sans', sans-serif;
+  font-size:11.5px;
+  font-weight:800;
+  letter-spacing:.25px;
+  box-shadow:0 10px 26px rgba(2, 6, 23, 0.35);
+  pointer-events:none;
+  opacity:0;
+  white-space:nowrap;
+  transition:opacity .18s ease, transform .2s cubic-bezier(.16,1,.3,1);
+}
+.live-swipe-hud.visible{
+  opacity:1;
+  transform:translate(-50%, 0) scale(1);
+}
 </style>
 </head>
 <body>
@@ -1941,6 +1968,7 @@ tr{
     </div>
   </div>
 </header>
+<div class="live-swipe-hud" id="liveSwipeHud" aria-live="polite"></div>
 
 <!-- Left Sidebar Drawer (Compact Logo Rail by default; expands on click) -->
 <div class="left-drawer-backdrop" id="leftDrawerBackdrop"></div>
@@ -4266,35 +4294,120 @@ window.__loadQrFallback = function() {
   $('backToEditorBtn').addEventListener('click', startBrandNewKhata);
   $('settingsBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
 
-  var touchStartX = 0, touchStartY = 0, touchIgnore = false;
+  var touchStartX = 0, touchStartY = 0, touchLastDx = 0, touchIgnore = false, isSwipingTabs = false;
+
+  function getActiveWorkspaceEl() {
+    if (activeTab === 'summary') return $('summaryWorkspace');
+    if (activeTab === 'settings') return $('settingsWorkspace');
+    return $('editorWorkspace');
+  }
+
+  function getTabLabel(tabKey) {
+    if (tabKey === 'summary') return '📊 Khata Summary';
+    if (tabKey === 'settings') return '⚙️ Settings';
+    return '📝 Editor';
+  }
+
+  function hideSwipeHudAndResetDrag(el) {
+    var hud = $('liveSwipeHud');
+    if (hud) hud.classList.remove('visible');
+    if (el) {
+      el.style.transition = 'transform .24s cubic-bezier(.16,1,.3,1), opacity .2s ease';
+      el.style.transform = '';
+      el.style.opacity = '';
+      setTimeout(function() {
+        if (el) el.style.transition = '';
+      }, 260);
+    }
+  }
+
+  function isAnyBlockingOverlayOpen() {
+    var drawerOpen = Boolean($('leftSidebarDrawer') && $('leftSidebarDrawer').classList.contains('open'));
+    if (drawerOpen) return true;
+    var modalIds = ['pinModal', 'changePinModal', 'firstSetupModal', 'licenseLockModal', 'deleteAllConfirmModal', 'installAppModal', 'appUpdateModal'];
+    for (var i = 0; i < modalIds.length; i++) {
+      var mEl = $(modalIds[i]);
+      if (mEl && !mEl.hidden) return true;
+    }
+    return false;
+  }
+
   document.addEventListener('touchstart', function(e) {
-    if (!e.touches || e.touches.length !== 1) { touchIgnore = true; return; }
+    if (!e.touches || e.touches.length !== 1 || isAnyBlockingOverlayOpen()) {
+      touchIgnore = true;
+      isSwipingTabs = false;
+      return;
+    }
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-    var inHorizontalScroll = e.target && e.target.closest && e.target.closest('.ledger-table-wrap');
-    touchIgnore = (tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(inHorizontalScroll));
+    var inHorizontalScroll = e.target && e.target.closest && e.target.closest('.ledger-table-wrap, .sw-quick-pills');
+    touchIgnore = (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option' || Boolean(inHorizontalScroll));
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
+    touchLastDx = 0;
+    isSwipingTabs = false;
+  }, {passive: true});
+
+  document.addEventListener('touchmove', function(e) {
+    if (touchIgnore || !e.touches || e.touches.length !== 1 || isAnyBlockingOverlayOpen()) return;
+    var dx = e.touches[0].clientX - touchStartX;
+    var dy = e.touches[0].clientY - touchStartY;
+    if (!isSwipingTabs) {
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+        isSwipingTabs = true;
+      } else {
+        return;
+      }
+    }
+    touchLastDx = dx;
+    var curIdx = TAB_ORDER.indexOf(activeTab);
+    var targetTab = null;
+    if (dx < 0 && curIdx < TAB_ORDER.length - 1) targetTab = TAB_ORDER[curIdx + 1];
+    else if (dx > 0 && curIdx > 0) targetTab = TAB_ORDER[curIdx - 1];
+
+    var wsEl = getActiveWorkspaceEl();
+    var clampedDx = Math.max(-72, Math.min(72, dx * 0.32));
+    if (wsEl) {
+      wsEl.style.transition = 'none';
+      wsEl.style.transform = 'translate3d(' + clampedDx + 'px, 0, 0)';
+      wsEl.style.opacity = String(Math.max(0.84, 1 - Math.abs(clampedDx) / 360));
+    }
+    var hud = $('liveSwipeHud');
+    if (hud) {
+      if (targetTab) {
+        hud.textContent = (dx < 0 ? '← Swipe for ' : 'Swipe for → ') + getTabLabel(targetTab);
+      } else {
+        hud.textContent = dx < 0 ? 'End of tabs →' : '← Start of tabs';
+      }
+      hud.classList.add('visible');
+    }
   }, {passive: true});
 
   document.addEventListener('touchend', function(e) {
-    if (touchIgnore || !e.changedTouches || e.changedTouches.length !== 1) return;
-    var drawerOpen = Boolean($('leftSidebarDrawer') && $('leftSidebarDrawer').classList.contains('open'));
-    if (drawerOpen) return;
-    if (
-      !$('pinModal').hidden ||
-      !$('changePinModal').hidden ||
-      !$('firstSetupModal').hidden ||
-      !$('licenseLockModal').hidden ||
-      ($('deleteAllConfirmModal') && !$('deleteAllConfirmModal').hidden) ||
-      ($('installAppModal') && !$('installAppModal').hidden) ||
-      ($('appUpdateModal') && !$('appUpdateModal').hidden)
-    ) return;
+    var wsEl = getActiveWorkspaceEl();
+    if (touchIgnore || !e.changedTouches || e.changedTouches.length !== 1) {
+      hideSwipeHudAndResetDrag(wsEl);
+      isSwipingTabs = false;
+      return;
+    }
+    if (isAnyBlockingOverlayOpen()) {
+      hideSwipeHudAndResetDrag(wsEl);
+      isSwipingTabs = false;
+      return;
+    }
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
-    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.75) return;
+    var movedHorizontally = Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.35;
     var curIdx = TAB_ORDER.indexOf(activeTab);
-    if (dx < 0 && curIdx < TAB_ORDER.length - 1) switchWorkspace(TAB_ORDER[curIdx + 1]);
-    else if (dx > 0 && curIdx > 0) switchWorkspace(TAB_ORDER[curIdx - 1]);
+    var nextTab = null;
+    if (movedHorizontally) {
+      if (dx < 0 && curIdx < TAB_ORDER.length - 1) nextTab = TAB_ORDER[curIdx + 1];
+      else if (dx > 0 && curIdx > 0) nextTab = TAB_ORDER[curIdx - 1];
+    }
+    hideSwipeHudAndResetDrag(wsEl);
+    isSwipingTabs = false;
+    if (nextTab) {
+      switchWorkspace(nextTab);
+    }
   }, {passive: true});
 
   /* ================= SUMMARY & LEDGER ================= */
@@ -5388,27 +5501,29 @@ window.__loadQrFallback = function() {
       if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === 'function') {
         var promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        closeInstallAppModalToRail();
         promptEvent.prompt();
         promptEvent.userChoice.then(function(choice) {
           if (choice && choice.outcome === 'accepted') {
             try { localStorage.setItem('cashMemoStudio_AppInstalled_v1', '1'); } catch (e) {}
             syncInstallUiVisibility();
-          } else {
-            closeInstallAppModalToRail();
           }
-        }).catch(function() {
-          closeInstallAppModalToRail();
-        });
+        }).catch(function() {});
       } else {
         closeInstallAppModalToRail();
-        alert('Browser ke top-right menu (⋮) mein "Install app" ya "Add to Home screen" select karke install kar sakte hain.');
+        if (navigator.share) {
+          navigator.share({
+            title: document.title || 'Cash Memo Studio',
+            url: window.location.href
+          }).catch(function() {});
+        }
       }
     });
   }
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.05';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.06';
   var latestDetectedVersion = '';
 
   function extractBuildVersionFromHtml(htmlText) {
