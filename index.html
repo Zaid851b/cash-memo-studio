@@ -1954,13 +1954,14 @@ tr{
   body.kb-open .modal-overlay:not([hidden]),
   body.kb-open .pin-overlay:not([hidden]) {
     align-items: flex-start !important;
-    padding-top: 14px !important;
+    padding-top: 16vh !important;
   }
   body.kb-open .pin-card,
   body.kb-open .license-lock-card {
-    transform: translateY(-28px) !important;
-    max-height: calc(100vh - 280px) !important;
+    transform: translateY(-10px) !important;
+    max-height: 46vh !important;
     overflow-y: auto !important;
+    padding: 16px 18px !important;
   }
 }
 
@@ -1970,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=22">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=23">
 </head>
 <body>
 
@@ -2507,7 +2508,10 @@ Item-B 5 120"></textarea>
 
       <div class="drive-connected-box" id="settingsDriveBox">
         <span id="settingsDriveLabel">Google Drive: Not Connected</span>
-        <button type="button" id="settingsConnectDriveBtn" style="border:0;background:#065f46;color:#fff;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer">Connect Drive</button>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button type="button" id="settingsConnectDriveBtn" style="border:0;background:#065f46;color:#fff;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer">Connect Drive</button>
+          <button type="button" id="settingsSwitchDriveBtn" style="border:1px solid #065f46;background:#ffffff;color:#065f46;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer">Change Account</button>
+        </div>
       </div>
 
       <button class="btn btn-sheet-sync" id="syncSheetBtn" type="button" style="font-weight:800">🔄 Sync All Records with My Google Drive</button>
@@ -3015,7 +3019,7 @@ window.__loadQrFallback = function() {
   };
 
   var businessProfile = Object.assign({}, defaultProfile);
-  var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '' };
+  var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false };
   var googleAccessToken = '';
   var tokenClient = null;
   var isUnlockedSession = false;
@@ -3089,8 +3093,9 @@ window.__loadQrFallback = function() {
     var lbl = $('settingsDriveLabel');
     var btn = $('settingsConnectDriveBtn');
     if (lbl) {
+      var acctSuffix = driveMeta.connectedEmail ? (' • ' + driveMeta.connectedEmail) : '';
       lbl.textContent = connected
-        ? '✅ Google Drive Linked (' + (googleAccessToken ? 'Online' : 'Tap Sync to Re-auth') + ')'
+        ? ('✅ Google Drive Linked' + acctSuffix + (driveMeta.permanentlyBound ? ' (Locked)' : ''))
         : 'Google Drive: Not Connected';
     }
     if (btn) {
@@ -3106,23 +3111,33 @@ window.__loadQrFallback = function() {
   }
 
   /* ================= DIRECT GOOGLE DRIVE & SHEETS REST API ENGINE ================= */
-  function requestGoogleToken(promptMode) {
+  function requestGoogleToken(promptMode, allowCachedToken) {
     return new Promise(function(resolve, reject) {
       if (!hasValidClientId()) {
         reject(new Error('Seller ne abhi Google OAuth Client ID configure nahi ki hai. Offline mode use karein ya Client ID daalein.'));
         return;
       }
+      if (allowCachedToken !== false && googleAccessToken) {
+        try {
+          var cachedRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem('cashMemoStudio_DriveTokenCache_v1');
+          if (cachedRaw) {
+            var cObj = JSON.parse(cachedRaw);
+            if (cObj && cObj.token === googleAccessToken && (!cObj.exp || Date.now() < (cObj.exp - 60000))) {
+              resolve(googleAccessToken);
+              return;
+            }
+          }
+        } catch (e) {}
+      }
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
         reject(new Error('Google Sign-In library load ho rahi hai. 2 second baad try karein.'));
         return;
       }
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_OAUTH_CLIENT_ID,
-          scope: DRIVE_SCOPES,
-          callback: function() {}
-        });
-      }
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_OAUTH_CLIENT_ID,
+        scope: DRIVE_SCOPES,
+        callback: function() {}
+      });
       tokenClient.callback = function(resp) {
         if (resp && resp.access_token) {
           googleAccessToken = resp.access_token;
@@ -3132,26 +3147,33 @@ window.__loadQrFallback = function() {
             sessionStorage.setItem('cashMemoStudio_DriveSession_v1', payload);
             localStorage.setItem('cashMemoStudio_DriveTokenCache_v1', payload);
           } catch (e) {}
-          if (!driveMeta.connectedEmail) {
-            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { 'Authorization': 'Bearer ' + googleAccessToken }
-            }).then(function(uRes) { return uRes.ok ? uRes.json() : null; })
-              .then(function(uInfo) {
-                if (uInfo && uInfo.email) {
-                  driveMeta.connectedEmail = String(uInfo.email).trim().toLowerCase();
-                  saveBusinessProfileToLocal();
-                }
-              }).catch(function() {});
-          }
+          fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { 'Authorization': 'Bearer ' + googleAccessToken }
+          }).then(function(uRes) { return uRes.ok ? uRes.json() : null; })
+            .then(function(uInfo) {
+              if (uInfo && uInfo.email) {
+                driveMeta.connectedEmail = String(uInfo.email).trim().toLowerCase();
+                driveMeta.permanentlyBound = true;
+                saveBusinessProfileToLocal();
+                updateDriveStatusUI();
+              }
+            }).catch(function() {});
+          driveMeta.permanentlyBound = true;
+          saveBusinessProfileToLocal();
           updateDriveStatusUI();
           resolve(googleAccessToken);
         } else {
           reject(new Error((resp && resp.error_description) || 'Google Sign-In cancel hua.'));
         }
       };
-      var reqOpts = { prompt: promptMode || '' };
+      var effectivePrompt = promptMode;
+      if (effectivePrompt === 'consent' && driveMeta && driveMeta.connectedEmail && driveMeta.permanentlyBound) {
+        effectivePrompt = '';
+      }
+      var reqOpts = { prompt: effectivePrompt || '' };
       if (driveMeta && driveMeta.connectedEmail) {
         reqOpts.hint = driveMeta.connectedEmail;
+        reqOpts.login_hint = driveMeta.connectedEmail;
       }
       tokenClient.requestAccessToken(reqOpts);
     });
@@ -3434,8 +3456,8 @@ window.__loadQrFallback = function() {
           return false;
         });
     }
-    // Silent background token refresh & live sync when previously linked to Google Drive
-    if (driveMeta.spreadsheetId && window.google && google.accounts && google.accounts.oauth2) {
+    // If already linked, keep local/cached records active without popping up account chooser automatically
+    if (false && driveMeta.spreadsheetId && window.google && google.accounts && google.accounts.oauth2) {
       return requestGoogleToken('')
         .then(function() {
           return findOrCreateUserSpreadsheet(false);
@@ -3758,7 +3780,7 @@ window.__loadQrFallback = function() {
   });
 
   $('settingsConnectDriveBtn').addEventListener('click', function() {
-    connectAndSyncUserDrive(true)
+    connectAndSyncUserDrive(false)
       .then(function() {
         alert('✅ Connected & synced with your Google Drive!');
       })
@@ -3766,6 +3788,43 @@ window.__loadQrFallback = function() {
         alert(err.message || 'Unable to connect Google Drive.');
       });
   });
+
+  if ($('settingsSwitchDriveBtn')) {
+    $('settingsSwitchDriveBtn').addEventListener('click', function() {
+      if (!confirm('Kya aap Google Drive account change karna chahte hain?')) return;
+      driveMeta.connectedEmail = '';
+      driveMeta.permanentlyBound = false;
+      driveMeta.spreadsheetId = '';
+      googleAccessToken = '';
+      try {
+        sessionStorage.removeItem('cashMemoStudio_DriveSession_v1');
+        localStorage.removeItem('cashMemoStudio_DriveTokenCache_v1');
+      } catch (e) {}
+      saveBusinessProfileToLocal();
+      updateDriveStatusUI();
+      refreshSavedStatusBadge('syncing');
+      if (!tokenClient && window.google && google.accounts && google.accounts.oauth2 && hasValidClientId()) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_OAUTH_CLIENT_ID,
+          scope: DRIVE_SCOPES,
+          callback: function() {}
+        });
+      }
+      requestGoogleToken('select_account', false)
+        .then(function() { return findOrCreateUserSpreadsheet(true); })
+        .then(function() { return pullDataFromUserDriveSheet(); })
+        .then(function() { return pushDataToUserDriveSheet(savedMemos, businessProfile); })
+        .then(function() {
+          updateDriveStatusUI();
+          refreshSavedStatusBadge('idle');
+          alert('✅ Naya Google account link aur sync ho gaya!');
+        })
+        .catch(function(err) {
+          refreshSavedStatusBadge('idle');
+          alert(err.message || 'Account change cancel hua.');
+        });
+    });
+  }
 
   /* ================= CORE BILLING, PAGINATION & KHATA ENGINE ================= */
   var items = [{description: '', hsn: '', unit: '', qty: 1, rate: ''}];
@@ -5600,7 +5659,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.41-V22-DARK-KB';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.42-V23-LOCKED-ACCT';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5754,9 +5813,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=22"></script>
+<script src="./smart-catalog.js?v=23"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=22"></script>
+<script src="./gst-tax-invoice.js?v=23"></script>
 </body>
 </html>
