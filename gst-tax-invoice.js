@@ -451,14 +451,14 @@
     var container = byId('pagesContainer');
     if (!container) return;
 
-    var clientName = (byId('clientName') ? byId('clientName').value.trim() : '') || '—';
+    var clientName = (byId('clientName') ? byId('clientName').value.trim() : '');
     var receiverAddr = (byId('location') ? byId('location').value.trim() : '') || '';
     var clientMob = (byId('clientMobile') ? byId('clientMobile').value.trim() : '') || '';
     var memoDate = byId('memoDate') ? byId('memoDate').value : '';
 
     var supName = gstCfg.supplierName || (byId('navBusinessTitle') ? byId('navBusinessTitle').textContent : 'YOUR COMPANY NAME');
     var supAddr = gstCfg.supplierAddr || (byId('navBusinessSub') ? byId('navBusinessSub').textContent : '');
-    var supGstin = gstCfg.supplierGstin || '—';
+    var supGstin = gstCfg.supplierGstin || '';
     var supState = gstCfg.supplierState || '24 - Gujarat';
     var supPan = gstCfg.supplierPan || extractPanFromGstin(gstCfg.supplierGstin);
     var supCin = gstCfg.supplierCin || '';
@@ -566,7 +566,7 @@
               '<div class="gst-company-block">' +
                 '<div class="gst-co-name">' + esc(supName) + '</div>' +
                 '<div class="gst-co-addr">' + esc(supAddr) + '</div>' +
-                (supGstin && supGstin !== '—' ? '<div class="gst-co-gst-line">GSTIN : ' + esc(supGstin) + '</div>' : '') +
+                (supGstin ? '<div class="gst-co-gst-line">GSTIN : ' + esc(supGstin) + '</div>' : '') +
               '</div>' +
             '</div>' +
             '<div class="gst-title-bar">' +
@@ -582,7 +582,7 @@
                   (receiverAddressBlock ? '<div class="gst-receiver-addr">' + esc(receiverAddressBlock) + '</div>' : '') +
                 '</div>' +
                 '<div class="gst-receiver-tax-ids">' +
-                  '<div><strong>GSTIN :</strong> ' + esc(buyerGstinVal || 'Unregistered / Consumer') + '</div>' +
+                  '<div><strong>GSTIN :</strong> ' + esc(buyerGstinVal) + '</div>' +
                   '<div><strong>STATE :</strong> ' + esc(buyerStateVal) + '</div>' +
                   (buyerPanVal ? '<div><strong>PAN :</strong> ' + esc(buyerPanVal) + '</div>' : '') +
                 '</div>' +
@@ -590,10 +590,10 @@
               '<div class="gst-invoice-meta-cell">' +
                 '<div class="gst-meta-line"><span>Invoice No</span><span>: ' + esc(memoNo) + '</span></div>' +
                 '<div class="gst-meta-line"><span>Invoice Date</span><span>: ' + esc(memoDate) + '</span></div>' +
-                '<div class="gst-meta-line"><span>Vehicle No</span><span>: ' + esc(gstBillMeta.vehicleNo || '—') + '</span></div>' +
-                '<div class="gst-meta-line"><span>Transporter</span><span>: ' + esc(gstBillMeta.transporter || '—') + '</span></div>' +
-                '<div class="gst-meta-line"><span>Broker Name</span><span>: ' + esc(gstBillMeta.brokerName || '—') + '</span></div>' +
-                '<div class="gst-meta-line"><span>e-Way Bill No.</span><span>: ' + esc(gstBillMeta.ewayBillNo || '—') + '</span></div>' +
+                '<div class="gst-meta-line"><span>Vehicle No</span><span>: ' + esc(gstBillMeta.vehicleNo || '') + '</span></div>' +
+                '<div class="gst-meta-line"><span>Transporter</span><span>: ' + esc(gstBillMeta.transporter || '') + '</span></div>' +
+                '<div class="gst-meta-line"><span>Broker Name</span><span>: ' + esc(gstBillMeta.brokerName || '') + '</span></div>' +
+                '<div class="gst-meta-line"><span>e-Way Bill No.</span><span>: ' + esc(gstBillMeta.ewayBillNo || '') + '</span></div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -638,10 +638,10 @@
                   '<div class="gst-block-head">Bank Detail</div>' +
                   '<div class="gst-bank-qr-split">' +
                     '<div>' +
-                      '<div class="gst-kv-row"><span>Bank Name</span><span>: ' + esc(gstCfg.bankName || '—') + '</span></div>' +
-                      '<div class="gst-kv-row"><span>Bank Branch</span><span>: ' + esc(gstCfg.bankBranch || '—') + '</span></div>' +
-                      '<div class="gst-kv-row"><span>Bank Ac No.</span><span>: ' + esc(gstCfg.bankAcNo || '—') + '</span></div>' +
-                      '<div class="gst-kv-row"><span>IFSC Code</span><span>: ' + esc(gstCfg.bankIfsc || '—') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>Bank Name</span><span>: ' + esc(gstCfg.bankName || '') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>Bank Branch</span><span>: ' + esc(gstCfg.bankBranch || '') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>Bank Ac No.</span><span>: ' + esc(gstCfg.bankAcNo || '') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>IFSC Code</span><span>: ' + esc(gstCfg.bankIfsc || '') + '</span></div>' +
                     '</div>' +
                     (paymentQrUrl
                       ? '<div class="gst-pay-qr-mini"><img src="' + paymentQrUrl + '" alt="UPI Scan to Pay"><div style="font-size:7.5px;font-weight:800;color:#081b33;margin-top:2px">Scan to Pay UPI</div></div>'
@@ -655,7 +655,7 @@
                 '</div>' +
                 '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700">' +
                   '<span>Credit Days : ' + esc(gstCfg.creditDays || '0') + '</span>' +
-                  '<span>Payment Terms : ' + esc(gstCfg.paymentTerms || '—') + '</span>' +
+                  '<span>Payment Terms : ' + esc(gstCfg.paymentTerms || '') + '</span>' +
                 '</div>' +
               '</div>' +
               '<div class="gst-bottom-right">' +
@@ -674,12 +674,8 @@
                 '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="gst-terms-sign-row">' +
+            '<div class="gst-terms-sign-row gst-terms-sign-2col">' +
               '<div class="gst-terms-box">' + termsLinesHtml + '</div>' +
-              '<div class="gst-esign-box">' +
-                '<div class="gst-esign-stamp">eSign</div>' +
-                '<div style="font-size:8px;color:#475569;margin-top:4px">Verified GST Tax Invoice</div>' +
-              '</div>' +
               '<div class="gst-auth-box">' +
                 '<div style="font-weight:800;color:#081b33;font-size:9.5px">For ' + esc(gstCfg.signatoryFor || supName) + '</div>' +
                 (savedSig ? '<img class="gst-auth-sig-img" src="' + savedSig + '" alt="Signature">' : '<div style="height:34px"></div>') +

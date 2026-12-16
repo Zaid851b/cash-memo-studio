@@ -403,9 +403,10 @@ table.gst-items-table tr.gst-total-bar td {
   color: var(--g-primary, #081b33);
 }
 
-.gst-terms-sign-row {
+.gst-terms-sign-row,
+.gst-terms-sign-row.gst-terms-sign-2col {
   display: grid;
-  grid-template-columns: 1.18fr 0.52fr 0.9fr;
+  grid-template-columns: 1.45fr 1fr;
   border: 1.5px solid var(--g-border, #1e293b);
   border-top: 0;
   min-height: 88px;
