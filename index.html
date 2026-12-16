@@ -1971,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=23">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=24">
 </head>
 <body>
 
@@ -3133,11 +3133,13 @@ window.__loadQrFallback = function() {
         reject(new Error('Google Sign-In library load ho rahi hai. 2 second baad try karein.'));
         return;
       }
-      tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_OAUTH_CLIENT_ID,
-        scope: DRIVE_SCOPES,
-        callback: function() {}
-      });
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_OAUTH_CLIENT_ID,
+          scope: DRIVE_SCOPES,
+          callback: function() {}
+        });
+      }
       tokenClient.callback = function(resp) {
         if (resp && resp.access_token) {
           googleAccessToken = resp.access_token;
@@ -3179,13 +3181,25 @@ window.__loadQrFallback = function() {
     });
   }
 
-  function googleApiFetch(url, options) {
+  function googleApiFetch(url, options, _retriedAuth) {
     var opts = Object.assign({}, options || {});
     opts.headers = Object.assign({
       'Authorization': 'Bearer ' + googleAccessToken,
       'Content-Type': 'application/json'
     }, opts.headers || {});
     return fetch(url, opts).then(function(res) {
+      if (res.status === 401 && !_retriedAuth && window.google && google.accounts && google.accounts.oauth2) {
+        return requestGoogleToken('', false).then(function(newTok) {
+          if (!newTok) {
+            googleAccessToken = '';
+            throw new Error('AUTH_EXPIRED');
+          }
+          return googleApiFetch(url, options, true);
+        }).catch(function() {
+          googleAccessToken = '';
+          throw new Error('AUTH_EXPIRED');
+        });
+      }
       if (res.status === 401) {
         googleAccessToken = '';
         throw new Error('AUTH_EXPIRED');
@@ -4154,9 +4168,13 @@ window.__loadQrFallback = function() {
       if (liveDot) liveDot.style.background = '#f59e0b';
       return;
     }
-    if (sheetConnected && driveMeta.spreadsheetId) {
+    if (driveMeta && driveMeta.spreadsheetId) {
       badge.classList.add('saved');
-      badge.textContent = count > 0 ? 'Drive Synced (' + count + ')' : 'Drive Ready';
+      if (googleAccessToken && sheetConnected) {
+        badge.textContent = count > 0 ? 'Drive Synced (' + count + ')' : 'Drive Ready';
+      } else {
+        badge.textContent = count > 0 ? 'Drive Linked (' + count + ')' : 'Drive Linked';
+      }
       if (liveDot) liveDot.style.background = '#22c55e';
     } else {
       badge.classList.add('offline');
@@ -5659,7 +5677,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.42-V23-LOCKED-ACCT';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.43-V24-DRIVE-PERSIST';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5813,9 +5831,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=23"></script>
+<script src="./smart-catalog.js?v=24"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=23"></script>
+<script src="./gst-tax-invoice.js?v=24"></script>
 </body>
 </html>
