@@ -69,23 +69,22 @@ body{
   100%{opacity:1;transform:scale(1) translateY(0)}
 }
 
-/* ================= MODERN GLASS HEADER & SEGMENTED PILL TABS ================= */
+/* ================= SLIM TOP HEADER + COLLAPSIBLE LEFT SIDEBAR ================= */
 .workspace-nav{
   background:linear-gradient(135deg, var(--shell-top) 0%, var(--shell-top-2) 100%);
   border-bottom:1px solid rgba(255,255,255,0.12);
-  padding:12px 16px 14px;
+  padding:7px 14px;
   position:sticky;
   top:0;
-  z-index:100;
-  box-shadow:0 12px 32px rgba(9,17,34,0.28);
+  z-index:120;
+  box-shadow:0 8px 24px rgba(9,17,34,0.22);
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
-  transition:all .25s ease;
 }
 .workspace-nav::after{
   content:'';
   position:absolute;
-  left:0;right:0;bottom:0;height:3px;
+  left:0;right:0;bottom:0;height:2.5px;
   background:linear-gradient(90deg, #c59b27 0%, #f59e0b 50%, #3b82f6 100%);
 }
 .workspace-nav.is-editing-nav::after{
@@ -99,92 +98,167 @@ body{
   display:flex;
   justify-content:space-between;
   align-items:center;
-  gap:12px;
-  flex-wrap:wrap;
+  gap:10px;
 }
 .ws-brand{
   display:flex;
   align-items:center;
-  gap:11px;
+  gap:10px;
   color:#fff;
 }
-.ws-logo-badge{
-  width:38px;
-  height:38px;
-  border-radius:11px;
+.ws-logo-btn{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  border:0;
   background:linear-gradient(135deg, #c59b27 0%, #eab308 100%);
   color:#081b33;
   font-family:'Plus Jakarta Sans',sans-serif;
   font-weight:800;
-  font-size:16px;
-  display:flex;
+  font-size:14px;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
-  box-shadow:0 4px 14px rgba(197,155,39,0.4);
+  box-shadow:0 4px 12px rgba(197,155,39,0.38);
+  cursor:pointer;
   flex:none;
+  transition:transform .18s ease, box-shadow .18s ease;
 }
+.ws-logo-btn:hover{transform:scale(1.04)}
+.ws-logo-btn:active{transform:scale(0.96)}
 .ws-brand-title{
   font-family:'Plus Jakarta Sans',sans-serif;
-  font-size:15.5px;
+  font-size:14px;
   font-weight:800;
-  letter-spacing:.35px;
+  letter-spacing:.3px;
   line-height:1.15;
+  cursor:pointer;
 }
 .ws-brand-sub{
-  font-size:11px;
+  font-size:10px;
   color:#94a3b8;
   font-weight:600;
-  margin-top:2px;
+  margin-top:1px;
   display:flex;
   align-items:center;
-  gap:6px;
+  gap:5px;
 }
 .ws-live-dot{
-  width:7px;height:7px;border-radius:99px;background:#22c55e;
+  width:6px;height:6px;border-radius:99px;background:#22c55e;
   display:inline-block;
   animation:pulseDot 2s infinite;
 }
 
-/* Single-Row Sleek Segmented Control (Fixes the wrapped Settings pill on mobile!) */
-.ws-tabs{
-  display:grid;
-  grid-template-columns:repeat(3, minmax(0,1fr));
-  gap:4px;
-  background:rgba(255,255,255,0.08);
-  border:1px solid rgba(255,255,255,0.12);
-  padding:4px;
-  border-radius:13px;
-  backdrop-filter:blur(8px);
+/* Left Slide-Out Sidebar Drawer (Smooth slide + staggered item transition) */
+.left-drawer-backdrop{
+  position:fixed;
+  inset:0;
+  background:rgba(9,17,34,0.56);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  z-index:240;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .32s cubic-bezier(.16,1,.3,1), visibility .32s ease;
 }
-@media(max-width:720px){
-  .workspace-nav-inner{flex-direction:column;align-items:stretch;gap:10px}
-  .ws-tabs{width:100%}
+.left-drawer-backdrop.open{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.left-sidebar-drawer{
+  position:fixed;
+  top:0;
+  left:0;
+  bottom:0;
+  width:260px;
+  max-width:82vw;
+  background:linear-gradient(180deg, #0b1930 0%, #102342 100%);
+  color:#f8fafc;
+  border-right:1px solid rgba(255,255,255,0.14);
+  box-shadow:20px 0 48px rgba(0,0,0,0.5);
+  z-index:250;
+  padding:16px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  transform:translateX(-104%);
+  opacity:0.65;
+  will-change:transform, opacity;
+  transition:transform .34s cubic-bezier(.16,1,.3,1), opacity .28s ease;
+}
+.left-sidebar-drawer.open{
+  transform:translateX(0);
+  opacity:1;
+}
+.left-sidebar-drawer .ws-tab-btn{
+  opacity:0;
+  transform:translateX(-14px);
+  transition:transform .32s cubic-bezier(.16,1,.3,1), opacity .26s ease, background .18s ease, box-shadow .18s ease;
+}
+.left-sidebar-drawer.open .ws-tab-btn{
+  opacity:1;
+  transform:translateX(0);
+}
+.left-sidebar-drawer.open .ws-tab-btn:nth-child(1){transition-delay:.05s}
+.left-sidebar-drawer.open .ws-tab-btn:nth-child(2){transition-delay:.10s}
+.left-sidebar-drawer.open .ws-tab-btn:nth-child(3){transition-delay:.15s}
+.left-drawer-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding-bottom:12px;
+  border-bottom:1px solid rgba(255,255,255,0.12);
+}
+.left-drawer-close{
+  width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);
+  background:rgba(255,255,255,0.08);color:#fff;font-size:15px;font-weight:700;cursor:pointer;
+}
+.left-nav-list{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-top:4px;
 }
 .ws-tab-btn{
-  border:0;
-  background:transparent;
-  color:#cbd5e1;
+  width:100%;
+  border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.04);
+  color:#e2e8f0;
   font-family:'Plus Jakarta Sans',sans-serif;
-  font-size:12.5px;
+  font-size:13px;
   font-weight:700;
-  padding:8px 10px;
-  border-radius:9px;
+  padding:11px 12px;
+  border-radius:11px;
   cursor:pointer;
-  display:inline-flex;
+  display:flex;
   align-items:center;
-  justify-content:center;
-  gap:5px;
-  transition:all .22s cubic-bezier(.22,1,.36,1);
-  white-space:nowrap;
+  justify-content:flex-start;
+  gap:9px;
+  text-align:left;
+  transition:all .18s ease;
 }
-.ws-tab-btn:hover{color:#fff;background:rgba(255,255,255,.07)}
+.ws-tab-btn:hover{
+  background:rgba(255,255,255,0.11);
+}
 .ws-tab-btn.active{
-  background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  background:linear-gradient(135deg, #c59b27 0%, #eab308 100%);
   color:#081b33;
-  box-shadow:0 4px 12px rgba(0,0,0,.24);
-  transform:translateY(-0.5px);
+  border-color:transparent;
+  box-shadow:0 6px 16px rgba(197,155,39,0.32);
 }
-.swipe-hint-bar{
+.left-drawer-foot{
+  margin-top:auto;
+  padding-top:12px;
+  border-top:1px solid rgba(255,255,255,0.12);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.swipe-hint-bar{display:none;
   display:none;
   background:linear-gradient(90deg, rgba(37,99,235,0.08), rgba(197,155,39,0.1), rgba(37,99,235,0.08));
   color:#1e3a8a;
@@ -196,7 +270,7 @@ body{
   letter-spacing:.2px;
 }
 @media(max-width:900px){
-  .swipe-hint-bar{display:block}
+  .swipe-hint-bar{display:none;display:block}
 }
 
 /* ================= EDITING MODE BANNER ================= */
@@ -1395,28 +1469,178 @@ table.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5px 
   text-align:center;font-size:11px;font-weight:700;color:#94a3b8;
   margin:12px 0;position:relative;text-transform:uppercase;letter-spacing:.6px;
 }
+
+/* ================= GLOBAL FLUID UI & LAYOUT TRANSITIONS ================= */
+:root{
+  --ease-fluid: cubic-bezier(.16, 1, .3, 1);
+  --ease-snappy: cubic-bezier(.2, .8, .2, 1);
+}
+
+@keyframes viewEnter{
+  0%{opacity:0;transform:translateY(12px) scale(0.992)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+
+@keyframes cardReveal{
+  0%{opacity:0;transform:translateY(8px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+
+@keyframes modalBackdropFade{
+  0%{opacity:0}
+  100%{opacity:1}
+}
+
+@keyframes modalCardSpring{
+  0%{opacity:0;transform:translateY(16px) scale(0.96)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+
+html{scroll-behavior:smooth}
+body{transition:background-color .28s var(--ease-fluid), color .28s var(--ease-fluid)}
+
+/* Workspace Views (Editor, Khata Summary, Settings) */
+#editorWorkspace,
+#summaryWorkspace,
+#settingsWorkspace,
+main.workspace,
+section.summary-workspace,
+section.settings-workspace{
+  animation:viewEnter .36s var(--ease-fluid) both;
+}
+
+/* Cards, Summary Stat Boxes & Preview Panels */
+.card,
+.summary-stat,
+.stat-card,
+.khata-card,
+.archive-card,
+.sheet-wrap,
+.preview-stage,
+.seller-support-box,
+.sig-preview-box{
+  transition:transform .26s var(--ease-fluid), box-shadow .26s var(--ease-fluid), border-color .24s ease, background-color .24s ease;
+  animation:cardReveal .36s var(--ease-fluid) both;
+}
+.card:hover,
+.summary-stat:hover,
+.stat-card:hover,
+.khata-card:hover{
+  transform:translateY(-2px);
+  box-shadow:0 14px 30px rgba(15,23,42,0.08);
+}
+
+/* Buttons, Badges & Interactive Pills */
+.btn,
+.trial-banner-pill,
+.seller-wa-btn,
+.badge,
+.status-pill,
+.chip,
+button{
+  transition:transform .18s var(--ease-snappy), box-shadow .22s var(--ease-fluid), background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease;
+}
+.btn:hover:not(:disabled),
+.trial-banner-pill:hover,
+.seller-wa-btn:hover{
+  transform:translateY(-1.5px);
+}
+.btn:active:not(:disabled),
+.trial-banner-pill:active,
+.seller-wa-btn:active{
+  transform:scale(0.975);
+}
+
+/* Inputs, Selects & Textareas */
+input,
+select,
+textarea{
+  transition:border-color .2s var(--ease-fluid), box-shadow .22s var(--ease-fluid), background-color .2s ease, transform .18s ease;
+}
+input:focus,
+select:focus,
+textarea:focus{
+  box-shadow:0 0 0 3.5px rgba(37,99,235,0.14);
+}
+
+/* Memo Item Rows, Khata Rows & Table Rows */
+.item-row,
+.archive-row,
+.memo-list-item,
+.summary-row,
+tr{
+  transition:background-color .2s ease, transform .22s var(--ease-fluid), box-shadow .22s ease, border-color .2s ease;
+}
+.item-row{
+  animation:cardReveal .24s var(--ease-fluid) both;
+}
+.archive-row:hover,
+.memo-list-item:hover{
+  transform:translateX(3px);
+}
+
+/* Live Paper Sheet Preview */
+.sheet{
+  transition:transform .28s var(--ease-fluid), box-shadow .28s var(--ease-fluid), opacity .24s ease;
+}
+
+/* Popups & Overlays (Setup Wizard, PIN Lock, License Lock, Type-DELETE Modal) */
+.pin-overlay:not([hidden]),
+.setup-overlay:not([hidden]){
+  animation:modalBackdropFade .24s var(--ease-fluid) both;
+}
+.pin-overlay:not([hidden]) .pin-card,
+.setup-overlay:not([hidden]) .setup-wizard-card{
+  animation:modalCardSpring .34s var(--ease-fluid) both;
+}
+
+/* Keep Print / 3x HD Export 100% Static & Crisp */
+@media print{
+  *, *::before, *::after{
+    animation:none !important;
+    transition:none !important;
+    transform:none !important;
+  }
+}
 </style>
 </head>
 <body>
 
-<!-- Top Glass Workspace Navigation Bar -->
+<!-- Slim Top Header Bar (Logo toggles Left Sidebar) -->
 <header class="workspace-nav" id="workspaceNav">
   <div class="workspace-nav-inner">
     <div class="ws-brand">
-      <div class="ws-logo-badge" id="navMonogram">CM</div>
-      <div>
+      <button type="button" class="ws-logo-btn" id="navMonogram" title="Open Menu" aria-label="Open Navigation Menu">CM</button>
+      <div id="navTitleToggle">
         <div class="ws-brand-title" id="navBusinessTitle">CASH MEMO STUDIO</div>
         <div class="ws-brand-sub"><span class="ws-live-dot"></span> <span id="navBusinessSub">Cloud Billing &amp; Khata</span></div>
       </div>
-      <button type="button" class="trial-banner-pill" id="navLicenseBadge" title="Tap to view or activate license">⏳ 7-Day Free Trial</button>
-    </div>
-    <div class="ws-tabs">
-      <button type="button" class="ws-tab-btn active" id="navEditorBtn">📝 Editor</button>
-      <button type="button" class="ws-tab-btn" id="navSummaryBtn">📊 Khata Summary</button>
-      <button type="button" class="ws-tab-btn" id="navSettingsBtn">⚙️ Settings</button>
     </div>
   </div>
 </header>
+
+<!-- Left Sidebar Drawer (Collapsed by default; expands on logo click) -->
+<div class="left-drawer-backdrop" id="leftDrawerBackdrop"></div>
+<aside class="left-sidebar-drawer" id="leftSidebarDrawer" aria-label="Navigation Sidebar">
+  <div class="left-drawer-head">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="ws-logo-btn" id="drawerMonogramBadge" style="width:30px;height:30px;font-size:13px;cursor:default">CM</span>
+      <div>
+        <div style="font-size:13px;font-weight:800;line-height:1.15" id="drawerBusinessTitle">CASH MEMO STUDIO</div>
+        <div style="font-size:10px;color:#94a3b8">Workspace Menu</div>
+      </div>
+    </div>
+    <button type="button" class="left-drawer-close" id="closeSidebarBtn" title="Close Menu">✕</button>
+  </div>
+  <nav class="left-nav-list">
+    <button type="button" class="ws-tab-btn active" id="navEditorBtn">📝 Editor</button>
+    <button type="button" class="ws-tab-btn" id="navSummaryBtn">📊 Khata Summary</button>
+    <button type="button" class="ws-tab-btn" id="navSettingsBtn">⚙️ Settings</button>
+  </nav>
+  <div class="left-drawer-foot">
+    <button type="button" class="trial-banner-pill" id="navLicenseBadge" title="Tap to view or activate license">⏳ 7-Day Free Trial</button>
+  </div>
+</aside>
 <div class="swipe-hint-bar">👈 Swipe Left / Right to switch tabs (Editor ⇄ Khata Summary ⇄ Settings) 👉</div>
 
 <!-- ================= FIRST-TIME ZERO-SETUP WIZARD MODAL ================= -->
@@ -1944,9 +2168,55 @@ Item-B 5 120"></textarea>
         </div>
         <button class="btn btn-ghost" id="clearSigBtn" type="button" hidden>Remove Saved Signature</button>
       </div>
+
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">
+
+      <div class="section-title" style="margin-bottom:8px">
+        <span>👤 Account &amp; Data Controls</span>
+      </div>
+      <div class="hint" style="margin-bottom:10px">
+        Google Drive se sign out karein ya Sign Out + Drive file &amp; device ka poora data delete karke fresh start karein.
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-secondary" id="signOutDriveBtn" type="button">🚪 Sign Out (Google Drive)</button>
+        <button class="btn btn-ghost" id="signOutDeleteAllBtn" type="button" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2">🗑️ Sign Out &amp; Remove All Data</button>
+      </div>
     </div>
   </div>
 </section>
+
+<!-- Custom Type-DELETE Confirmation Modal -->
+<div class="pin-overlay" id="deleteAllConfirmModal" hidden>
+  <div class="pin-card" style="max-width:410px;text-align:left;border-top:5px solid #dc2626">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div style="width:40px;height:40px;border-radius:12px;background:#fee2e2;color:#b91c1c;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none">⚠️</div>
+      <div>
+        <h3 style="margin:0;color:#991b1b;font-size:16.5px">Permanent Delete &amp; Sign Out</h3>
+        <div style="font-size:11.5px;color:#64748b;margin-top:2px">Google Drive sheet + device ka saara data hat jayega</div>
+      </div>
+    </div>
+    <p class="hint" style="margin:8px 0 12px;color:#334155;line-height:1.45">
+      Isse aapki <b>Google Drive sheet file</b> aur is phone/PC ke saare <b>memos, khata records, PIN, QR, signature aur shop profile</b> permanent delete ho jayenge. Yeh action wapas nahi ho sakta.
+    </p>
+    <label for="deleteConfirmTypeInput" style="display:block;font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px">
+      Confirm karne ke liye neeche <span style="color:#dc2626;background:#fef2f2;padding:2px 6px;border-radius:5px;border:1px solid #fecaca">DELETE</span> type karein:
+    </label>
+    <input
+      type="text"
+      id="deleteConfirmTypeInput"
+      placeholder="Type DELETE here"
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      style="width:100%;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:11px;font-size:14px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;outline:none;margin-bottom:8px"
+    >
+    <div id="deleteConfirmErrorMsg" style="min-height:16px;font-size:11.5px;font-weight:700;color:#dc2626;margin-bottom:10px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px">
+      <button type="button" class="btn btn-ghost" id="cancelDeleteAllModalBtn" style="margin:0">Cancel</button>
+      <button type="button" class="btn" id="confirmDeleteAllModalBtn" disabled style="margin:0;background:#dc2626;color:#fff;opacity:0.45;cursor:not-allowed">🗑️ Delete Everything</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.onQrLibReady && window.onQrLibReady()" onerror="window.__loadQrFallback && window.__loadQrFallback()"></script>
@@ -2339,6 +2609,8 @@ window.__loadQrFallback = function() {
       : name.slice(0, 2).toUpperCase();
 
     $('navMonogram').textContent = mono || 'CM';
+    if ($('drawerMonogramBadge')) $('drawerMonogramBadge').textContent = mono || 'CM';
+    if ($('drawerBusinessTitle')) $('drawerBusinessTitle').textContent = name.toUpperCase();
     $('navBusinessTitle').textContent = name.toUpperCase();
     $('navBusinessSub').textContent = sub;
     document.title = name + ' — Cash Memo Studio';
@@ -3494,9 +3766,15 @@ window.__loadQrFallback = function() {
   function switchWorkspace(target) {
     if (TAB_ORDER.indexOf(target) === -1) target = 'editor';
     activeTab = target;
+    var activeSection = target === 'summary' ? $('summaryWorkspace') : (target === 'settings' ? $('settingsWorkspace') : $('editorWorkspace'));
     $('editorWorkspace').hidden = target !== 'editor';
     $('summaryWorkspace').hidden = target !== 'summary';
     $('settingsWorkspace').hidden = target !== 'settings';
+    if (activeSection) {
+      activeSection.style.animation = 'none';
+      void activeSection.offsetWidth;
+      activeSection.style.animation = '';
+    }
     $('navEditorBtn').classList.toggle('active', target === 'editor');
     $('navSummaryBtn').classList.toggle('active', target === 'summary');
     $('navSettingsBtn').classList.toggle('active', target === 'settings');
@@ -3511,9 +3789,34 @@ window.__loadQrFallback = function() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   }
 
-  $('navEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); });
-  $('navSummaryBtn').addEventListener('click', function() { switchWorkspace('summary'); });
-  $('navSettingsBtn').addEventListener('click', function() { switchWorkspace('settings'); });
+  function setLeftSidebarOpen(open) {
+    var drawer = $('leftSidebarDrawer');
+    var backdrop = $('leftDrawerBackdrop');
+    if (!drawer || !backdrop) return;
+    if (open) {
+      drawer.classList.add('open');
+      backdrop.classList.add('open');
+    } else {
+      drawer.classList.remove('open');
+      backdrop.classList.remove('open');
+    }
+  }
+  if ($('navMonogram')) $('navMonogram').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var drawer = $('leftSidebarDrawer');
+    setLeftSidebarOpen(!(drawer && drawer.classList.contains('open')));
+  });
+  if ($('navTitleToggle')) $('navTitleToggle').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var drawer = $('leftSidebarDrawer');
+    setLeftSidebarOpen(!(drawer && drawer.classList.contains('open')));
+  });
+  if ($('closeSidebarBtn')) $('closeSidebarBtn').addEventListener('click', function() { setLeftSidebarOpen(false); });
+  if ($('leftDrawerBackdrop')) $('leftDrawerBackdrop').addEventListener('click', function() { setLeftSidebarOpen(false); });
+
+  $('navEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); setLeftSidebarOpen(false); });
+  $('navSummaryBtn').addEventListener('click', function() { switchWorkspace('summary'); setLeftSidebarOpen(false); });
+  $('navSettingsBtn').addEventListener('click', function() { switchWorkspace('settings'); setLeftSidebarOpen(false); });
   $('summaryBackEditorBtn').addEventListener('click', function() { switchWorkspace('editor'); });
   $('backToEditorBtn').addEventListener('click', startBrandNewKhata);
   $('settingsBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
@@ -4172,6 +4475,158 @@ window.__loadQrFallback = function() {
     try { localStorage.removeItem(SIG_STORAGE_KEY); } catch (e) {}
     savedSignatureData = ''; $('signatureUpload').value = ''; $('clearSigBtn').hidden = true; updateSettingsSigPreview(); renderAllPages(false);
   });
+
+  function revokeGoogleTokenQuietly(tokenToRevoke) {
+    var tok = tokenToRevoke || googleAccessToken || '';
+    googleAccessToken = '';
+    if (tok && window.google && google.accounts && google.accounts.oauth2 && typeof google.accounts.oauth2.revoke === 'function') {
+      try {
+        google.accounts.oauth2.revoke(tok, function() {});
+      } catch (e) {}
+    }
+  }
+
+  if ($('signOutDriveBtn')) {
+    $('signOutDriveBtn').addEventListener('click', function() {
+      if (!confirm('Google Drive account se sign out karna hai? Local saved memos & profile safe rahenge.')) return;
+      revokeGoogleTokenQuietly(googleAccessToken);
+      driveMeta.spreadsheetId = '';
+      saveDriveMetaToLocal();
+      updateDriveStatusUI();
+      refreshSavedStatusBadge('idle');
+      alert('✅ Google Drive se sign out ho gaya.');
+    });
+  }
+
+  function deleteDriveSpreadsheetFile(fileId) {
+    if (!fileId || !googleAccessToken) return Promise.resolve(false);
+    return fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId), {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + googleAccessToken }
+    }).then(function(res) {
+      return res.ok || res.status === 404;
+    }).catch(function() {
+      return false;
+    });
+  }
+
+  function finishWipeAndReload() {
+    revokeGoogleTokenQuietly(googleAccessToken);
+    try {
+      var keysToRemove = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && (k.indexOf('cashMemoStudio_') === 0 || k.indexOf('cms_') === 0)) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.push(
+        STORAGE_KEY,
+        QR_STORAGE_KEY,
+        SIG_STORAGE_KEY,
+        PROFILE_STORAGE_KEY,
+        DRIVE_META_KEY,
+        DELETED_MEMOS_KEY,
+        PENDING_SYNC_KEY
+      );
+      keysToRemove.forEach(function(k) {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+    } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+    window.location.reload();
+  }
+
+  function openDeleteAllConfirmModal() {
+    var modal = $('deleteAllConfirmModal');
+    var inp = $('deleteConfirmTypeInput');
+    var err = $('deleteConfirmErrorMsg');
+    var okBtn = $('confirmDeleteAllModalBtn');
+    if (!modal || !inp || !okBtn) return;
+    inp.value = '';
+    if (err) err.textContent = '';
+    okBtn.disabled = true;
+    okBtn.style.opacity = '0.45';
+    okBtn.style.cursor = 'not-allowed';
+    okBtn.textContent = '🗑️ Delete Everything';
+    modal.hidden = false;
+    setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60);
+  }
+
+  function closeDeleteAllConfirmModal() {
+    var modal = $('deleteAllConfirmModal');
+    if (modal) modal.hidden = true;
+  }
+
+  if ($('deleteConfirmTypeInput')) {
+    $('deleteConfirmTypeInput').addEventListener('input', function() {
+      var val = String(this.value || '').trim().toUpperCase();
+      var okBtn = $('confirmDeleteAllModalBtn');
+      var err = $('deleteConfirmErrorMsg');
+      if (err) err.textContent = '';
+      if (val === 'DELETE') {
+        okBtn.disabled = false;
+        okBtn.style.opacity = '1';
+        okBtn.style.cursor = 'pointer';
+      } else {
+        okBtn.disabled = true;
+        okBtn.style.opacity = '0.45';
+        okBtn.style.cursor = 'not-allowed';
+      }
+    });
+  }
+
+  if ($('cancelDeleteAllModalBtn')) {
+    $('cancelDeleteAllModalBtn').addEventListener('click', function() {
+      closeDeleteAllConfirmModal();
+    });
+  }
+
+  if ($('deleteAllConfirmModal')) {
+    $('deleteAllConfirmModal').addEventListener('click', function(e) {
+      if (e.target === $('deleteAllConfirmModal')) closeDeleteAllConfirmModal();
+    });
+  }
+
+  if ($('signOutDeleteAllBtn')) {
+    $('signOutDeleteAllBtn').addEventListener('click', function() {
+      openDeleteAllConfirmModal();
+    });
+  }
+
+  if ($('confirmDeleteAllModalBtn')) {
+    $('confirmDeleteAllModalBtn').addEventListener('click', function() {
+      var inp = $('deleteConfirmTypeInput');
+      var err = $('deleteConfirmErrorMsg');
+      var typed = inp ? String(inp.value || '').trim().toUpperCase() : '';
+      if (typed !== 'DELETE') {
+        if (err) err.textContent = 'Please type DELETE in the box above to confirm.';
+        return;
+      }
+      var okBtn = $('confirmDeleteAllModalBtn');
+      if (okBtn) { okBtn.disabled = true; okBtn.textContent = '⏳ Deleting Drive & Local Data...'; }
+
+      var sid = driveMeta && driveMeta.spreadsheetId ? driveMeta.spreadsheetId : '';
+      var ensureTokenAndDelete = Promise.resolve();
+
+      if (sid || hasValidClientId()) {
+        if (!googleAccessToken && sid && window.google && google.accounts && google.accounts.oauth2 && hasValidClientId()) {
+          ensureTokenAndDelete = requestGoogleToken('').catch(function() { return ''; }).then(function() {
+            if (!sid) return Promise.resolve(false);
+            return deleteDriveSpreadsheetFile(sid);
+          });
+        } else if (sid && googleAccessToken) {
+          ensureTokenAndDelete = deleteDriveSpreadsheetFile(sid);
+        }
+      }
+
+      ensureTokenAndDelete.then(function() {
+        finishWipeAndReload();
+      }).catch(function() {
+        finishWipeAndReload();
+      });
+    });
+  }
 
   $('printBtn').addEventListener('click', function() { flushPendingSaveSync(); window.print(); });
 
