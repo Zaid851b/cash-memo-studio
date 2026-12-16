@@ -1,132 +1,243 @@
 /* ==========================================================================
    CASH MEMO STUDIO — FULL STRUCTURED GST TAX INVOICE SHEET (gst-tax-invoice.css)
+   Matches reference Tax Invoice layout with 100% crisp borders, QR & signature
    ========================================================================== */
 
+.doc-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: #f1f5f9;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  margin-bottom: 12px;
+}
+
+.doc-mode-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.doc-mode-btn.active {
+  background: #081b33;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(8, 27, 51, 0.22);
+}
+
+.gst-extra-box {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-left: 4px solid #081b33;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.gst-extra-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* ==================== MAIN A4 GST TAX INVOICE SHEET ==================== */
 .gst-sheet-box {
   width: 794px;
   height: 1058px;
   background: #ffffff;
   color: #0f172a;
   font-family: 'Inter', Arial, sans-serif;
-  padding: 22px 26px 18px;
+  padding: 20px 24px 16px;
   box-sizing: border-box;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1.5px solid #1e293b;
+  border: 1.5px solid var(--g-border, #1e293b);
+}
+
+.gst-top-section {
+  flex-shrink: 0;
 }
 
 .gst-top-header {
   display: grid;
-  grid-template-columns: 1.45fr 0.95fr 102px;
+  grid-template-columns: 1.48fr 0.96fr 98px;
   gap: 10px;
-  align-items: start;
-  border-bottom: 1.5px solid #1e293b;
+  align-items: stretch;
+  border-bottom: 1.5px solid var(--g-border, #1e293b);
   padding-bottom: 8px;
+}
+
+.gst-company-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .gst-company-block .gst-co-name {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 800;
-  color: #081b33;
+  color: var(--g-primary, #081b33);
   letter-spacing: 0.2px;
-  line-height: 1.2;
+  line-height: 1.18;
+  text-transform: uppercase;
 }
 
 .gst-company-block .gst-co-addr {
-  font-size: 10.5px;
-  line-height: 1.38;
+  font-size: 10px;
+  line-height: 1.35;
   color: #1e293b;
   margin-top: 3px;
   white-space: pre-line;
+  font-weight: 600;
+}
+
+.gst-company-block .gst-co-gst-line {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--g-primary, #081b33);
+  margin-top: 3px;
 }
 
 .gst-irn-box {
-  border: 1px solid #475569;
-  border-radius: 4px;
-  padding: 5px 7px;
-  font-size: 9.5px;
-  line-height: 1.32;
-  background: #f8fafc;
+  border: 1px solid var(--g-border, #475569);
+  border-radius: 3px;
+  padding: 4px 6px;
+  font-size: 9px;
+  line-height: 1.28;
+  background: var(--g-soft, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-.gst-irn-title {
-  font-weight: 800;
-  color: #081b33;
-  text-align: center;
+.gst-irn-row {
   border-bottom: 1px solid #cbd5e1;
   padding-bottom: 2px;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
+  text-align: center;
+}
+
+.gst-irn-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.gst-irn-lbl {
+  font-weight: 800;
+  color: var(--g-primary, #081b33);
+  font-size: 8.8px;
 }
 
 .gst-irn-hash {
   font-family: monospace;
-  font-size: 8px;
+  font-size: 7.6px;
   word-break: break-all;
-  color: #334155;
-  margin-bottom: 3px;
+  color: #1e293b;
 }
 
 .gst-qr-top-box {
-  border: 1px solid #475569;
-  border-radius: 4px;
-  padding: 4px;
+  border: 1px solid var(--g-border, #475569);
+  border-radius: 3px;
+  padding: 3px;
   text-align: center;
   background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .gst-qr-top-box img {
-  width: 88px;
-  height: 88px;
+  width: 84px;
+  height: 84px;
   display: block;
-  margin: 0 auto;
 }
 
+/* Sub-header Bar: Debit/Memo Type | Tax Invoice | Original For Recipient */
 .gst-title-bar {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 5px 2px;
-  border-bottom: 1.5px solid #1e293b;
-  font-size: 11px;
+  padding: 4px 4px;
+  border-bottom: 1.5px solid var(--g-border, #1e293b);
+  font-size: 10.5px;
   font-weight: 800;
 }
 
+.gst-memo-type-lbl {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: underline;
+  color: #1e293b;
+}
+
 .gst-title-main {
+  text-align: center;
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 13px;
   font-weight: 800;
   text-decoration: underline;
-  color: #081b33;
+  color: var(--g-primary, #081b33);
 }
 
 .gst-copy-label {
-  font-size: 10.5px;
+  text-align: right;
+  font-size: 10px;
   font-weight: 800;
   text-decoration: underline;
   color: #0f172a;
 }
 
+/* Party & Invoice Metadata Grid */
 .gst-party-meta-grid {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  border-bottom: 1.5px solid #1e293b;
-  font-size: 11px;
+  grid-template-columns: 1.24fr 1fr;
+  border-bottom: 1.5px solid var(--g-border, #1e293b);
+  font-size: 10.5px;
 }
 
 .gst-receiver-cell {
-  border-right: 1.5px solid #1e293b;
+  border-right: 1.5px solid var(--g-border, #1e293b);
   padding: 6px 8px;
-  line-height: 1.38;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .gst-receiver-head {
+  text-align: center;
   font-weight: 800;
   text-decoration: underline;
   margin-bottom: 3px;
-  color: #081b33;
+  color: var(--g-primary, #081b33);
+}
+
+.gst-receiver-addr {
+  white-space: pre-line;
+  font-size: 10px;
+  color: #1e293b;
+}
+
+.gst-receiver-tax-ids {
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .gst-invoice-meta-cell {
@@ -136,9 +247,9 @@
 
 .gst-meta-line {
   display: grid;
-  grid-template-columns: 108px 1fr;
+  grid-template-columns: 102px 1fr;
   gap: 4px;
-  font-size: 10.8px;
+  font-size: 10.3px;
 }
 
 .gst-meta-line span:first-child {
@@ -152,33 +263,40 @@
 }
 
 /* Items Grid Table */
+.gst-table-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 table.gst-items-table {
   width: 100%;
+  height: 100%;
   border-collapse: collapse;
-  font-size: 11px;
-  margin-top: 4px;
-  flex: 1;
+  font-size: 10.5px;
 }
 
 table.gst-items-table th {
-  background: #e2e8f0;
-  color: #081b33;
+  background: var(--g-head-bg, #e2e8f0);
+  color: var(--g-primary, #081b33);
   font-weight: 800;
-  border: 1.2px solid #1e293b;
-  padding: 5px 6px;
+  border: 1.2px solid var(--g-border, #1e293b);
+  border-top: 0;
+  padding: 5px 5px;
   text-align: center;
 }
 
 table.gst-items-table td {
-  border-left: 1.2px solid #1e293b;
-  border-right: 1.2px solid #1e293b;
-  padding: 5px 6px;
+  border-left: 1.2px solid var(--g-border, #1e293b);
+  border-right: 1.2px solid var(--g-border, #1e293b);
+  padding: 4.5px 6px;
   vertical-align: top;
 }
 
 table.gst-items-table tr.gst-item-row td {
   border-bottom: 1px solid #cbd5e1;
   font-weight: 600;
+  height: 24px;
 }
 
 table.gst-items-table tr.gst-filler-row td {
@@ -186,33 +304,38 @@ table.gst-items-table tr.gst-filler-row td {
 }
 
 table.gst-items-table tr.gst-total-bar td {
-  border-top: 1.5px solid #1e293b;
-  border-bottom: 1.5px solid #1e293b;
-  background: #f1f5f9;
+  border-top: 1.5px solid var(--g-border, #1e293b);
+  border-bottom: 1.5px solid var(--g-border, #1e293b);
+  background: var(--g-head-bg, #f1f5f9);
   font-weight: 800;
   padding: 5px 6px;
+  height: 24px;
 }
 
-/* Bottom Section: Supplier + Bank + Words on Left, Tax Breakdown + Bill Amount on Right */
+/* Bottom Section: Supplier + Bank + Payment QR + Words on Left, Tax Breakdown + Bill Amount on Right */
+.gst-bottom-section {
+  flex-shrink: 0;
+}
+
 .gst-bottom-grid {
   display: grid;
   grid-template-columns: 1.28fr 0.72fr;
-  border: 1.5px solid #1e293b;
+  border: 1.5px solid var(--g-border, #1e293b);
   border-top: 0;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .gst-bottom-left {
-  border-right: 1.5px solid #1e293b;
+  border-right: 1.5px solid var(--g-border, #1e293b);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
 .gst-sub-block {
-  padding: 5px 8px;
-  border-bottom: 1px solid #1e293b;
-  line-height: 1.35;
+  padding: 4.5px 8px;
+  border-bottom: 1px solid var(--g-border, #1e293b);
+  line-height: 1.32;
 }
 
 .gst-sub-block:last-child {
@@ -223,14 +346,35 @@ table.gst-items-table tr.gst-total-bar td {
   text-align: center;
   font-weight: 800;
   text-decoration: underline;
-  color: #081b33;
-  margin-bottom: 3px;
+  color: var(--g-primary, #081b33);
+  margin-bottom: 2px;
 }
 
 .gst-kv-row {
   display: grid;
-  grid-template-columns: 82px 1fr;
+  grid-template-columns: 78px 1fr;
   gap: 4px;
+}
+
+.gst-bank-qr-split {
+  display: grid;
+  grid-template-columns: 1fr 78px;
+  gap: 6px;
+  align-items: center;
+}
+
+.gst-pay-qr-mini {
+  text-align: center;
+}
+
+.gst-pay-qr-mini img {
+  width: 72px;
+  height: 72px;
+  border: 1px solid #cbd5e1;
+  padding: 2px;
+  background: #ffffff;
+  display: block;
+  margin: 0 auto;
 }
 
 .gst-bottom-right {
@@ -251,32 +395,32 @@ table.gst-items-table tr.gst-total-bar td {
   display: flex;
   justify-content: space-between;
   padding: 6px 8px;
-  background: #e2e8f0;
-  border-top: 1.5px solid #1e293b;
+  background: var(--g-head-bg, #e2e8f0);
+  border-top: 1.5px solid var(--g-border, #1e293b);
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 12px;
   font-weight: 800;
-  color: #081b33;
+  color: var(--g-primary, #081b33);
 }
 
 .gst-terms-sign-row {
   display: grid;
-  grid-template-columns: 1.15fr 0.55fr 0.9fr;
-  border: 1.5px solid #1e293b;
+  grid-template-columns: 1.18fr 0.52fr 0.9fr;
+  border: 1.5px solid var(--g-border, #1e293b);
   border-top: 0;
-  min-height: 92px;
-  font-size: 10px;
+  min-height: 88px;
+  font-size: 9.5px;
 }
 
 .gst-terms-box {
-  border-right: 1.5px solid #1e293b;
-  padding: 6px 8px;
-  line-height: 1.35;
+  border-right: 1.5px solid var(--g-border, #1e293b);
+  padding: 5px 7px;
+  line-height: 1.32;
 }
 
 .gst-esign-box {
-  border-right: 1.5px solid #1e293b;
-  padding: 6px;
+  border-right: 1.5px solid var(--g-border, #1e293b);
+  padding: 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -286,7 +430,7 @@ table.gst-items-table tr.gst-total-bar td {
 
 .gst-esign-stamp {
   font-family: Georgia, serif;
-  font-size: 20px;
+  font-size: 19px;
   font-style: italic;
   font-weight: 800;
   color: #1e293b;
@@ -294,38 +438,36 @@ table.gst-items-table tr.gst-total-bar td {
 }
 
 .gst-auth-box {
-  padding: 6px 8px;
+  padding: 5px 7px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: center;
   text-align: center;
+}
+
+.gst-auth-sig-img {
+  max-width: 145px;
+  max-height: 44px;
+  object-fit: contain;
+  margin: 2px auto;
 }
 
 .gst-cert-bar {
   text-align: center;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #334155;
   padding-top: 4px;
 }
 
-/* GST Form Inputs inside Editor Extra Box */
-.gst-extra-grid-3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-
-/* ==================== MULTIPLE GST LAYOUT & DESIGN STYLES ==================== */
+/* ==================== THEME VARIANTS ==================== */
 .gst-sheet-box.gst-design-corporate {
   --g-primary: #081b33;
   --g-accent: #c59b27;
   --g-soft: #f8fafc;
   --g-head-bg: #e2e8f0;
   --g-border: #1e293b;
-  --g-radius: 4px;
 }
 
 .gst-sheet-box.gst-design-emerald {
@@ -334,7 +476,6 @@ table.gst-items-table tr.gst-total-bar td {
   --g-soft: #f0fdf4;
   --g-head-bg: #d1fae5;
   --g-border: #065f46;
-  --g-radius: 8px;
 }
 
 .gst-sheet-box.gst-design-gold {
@@ -343,7 +484,6 @@ table.gst-items-table tr.gst-total-bar td {
   --g-soft: #fffbeb;
   --g-head-bg: #fef3c7;
   --g-border: #78350f;
-  --g-radius: 6px;
 }
 
 .gst-sheet-box.gst-design-minimal {
@@ -352,86 +492,8 @@ table.gst-items-table tr.gst-total-bar td {
   --g-soft: #ffffff;
   --g-head-bg: #f1f5f9;
   --g-border: #64748b;
-  --g-radius: 2px;
 }
 
-.gst-sheet-box {
-  border-color: var(--g-border, #1e293b);
-  border-radius: var(--g-radius, 4px);
-}
-
-.gst-sheet-box .gst-top-header {
-  border-bottom-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-company-block .gst-co-name {
-  color: var(--g-primary, #081b33);
-}
-
-.gst-sheet-box .gst-irn-box,
-.gst-sheet-box .gst-qr-top-box {
-  border-color: var(--g-border, #475569);
-  border-radius: var(--g-radius, 4px);
-  background: var(--g-soft, #f8fafc);
-}
-
-.gst-sheet-box .gst-title-bar {
-  border-bottom-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-title-main {
-  color: var(--g-primary, #081b33);
-}
-
-.gst-sheet-box .gst-party-meta-grid {
-  border-bottom-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-receiver-cell {
-  border-right-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-receiver-head,
-.gst-sheet-box .gst-block-head,
-.gst-sheet-box .gst-bill-final-row {
-  color: var(--g-primary, #081b33);
-}
-
-.gst-sheet-box table.gst-items-table th {
-  background: var(--g-head-bg, #e2e8f0);
-  color: var(--g-primary, #081b33);
-  border-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box table.gst-items-table td {
-  border-left-color: var(--g-border, #1e293b);
-  border-right-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box table.gst-items-table tr.gst-total-bar td {
-  border-top-color: var(--g-border, #1e293b);
-  border-bottom-color: var(--g-border, #1e293b);
-  background: var(--g-head-bg, #f1f5f9);
-}
-
-.gst-sheet-box .gst-bottom-grid,
-.gst-sheet-box .gst-terms-sign-row {
-  border-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-bottom-left,
-.gst-sheet-box .gst-sub-block,
-.gst-sheet-box .gst-terms-box,
-.gst-sheet-box .gst-esign-box {
-  border-color: var(--g-border, #1e293b);
-}
-
-.gst-sheet-box .gst-bill-final-row {
-  background: var(--g-head-bg, #e2e8f0);
-  border-top-color: var(--g-border, #1e293b);
-}
-
-/* GST Header Alignment Variants */
 .gst-sheet-box.gst-head-center .gst-company-block {
   text-align: center;
 }
@@ -439,7 +501,6 @@ table.gst-items-table tr.gst-total-bar td {
   text-align: left;
 }
 
-/* GST Font Variants */
 .gst-sheet-box.gst-font-serif {
   font-family: Georgia, 'Times New Roman', serif;
 }
@@ -448,11 +509,4 @@ table.gst-items-table tr.gst-total-bar td {
 }
 .gst-sheet-box.gst-font-sans {
   font-family: 'Inter', Arial, sans-serif;
-}
-
-/* Design Drawer GST Section */
-.md-gst-section {
-  border-top: 2px solid #c59b27;
-  margin-top: 12px;
-  padding-top: 10px;
 }

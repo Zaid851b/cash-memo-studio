@@ -1,5 +1,6 @@
 /* ==========================================================================
    CASH MEMO STUDIO — FULL GST TAX INVOICE RENDERER & CONTROLS (gst-tax-invoice.js)
+   Fixed & Verified Complete Edition (Matches Reference Tax Invoice Layout)
    ========================================================================== */
 (function () {
   'use strict';
@@ -16,8 +17,9 @@
     supplierCin: '',
     jurisdiction: 'Subject to Bhavnagar Jurisdiction',
     copyLabel: 'Original For Recipient',
+    memoSubType: 'Tax Invoice / Bill',
     defaultUnit: 'PCS',
-    defaultHsn: '8482',
+    defaultHsn: '84821090',
     taxMode: 'cgst_sgst',
     gstRate: '18',
     bankName: '',
@@ -26,7 +28,7 @@
     bankIfsc: '',
     creditDays: '0',
     paymentTerms: 'CASH / ADVANCE',
-    termsText: '1. Our responsibility ceases after goods leave from our premises.\n2. Interest: If not paid in stipulated time interest @24% will be charged extra.\n3. We are not responsible for any shortage or leakage of material.',
+    termsText: '1. Our responsibility ceases after goods leave from our premises.\n2. Interest: If not paid in stipulated time interest @24% will be charged extra.\n3. We are not responsible for any shortage or leakage of material.\n4. Delivery Ex-Our Works.',
     signatoryFor: ''
   };
 
@@ -38,11 +40,15 @@
     buyerState: '',
     buyerPan: '',
     unit: 'PCS',
-    hsn: '8482',
+    hsn: '84821090',
     vehicleNo: '',
     transporter: '',
     brokerName: '',
     ewayBillNo: '',
+    irnNo: '',
+    ackNo: '',
+    ackDate: '',
+    memoSubType: 'Tax Invoice / Bill',
     copyLabel: 'Original For Recipient',
     taxMode: 'cgst_sgst',
     gstRate: '18'
@@ -71,10 +77,11 @@
       if (m === 'gst' || m === 'cash_memo') currentMode = m;
     } catch (e) {}
     gstBillMeta.unit = gstCfg.defaultUnit || 'PCS';
-    gstBillMeta.hsn = gstCfg.defaultHsn || '8482';
+    gstBillMeta.hsn = gstCfg.defaultHsn || '84821090';
     gstBillMeta.taxMode = gstCfg.taxMode || 'cgst_sgst';
     gstBillMeta.gstRate = gstCfg.gstRate || '18';
     gstBillMeta.copyLabel = gstCfg.copyLabel || 'Original For Recipient';
+    gstBillMeta.memoSubType = gstCfg.memoSubType || 'Tax Invoice / Bill';
     window.__currentDocMode = currentMode;
   }
 
@@ -101,11 +108,15 @@
     gstBillMeta.transporter = '';
     gstBillMeta.brokerName = '';
     gstBillMeta.ewayBillNo = '';
+    gstBillMeta.irnNo = '';
+    gstBillMeta.ackNo = '';
+    gstBillMeta.ackDate = '';
     gstBillMeta.unit = gstCfg.defaultUnit || 'PCS';
-    gstBillMeta.hsn = gstCfg.defaultHsn || '8482';
+    gstBillMeta.hsn = gstCfg.defaultHsn || '84821090';
     gstBillMeta.taxMode = gstCfg.taxMode || 'cgst_sgst';
     gstBillMeta.gstRate = gstCfg.gstRate || '18';
     gstBillMeta.copyLabel = gstCfg.copyLabel || 'Original For Recipient';
+    gstBillMeta.memoSubType = gstCfg.memoSubType || 'Tax Invoice / Bill';
     syncEditorInputsFromState();
   };
 
@@ -129,8 +140,11 @@
     if (byId('gstInpTransporter')) byId('gstInpTransporter').value = gstBillMeta.transporter || '';
     if (byId('gstInpBroker')) byId('gstInpBroker').value = gstBillMeta.brokerName || '';
     if (byId('gstInpEway')) byId('gstInpEway').value = gstBillMeta.ewayBillNo || '';
+    if (byId('gstInpIrn')) byId('gstInpIrn').value = gstBillMeta.irnNo || '';
+    if (byId('gstInpAckNo')) byId('gstInpAckNo').value = gstBillMeta.ackNo || '';
+    if (byId('gstInpAckDate')) byId('gstInpAckDate').value = gstBillMeta.ackDate || '';
     if (byId('gstInpUnit')) byId('gstInpUnit').value = gstBillMeta.unit || 'PCS';
-    if (byId('gstInpHsn')) byId('gstInpHsn').value = gstBillMeta.hsn || '8482';
+    if (byId('gstInpHsn')) byId('gstInpHsn').value = gstBillMeta.hsn || '84821090';
     if (byId('gstInpTaxMode')) byId('gstInpTaxMode').value = gstBillMeta.taxMode || 'cgst_sgst';
     if (byId('gstInpRate')) byId('gstInpRate').value = gstBillMeta.gstRate || '18';
     if (byId('gstInpCopy')) byId('gstInpCopy').value = gstBillMeta.copyLabel || 'Original For Recipient';
@@ -142,6 +156,12 @@
     });
     var box = byId('gstEditorExtraBox');
     if (box) box.hidden = (currentMode !== 'gst');
+    var stageTitle = document.querySelector('.preview-stage-bar span:first-child');
+    if (stageTitle) {
+      stageTitle.textContent = currentMode === 'gst'
+        ? '🧾 Live GST Tax Invoice Preview'
+        : '📄 Live Cash Memo Sheet Preview';
+    }
   }
 
   function buildGstEditorBox() {
@@ -153,7 +173,7 @@
     bar.className = 'doc-mode-bar';
     bar.innerHTML =
       '<button type="button" class="doc-mode-btn active" data-doc-mode="cash_memo">🧾 Cash Memo</button>' +
-      '<button type="button" class="doc-mode-btn" data-doc-mode="gst">🧾 GST Tax Invoice</button>';
+      '<button type="button" class="doc-mode-btn" data-doc-mode="gst">🏛️ GST Tax Invoice</button>';
 
     var headingRow = panel.querySelector('h2');
     if (headingRow && headingRow.parentElement) {
@@ -167,33 +187,38 @@
     box.className = 'gst-extra-box';
     box.hidden = true;
     box.innerHTML =
-      '<div class="section-title" style="margin-bottom:8px"><span>🧾 GST Tax Invoice Details</span><span class="badge-pill">GST</span></div>' +
+      '<div class="section-title" style="margin-bottom:8px"><span>🧾 GST Tax Invoice Details</span><span class="badge-pill">GST MODE</span></div>' +
       '<div class="two">' +
         '<div class="field"><label for="gstInpTaxMode">Tax Split (CGST+SGST / IGST)</label>' +
-          '<select id="gstInpTaxMode"><option value="cgst_sgst">CGST + SGST</option><option value="igst">IGST</option></select>' +
+          '<select id="gstInpTaxMode"><option value="cgst_sgst">CGST + SGST (Intra-State)</option><option value="igst">IGST (Inter-State)</option></select>' +
         '</div>' +
         '<div class="field"><label for="gstInpRate">GST Rate (%)</label>' +
-          '<select id="gstInpRate"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select>' +
+          '<select id="gstInpRate"><option value="0">0%</option><option value="5">5% (2.5% + 2.5%)</option><option value="12">12% (6% + 6%)</option><option value="18" selected>18% (9% + 9%)</option><option value="28">28% (14% + 14%)</option></select>' +
         '</div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gstInpBuyerGstin">Buyer GSTIN</label><input id="gstInpBuyerGstin" type="text" placeholder="24ABCDE1234F1Z5" style="text-transform:uppercase"></div>' +
-        '<div class="field"><label for="gstInpBuyerState">Buyer State</label><input id="gstInpBuyerState" type="text" placeholder="24 - Gujarat"></div>' +
+        '<div class="field"><label for="gstInpBuyerGstin">Receiver GSTIN</label><input id="gstInpBuyerGstin" type="text" placeholder="24EKZPB4257F1ZX" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gstInpBuyerState">Receiver State</label><input id="gstInpBuyerState" type="text" placeholder="24 - Gujarat"></div>' +
       '</div>' +
       '<div class="gst-extra-grid-3">' +
-        '<div class="field"><label for="gstInpBuyerPan">Buyer PAN</label><input id="gstInpBuyerPan" type="text" placeholder="ABCDE1234F" style="text-transform:uppercase"></div>' +
-        '<div class="field"><label for="gstInpHsn">HSN / SAC</label><input id="gstInpHsn" type="text" placeholder="8482"></div>' +
+        '<div class="field"><label for="gstInpBuyerPan">Receiver PAN</label><input id="gstInpBuyerPan" type="text" placeholder="EKZPB4257F" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gstInpHsn">HSN / SAC</label><input id="gstInpHsn" type="text" placeholder="84821090"></div>' +
         '<div class="field"><label for="gstInpUnit">Unit</label><input id="gstInpUnit" type="text" placeholder="PCS / MT"></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gstInpVehicle">Vehicle No</label><input id="gstInpVehicle" type="text" placeholder="GJ04D2268"></div>' +
+        '<div class="field"><label for="gstInpVehicle">Vehicle No</label><input id="gstInpVehicle" type="text" placeholder="GJ04D2268" style="text-transform:uppercase"></div>' +
         '<div class="field"><label for="gstInpTransporter">Transporter</label><input id="gstInpTransporter" type="text" placeholder="SELF / Transport"></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gstInpBroker">Broker Name &amp; No</label><input id="gstInpBroker" type="text" placeholder="Broker / Mobile"></div>' +
-        '<div class="field"><label for="gstInpEway">e-Way Bill No</label><input id="gstInpEway" type="text" placeholder="e-Way Bill No"></div>' +
+        '<div class="field"><label for="gstInpBroker">Broker Name &amp; No</label><input id="gstInpBroker" type="text" placeholder="Broker Name / Mobile"></div>' +
+        '<div class="field"><label for="gstInpEway">e-Way Bill No.</label><input id="gstInpEway" type="text" placeholder="e-Way Bill No."></div>' +
       '</div>' +
-      '<div class="field"><label for="gstInpCopy">Copy Label</label>' +
+      '<div class="gst-extra-grid-3">' +
+        '<div class="field"><label for="gstInpIrn">IRN No. (Optional)</label><input id="gstInpIrn" type="text" placeholder="e-Invoice IRN"></div>' +
+        '<div class="field"><label for="gstInpAckNo">Ack. No. (Optional)</label><input id="gstInpAckNo" type="text" placeholder="Ack No."></div>' +
+        '<div class="field"><label for="gstInpAckDate">Ack. Date (Optional)</label><input id="gstInpAckDate" type="text" placeholder="YYYY-MM-DD"></div>' +
+      '</div>' +
+      '<div class="field"><label for="gstInpCopy">Copy Label (Top Right)</label>' +
         '<select id="gstInpCopy"><option value="Original For Recipient">Original For Recipient</option><option value="Duplicate For Transporter">Duplicate For Transporter</option><option value="Triplicate For Supplier">Triplicate For Supplier</option></select>' +
       '</div>';
 
@@ -222,6 +247,9 @@
       ['gstInpTransporter', 'transporter', false],
       ['gstInpBroker', 'brokerName', false],
       ['gstInpEway', 'ewayBillNo', false],
+      ['gstInpIrn', 'irnNo', false],
+      ['gstInpAckNo', 'ackNo', false],
+      ['gstInpAckDate', 'ackDate', false],
       ['gstInpHsn', 'hsn', false],
       ['gstInpUnit', 'unit', true]
     ];
@@ -258,36 +286,36 @@
     card.className = 'settings-card';
     card.style.gridColumn = '1 / -1';
     card.innerHTML =
-      '<h3>🧾 GST Tax Invoice Separate Profile, Bank Details &amp; Terms</h3>' +
-      '<p class="hint">Ye saari details sirf <strong>GST Tax Invoice</strong> mode ke liye alag save hongi.</p>' +
+      '<h3>🏛️ GST Tax Invoice Separate Profile, Bank Details &amp; Terms</h3>' +
+      '<p class="hint">Ye saari details sirf <strong>GST Tax Invoice</strong> mode ke liye alag save hongi (Cash Memo profile alag rahega).</p>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsSupplierName">Supplier / Company Name</label><input id="gsSupplierName" type="text" placeholder="Company / Shop Name"></div>' +
-        '<div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" placeholder="24AAMCP9257D1Z6" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gsSupplierName">Supplier / Company Name</label><input id="gsSupplierName" type="text" placeholder="BASTAWALA BEARING STORES"></div>' +
+        '<div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" placeholder="24EKZPB4257F1ZX" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsSupplierState">Supplier State</label><input id="gsSupplierState" type="text" placeholder="24 - Gujarat"></div>' +
-        '<div class="field"><label for="gsSupplierPan">Supplier PAN</label><input id="gsSupplierPan" type="text" placeholder="AAMCP9257D" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gsSupplierPan">Supplier PAN</label><input id="gsSupplierPan" type="text" placeholder="EKZPB4257F" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsSupplierCin">CIN No (Optional)</label><input id="gsSupplierCin" type="text" placeholder="U37200GJ2022PTC132252"></div>' +
+        '<div class="field"><label for="gsSupplierCin">CIN No. (Optional)</label><input id="gsSupplierCin" type="text" placeholder="U37200GJ2022PTC132252"></div>' +
         '<div class="field"><label for="gsJurisdiction">Subject To / Jurisdiction</label><input id="gsJurisdiction" type="text" placeholder="Subject to Bhavnagar Jurisdiction"></div>' +
       '</div>' +
-      '<div class="field"><label for="gsSupplierAddr">Registered &amp; Works Address</label><textarea id="gsSupplierAddr" rows="2" placeholder="Plot / Road / City / Contact"></textarea></div>' +
-      '<div class="section-title"><span>🏦 Bank Details (For GST Bill)</span></div>' +
+      '<div class="field"><label for="gsSupplierAddr">Registered &amp; Works Address + Mobile</label><textarea id="gsSupplierAddr" rows="2" placeholder="Shop No. 9, Taiba Residency, Alka Cinema Road, Vadva, Bhavnagar - 364001"></textarea></div>' +
+      '<div class="section-title"><span>🏦 Bank Details (For GST Tax Invoice)</span></div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text" placeholder="Bank Name"></div>' +
-        '<div class="field"><label for="gsBankBranch">Bank Branch</label><input id="gsBankBranch" type="text" placeholder="Branch Name"></div>' +
+        '<div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text" placeholder="KOTAK MAHINDRA BANK"></div>' +
+        '<div class="field"><label for="gsBankBranch">Bank Branch</label><input id="gsBankBranch" type="text" placeholder="BHAVNAGAR MAIN"></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsBankAc">Account Number</label><input id="gsBankAc" type="text" placeholder="Account Number"></div>' +
-        '<div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" placeholder="IFSC Code" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gsBankAc">Bank Account No.</label><input id="gsBankAc" type="text" placeholder="Account Number"></div>' +
+        '<div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" placeholder="KKBK0000841" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsCreditDays">Credit Days</label><input id="gsCreditDays" type="text" placeholder="0"></div>' +
         '<div class="field"><label for="gsPayTerms">Payment Terms</label><input id="gsPayTerms" type="text" placeholder="CASH / ADVANCE"></div>' +
       '</div>' +
-      '<div class="field"><label for="gsTermsText">Terms &amp; Conditions</label><textarea id="gsTermsText" rows="3"></textarea></div>' +
-      '<button type="button" class="btn btn-primary" id="saveGstFullSettingsBtn">💾 Save GST Settings</button>';
+      '<div class="field"><label for="gsTermsText">Terms &amp; Conditions (1 to 4 lines)</label><textarea id="gsTermsText" rows="3"></textarea></div>' +
+      '<button type="button" class="btn btn-primary" id="saveGstFullSettingsBtn">💾 Save GST Tax Invoice Settings</button>';
 
     grid.appendChild(card);
 
@@ -355,6 +383,36 @@
     return 'Rupees ' + parts.join(' ').trim() + ' Only';
   }
 
+  function generateQrImageForGst(textData) {
+    try {
+      var customQr = localStorage.getItem('cashMemoStudio_CustomQr_v3');
+      if (customQr) return customQr;
+    } catch (e) {}
+    if (typeof window.qrcode !== 'function') return '';
+    try {
+      var qr = window.qrcode(0, 'L');
+      qr.addData(textData);
+      qr.make();
+      var count = qr.getModuleCount();
+      var scale = 6;
+      var cvs = document.createElement('canvas');
+      cvs.width = count * scale;
+      cvs.height = count * scale;
+      var ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cvs.width, cvs.height);
+      ctx.fillStyle = '#081b33';
+      for (var r = 0; r < count; r++) {
+        for (var c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(c * scale, r * scale, scale, scale);
+        }
+      }
+      return cvs.toDataURL('image/png');
+    } catch (e) {
+      return '';
+    }
+  }
+
   window.__renderGstTaxInvoicePages = function (calc, memoNo) {
     var container = byId('pagesContainer');
     if (!container) return;
@@ -382,7 +440,7 @@
         '<td style="text-align:center">' + (idx + 1) + '</td>' +
         '<td><strong>' + esc(it.description || '') + '</strong></td>' +
         '<td style="text-align:center">' + esc(gstBillMeta.unit || 'PCS') + '</td>' +
-        '<td style="text-align:center">' + esc(gstBillMeta.hsn || '8482') + '</td>' +
+        '<td style="text-align:center">' + esc(gstBillMeta.hsn || '84821090') + '</td>' +
         '<td style="text-align:right">' + fmtNum(q, 3) + '</td>' +
         '<td style="text-align:right">' + fmtNum(r, 2) + '</td>' +
         '<td style="text-align:right">' + fmtNum(amt, 2) + '</td>' +
@@ -397,6 +455,7 @@
 
     var taxable = calc.taxableAmount || 0;
     var freight = calc.freightVal || 0;
+    var discount = calc.appliedDiscount || 0;
     var ratePct = Number(gstBillMeta.gstRate || 18);
     var isIgst = (gstBillMeta.taxMode === 'igst');
     var taxAmt = taxable * (ratePct / 100);
@@ -407,49 +466,79 @@
 
     var taxRowsHtml = '';
     if (isIgst) {
-      taxRowsHtml += '<div class="gst-tax-row"><span>IGST @ ' + fmtNum(ratePct, 2) + '%</span><span>' + fmtNum(taxAmt, 2) + '</span></div>';
+      taxRowsHtml += '<div class="gst-tax-row"><span>IGST Amount ' + fmtNum(ratePct, 2) + ' %</span><span>' + fmtNum(taxAmt, 2) + '</span></div>';
     } else {
-      taxRowsHtml += '<div class="gst-tax-row"><span>CGST @ ' + fmtNum(ratePct / 2, 2) + '%</span><span>' + fmtNum(halfTax, 2) + '</span></div>';
-      taxRowsHtml += '<div class="gst-tax-row"><span>SGST @ ' + fmtNum(ratePct / 2, 2) + '%</span><span>' + fmtNum(halfTax, 2) + '</span></div>';
+      taxRowsHtml += '<div class="gst-tax-row"><span>CGST Amount ' + fmtNum(ratePct / 2, 2) + ' %</span><span>' + fmtNum(halfTax, 2) + '</span></div>';
+      taxRowsHtml += '<div class="gst-tax-row"><span>SGST Amount ' + fmtNum(ratePct / 2, 2) + ' %</span><span>' + fmtNum(halfTax, 2) + '</span></div>';
     }
 
     var termsLinesHtml = String(gstCfg.termsText || '')
-      .split(/?
-/)
+      .split(/\r?\n/)
       .filter(Boolean)
       .map(function (ln) { return '<div>' + esc(ln) + '</div>'; })
       .join('');
 
+    var savedUpi = '';
+    var savedAcc = supName;
+    try {
+      var profRaw = localStorage.getItem('cashMemoStudio_BusinessProfile_v3');
+      if (profRaw) {
+        var profObj = JSON.parse(profRaw);
+        savedUpi = (profObj.upiId || '').trim();
+        if (profObj.accountName) savedAcc = profObj.accountName;
+      }
+    } catch (e) {}
+
+    var upiString = savedUpi
+      ? ('upi://pay?pa=' + encodeURIComponent(savedUpi) + '&pn=' + encodeURIComponent(savedAcc) + '&am=' + roundedBill.toFixed(2) + '&tn=' + encodeURIComponent(memoNo || 'GST') + '&cu=INR')
+      : ('GSTIN:' + supGstin + '|INV:' + memoNo + '|DATE:' + memoDate + '|AMT:' + roundedBill.toFixed(2));
+    var qrImgUrl = generateQrImageForGst(upiString);
+
+    var savedSig = '';
+    try {
+      savedSig = localStorage.getItem('cashMemoStudio_Signature_v3') || '';
+    } catch (e) {}
+
+    var receiverSubLine = [clientLoc, clientMob ? ('Mobile: ' + clientMob) : ''].filter(Boolean).join('\n');
+
     container.innerHTML =
       '<div class="sheet-scaler">' +
         '<section class="gst-sheet-box invoice-sheet">' +
-          '<div>' +
+          '<div class="gst-top-section">' +
             '<div class="gst-top-header">' +
               '<div class="gst-company-block">' +
                 '<div class="gst-co-name">' + esc(supName) + '</div>' +
                 '<div class="gst-co-addr">' + esc(supAddr) + '</div>' +
+                (supGstin && supGstin !== '—' ? '<div class="gst-co-gst-line">GSTIN : ' + esc(supGstin) + '</div>' : '') +
               '</div>' +
               '<div class="gst-irn-box">' +
-                '<div class="gst-irn-title">e-Invoice / GST Reference</div>' +
-                '<div class="gst-irn-hash">GSTIN: ' + esc(supGstin) + '</div>' +
-                '<div><strong>Jurisdiction:</strong> ' + esc(gstCfg.jurisdiction || '—') + '</div>' +
+                '<div class="gst-irn-row"><div class="gst-irn-lbl">IRN No.</div><div class="gst-irn-hash">' + esc(gstBillMeta.irnNo || 'N/A (Regular B2B/B2C GST Invoice)') + '</div></div>' +
+                '<div class="gst-irn-row"><div class="gst-irn-lbl">Ack. No.</div><div><strong>' + esc(gstBillMeta.ackNo || '—') + '</strong></div></div>' +
+                '<div class="gst-irn-row"><div class="gst-irn-lbl">Ack. Date</div><div><strong>' + esc(gstBillMeta.ackDate || memoDate) + '</strong></div></div>' +
               '</div>' +
               '<div class="gst-qr-top-box">' +
-                '<div style="font-size:9px;font-weight:800;color:#081b33;padding:24px 4px">TAX INVOICE<br>' + esc(ratePct) + '% GST</div>' +
+                (qrImgUrl
+                  ? '<img src="' + qrImgUrl + '" alt="Invoice QR">'
+                  : '<div style="font-size:9px;font-weight:800;color:#081b33;padding:24px 4px">TAX INVOICE<br>' + esc(ratePct) + '% GST</div>') +
               '</div>' +
             '</div>' +
             '<div class="gst-title-bar">' +
+              '<span class="gst-memo-type-lbl">' + esc(gstCfg.jurisdiction || 'GST Invoice') + '</span>' +
               '<span class="gst-title-main">Tax Invoice</span>' +
               '<span class="gst-copy-label">' + esc(gstBillMeta.copyLabel || 'Original For Recipient') + '</span>' +
             '</div>' +
             '<div class="gst-party-meta-grid">' +
               '<div class="gst-receiver-cell">' +
-                '<div class="gst-receiver-head">Details of Receiver (Billed To)</div>' +
-                '<div style="font-weight:800;font-size:12px;color:#081b33">' + esc(clientName.toUpperCase()) + '</div>' +
-                '<div>' + esc([clientLoc, clientMob ? ('Ph: ' + clientMob) : ''].filter(Boolean).join(' • ')) + '</div>' +
-                '<div style="margin-top:4px"><strong>GSTIN :</strong> ' + esc(gstBillMeta.buyerGstin || '—') + '</div>' +
-                '<div><strong>STATE :</strong> ' + esc(gstBillMeta.buyerState || supState) + '</div>' +
-                '<div><strong>PAN :</strong> ' + esc(gstBillMeta.buyerPan || '—') + '</div>' +
+                '<div>' +
+                  '<div class="gst-receiver-head">Details of Receiver (Billed To)</div>' +
+                  '<div style="font-weight:800;font-size:11.5px;color:#081b33">' + esc(clientName.toUpperCase()) + '</div>' +
+                  (receiverSubLine ? '<div class="gst-receiver-addr">' + esc(receiverSubLine) + '</div>' : '') +
+                '</div>' +
+                '<div class="gst-receiver-tax-ids">' +
+                  '<div><strong>GSTIN :</strong> ' + esc(gstBillMeta.buyerGstin || '—') + '</div>' +
+                  '<div><strong>STATE :</strong> ' + esc(gstBillMeta.buyerState || supState) + '</div>' +
+                  '<div><strong>PAN :</strong> ' + esc(gstBillMeta.buyerPan || '—') + '</div>' +
+                '</div>' +
               '</div>' +
               '<div class="gst-invoice-meta-cell">' +
                 '<div class="gst-meta-line"><span>Invoice No</span><span>: ' + esc(memoNo) + '</span></div>' +
@@ -462,31 +551,33 @@
             '</div>' +
           '</div>' +
 
-          '<table class="gst-items-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th style="width:44px">Sr. No.</th>' +
-                '<th>Description of Goods &amp; Services</th>' +
-                '<th style="width:54px">Unit</th>' +
-                '<th style="width:76px">HSN / SAC</th>' +
-                '<th style="width:72px">Quantity</th>' +
-                '<th style="width:82px">Rate</th>' +
-                '<th style="width:94px">Amount</th>' +
-              '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-              itemsRowsHtml +
-              fillerHtml +
-              '<tr class="gst-total-bar">' +
-                '<td colspan="4" style="text-align:right">Total</td>' +
-                '<td style="text-align:right">' + fmtNum(totalQty, 3) + '</td>' +
-                '<td></td>' +
-                '<td style="text-align:right">' + fmtNum(calc.itemsSubtotal || 0, 2) + '</td>' +
-              '</tr>' +
-            '</tbody>' +
-          '</table>' +
+          '<div class="gst-table-wrap">' +
+            '<table class="gst-items-table">' +
+              '<thead>' +
+                '<tr>' +
+                  '<th style="width:44px">Sr. No.</th>' +
+                  '<th>Description of Goods &amp; Services</th>' +
+                  '<th style="width:52px">Unit</th>' +
+                  '<th style="width:78px">HSN / SAC</th>' +
+                  '<th style="width:72px">Quantity</th>' +
+                  '<th style="width:82px">Rate</th>' +
+                  '<th style="width:94px">Amount</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody>' +
+                itemsRowsHtml +
+                fillerHtml +
+                '<tr class="gst-total-bar">' +
+                  '<td colspan="4" style="text-align:right">Total</td>' +
+                  '<td style="text-align:right">' + fmtNum(totalQty, 3) + '</td>' +
+                  '<td></td>' +
+                  '<td style="text-align:right">' + fmtNum(calc.itemsSubtotal || 0, 2) + '</td>' +
+                '</tr>' +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
 
-          '<div>' +
+          '<div class="gst-bottom-section">' +
             '<div class="gst-bottom-grid">' +
               '<div class="gst-bottom-left">' +
                 '<div class="gst-sub-block">' +
@@ -498,13 +589,20 @@
                 '</div>' +
                 '<div class="gst-sub-block">' +
                   '<div class="gst-block-head">Bank Detail</div>' +
-                  '<div class="gst-kv-row"><span>Bank Name</span><span>: ' + esc(gstCfg.bankName || '—') + '</span></div>' +
-                  '<div class="gst-kv-row"><span>Bank Branch</span><span>: ' + esc(gstCfg.bankBranch || '—') + '</span></div>' +
-                  '<div class="gst-kv-row"><span>Bank Ac No.</span><span>: ' + esc(gstCfg.bankAcNo || '—') + '</span></div>' +
-                  '<div class="gst-kv-row"><span>IFSC Code</span><span>: ' + esc(gstCfg.bankIfsc || '—') + '</span></div>' +
+                  '<div class="gst-bank-qr-split">' +
+                    '<div>' +
+                      '<div class="gst-kv-row"><span>Bank Name</span><span>: ' + esc(gstCfg.bankName || '—') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>Bank Branch</span><span>: ' + esc(gstCfg.bankBranch || '—') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>Bank Ac No.</span><span>: ' + esc(gstCfg.bankAcNo || '—') + '</span></div>' +
+                      '<div class="gst-kv-row"><span>IFSC Code</span><span>: ' + esc(gstCfg.bankIfsc || '—') + '</span></div>' +
+                    '</div>' +
+                    (qrImgUrl
+                      ? '<div class="gst-pay-qr-mini"><img src="' + qrImgUrl + '" alt="Pay QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>'
+                      : '<div></div>') +
+                  '</div>' +
                 '</div>' +
                 '<div class="gst-sub-block" style="font-weight:800">' +
-                  'Bill Amount in Words : ' + esc(amountInWordsSimple(roundedBill)) +
+                  'Bill Amount In Words : ' + esc(amountInWordsSimple(roundedBill)) +
                 '</div>' +
                 '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700">' +
                   '<span>Credit Days : ' + esc(gstCfg.creditDays || '0') + '</span>' +
@@ -514,7 +612,8 @@
               '<div class="gst-bottom-right">' +
                 '<div>' +
                   '<div class="gst-tax-row"><span>Amount</span><span>' + fmtNum(calc.itemsSubtotal || 0, 2) + '</span></div>' +
-                  '<div class="gst-tax-row"><span>Freight / Loading</span><span>' + fmtNum(freight, 2) + '</span></div>' +
+                  '<div class="gst-tax-row"><span>Loading / Freight</span><span>' + fmtNum(freight, 2) + '</span></div>' +
+                  (discount > 0 ? '<div class="gst-tax-row"><span>Discount (-)</span><span>-' + fmtNum(discount, 2) + '</span></div>' : '') +
                   '<div class="gst-tax-row"><span>Taxable Amount</span><span>' + fmtNum(taxable, 2) + '</span></div>' +
                   taxRowsHtml +
                   '<div class="gst-tax-row"><span>Sub Total</span><span>' + fmtNum(subTotalWithTax, 2) + '</span></div>' +
@@ -530,10 +629,11 @@
               '<div class="gst-terms-box">' + termsLinesHtml + '</div>' +
               '<div class="gst-esign-box">' +
                 '<div class="gst-esign-stamp">eSign</div>' +
-                '<div style="font-size:8.5px;color:#475569;margin-top:4px">Verified GST Invoice</div>' +
+                '<div style="font-size:8px;color:#475569;margin-top:4px">Verified GST Tax Invoice</div>' +
               '</div>' +
               '<div class="gst-auth-box">' +
-                '<div style="font-weight:800;color:#081b33">For ' + esc(gstCfg.signatoryFor || supName) + '</div>' +
+                '<div style="font-weight:800;color:#081b33;font-size:9.5px">For ' + esc(gstCfg.signatoryFor || supName) + '</div>' +
+                (savedSig ? '<img class="gst-auth-sig-img" src="' + savedSig + '" alt="Signature">' : '<div style="height:34px"></div>') +
                 '<div style="font-weight:700;color:#334155">Authorised Signatory</div>' +
               '</div>' +
             '</div>' +
@@ -541,6 +641,7 @@
           '</div>' +
         '</section>' +
       '</div>';
+
     if (typeof window.__applyGstDesignStyles === 'function' && window.__currentMemoDesignCfg) {
       window.__applyGstDesignStyles(window.__currentMemoDesignCfg);
     }
