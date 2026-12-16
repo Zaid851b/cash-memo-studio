@@ -2038,6 +2038,29 @@ body.rail-hidden-mode .logo-menu-cue{
   pointer-events:none;
   display:inline-block !important;
 }
+
+.ws-logo-btn{
+  position:relative !important;
+  overflow:visible !important;
+}
+.logo-menu-cue{
+  position:absolute !important;
+  right:-4px !important;
+  bottom:-3px !important;
+  left:auto !important;
+  top:auto !important;
+  background:#0f172a;
+  color:#fbbf24;
+  border:1px solid rgba(251,191,36,0.75);
+  border-radius:99px;
+  font-size:8.5px;
+  font-weight:800;
+  line-height:1;
+  padding:2px 3.5px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.4);
+  pointer-events:none;
+  display:inline-block !important;
+}
 </style>
 </head>
 <body>
@@ -2046,7 +2069,7 @@ body.rail-hidden-mode .logo-menu-cue{
 <header class="workspace-nav" id="workspaceNav">
   <div class="workspace-nav-inner">
     <div class="ws-brand">
-      <button type="button" class="ws-logo-btn" id="navMonogram" title="Tap to Open Menu" aria-label="Open Navigation Menu"><span id="navMonogramText">CM</span></button>
+      <button type="button" class="ws-logo-btn" id="navMonogram" title="Tap to Open Menu" aria-label="Open Navigation Menu"><span id="navMonogramText">CM</span><span class="logo-menu-cue">☰</span></button>
       <div id="navTitleToggle">
         <div class="ws-brand-title" id="navBusinessTitle">CASH MEMO STUDIO</div>
         <div class="ws-brand-sub"><span class="ws-live-dot"></span> <span id="navBusinessSub">Cloud Billing &amp; Khata</span></div>
@@ -4440,13 +4463,13 @@ window.__loadQrFallback = function() {
     swipeTransitionLock = false;
     if (!el) return;
     el.style.animation = 'none';
-    el.style.transition = 'transform .2s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .18s ease';
+    el.style.transition = 'transform .18s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .16s ease';
     el.style.transform = 'translate3d(0, 0, 0)';
     el.style.opacity = '1';
     swipeResetTimer = setTimeout(function() {
       clearInlineSwipeStyles(el);
       swipeResetTimer = null;
-    }, 210);
+    }, 190);
   }
 
   function isAnyBlockingOverlayOpen() {
@@ -4461,12 +4484,15 @@ window.__loadQrFallback = function() {
   }
 
   document.addEventListener('touchstart', function(e) {
-    if (swipeTransitionLock) {
-      releaseSwipeState(getActiveWorkspaceEl());
+    if (swipeResetTimer) {
+      clearTimeout(swipeResetTimer);
+      swipeResetTimer = null;
     }
+    swipeTransitionLock = false;
+    isSwipingTabs = false;
+    clearArmedSwipeTab();
     if (!e.touches || e.touches.length !== 1 || isAnyBlockingOverlayOpen()) {
       touchIgnore = true;
-      isSwipingTabs = false;
       return;
     }
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -4474,8 +4500,6 @@ window.__loadQrFallback = function() {
     touchIgnore = (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option' || Boolean(inHorizontalScroll));
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
-    isSwipingTabs = false;
-    clearArmedSwipeTab();
   }, {passive: true});
 
   document.addEventListener('touchmove', function(e) {
@@ -4483,7 +4507,7 @@ window.__loadQrFallback = function() {
     var dx = e.touches[0].clientX - touchStartX;
     var dy = e.touches[0].clientY - touchStartY;
     if (!isSwipingTabs) {
-      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy) * 0.85) {
         isSwipingTabs = true;
       } else {
         return;
@@ -4496,16 +4520,16 @@ window.__loadQrFallback = function() {
     var hasNext = curIdx < TAB_ORDER.length - 1;
     var effectiveDx = dx;
     if ((dx > 0 && !hasPrev) || (dx < 0 && !hasNext)) {
-      effectiveDx = dx * 0.2;
+      effectiveDx = dx * 0.22;
     }
-    var slideX = Math.max(-120, Math.min(120, effectiveDx * 0.65));
+    var slideX = Math.max(-125, Math.min(125, effectiveDx * 0.68));
     wsEl.style.animation = 'none';
     wsEl.style.willChange = 'transform, opacity';
     wsEl.style.transition = 'none';
     wsEl.style.transform = 'translate3d(' + slideX + 'px, 0, 0)';
-    wsEl.style.opacity = String(Math.max(0.88, 1 - Math.abs(slideX) / 800));
+    wsEl.style.opacity = String(Math.max(0.88, 1 - Math.abs(slideX) / 760));
 
-    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    if (Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 0.8) {
       if (dx < 0 && hasNext) setArmedSwipeTab(TAB_ORDER[curIdx + 1]);
       else if (dx > 0 && hasPrev) setArmedSwipeTab(TAB_ORDER[curIdx - 1]);
       else clearArmedSwipeTab();
@@ -4522,7 +4546,7 @@ window.__loadQrFallback = function() {
     }
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
-    var movedHorizontally = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25;
+    var movedHorizontally = Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 0.8;
     var curIdx = TAB_ORDER.indexOf(activeTab);
     var nextTab = null;
     var slideDir = null;
@@ -4542,10 +4566,10 @@ window.__loadQrFallback = function() {
     swipeTransitionLock = true;
     clearArmedSwipeTab();
     isSwipingTabs = false;
-    var exitX = slideDir === 'left' ? -56 : 56;
+    var exitX = slideDir === 'left' ? -58 : 58;
     wsEl.style.animation = 'none';
     wsEl.style.willChange = 'transform, opacity';
-    wsEl.style.transition = 'transform .11s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .11s ease';
+    wsEl.style.transition = 'transform .1s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .1s ease';
     wsEl.style.transform = 'translate3d(' + exitX + 'px, 0, 0)';
     wsEl.style.opacity = '0.35';
     swipeResetTimer = setTimeout(function() {
@@ -4553,7 +4577,7 @@ window.__loadQrFallback = function() {
       switchWorkspace(nextTab, slideDir);
       swipeTransitionLock = false;
       swipeResetTimer = null;
-    }, 105);
+    }, 95);
   }, {passive: true});
 
   document.addEventListener('touchcancel', function() {
@@ -5673,7 +5697,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.14';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.15';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
