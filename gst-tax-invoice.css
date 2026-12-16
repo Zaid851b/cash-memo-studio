@@ -514,9 +514,18 @@ table.gst-items-table tr.gst-total-bar td {
 
 
 /* Per-Item GST Editor Row (Item Description + HSN + Unit + Qty + Rate) */
+#itemEditors {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .item-editor.gst-item-editor {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 0.78fr 0.62fr 0.65fr 0.95fr 28px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.72fr) minmax(0, 0.72fr) minmax(0, 1fr) 28px;
   grid-template-areas:
     "desc desc desc desc del"
     "hsn  unit qty  rate del";
@@ -526,46 +535,56 @@ table.gst-items-table tr.gst-total-bar td {
   border-radius: 9px;
   padding: 6px 7px;
   margin-bottom: 8px;
+  box-sizing: border-box;
+}
+
+.item-editor.gst-item-editor > input,
+.item-editor.gst-item-editor > button {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box;
 }
 
 .item-editor.gst-item-editor .gst-it-desc {
   grid-area: desc;
   font-weight: 700;
-  height: 35px;
+  height: 34px;
   padding: 6px 8px;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .item-editor.gst-item-editor .gst-it-hsn {
   grid-area: hsn;
-  font-size: 12px;
+  font-size: 11.5px;
   padding: 5px 6px;
   height: 32px;
 }
 .item-editor.gst-item-editor .gst-it-unit {
   grid-area: unit;
-  font-size: 12px;
+  font-size: 11.5px;
   padding: 5px 4px;
   height: 32px;
   text-align: center;
 }
 .item-editor.gst-item-editor .gst-it-qty {
   grid-area: qty;
-  font-size: 12.5px;
+  font-size: 12px;
   padding: 5px 4px;
   height: 32px;
   text-align: center;
 }
 .item-editor.gst-item-editor .gst-it-rate {
   grid-area: rate;
-  font-size: 12.5px;
+  font-size: 12px;
   padding: 5px 6px;
   height: 32px;
 }
 .item-editor.gst-item-editor .gst-it-del {
   grid-area: del;
-  height: 100%;
+  height: 100% !important;
   min-height: 32px;
   font-size: 14px;
+  padding: 0;
 }
 
 body.theme-dark .item-editor.gst-item-editor {

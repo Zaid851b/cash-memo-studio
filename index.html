@@ -1955,7 +1955,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=19">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=21">
 </head>
 <body>
 
@@ -3000,7 +3000,7 @@ window.__loadQrFallback = function() {
   };
 
   var businessProfile = Object.assign({}, defaultProfile);
-  var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database' };
+  var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '' };
   var googleAccessToken = '';
   var tokenClient = null;
   var isUnlockedSession = false;
@@ -3010,6 +3010,10 @@ window.__loadQrFallback = function() {
       var raw = localStorage.getItem(PROFILE_STORAGE_KEY);
       if (raw) {
         businessProfile = Object.assign({}, defaultProfile, JSON.parse(raw));
+      }
+      if (!businessProfile.setupDone && (localStorage.getItem(STORAGE_KEY) || (driveMeta && driveMeta.spreadsheetId))) {
+        businessProfile.setupDone = true;
+        saveBusinessProfileToLocal();
       }
       var dRaw = localStorage.getItem(DRIVE_META_KEY);
       if (dRaw) {
@@ -3113,13 +3117,28 @@ window.__loadQrFallback = function() {
             sessionStorage.setItem('cashMemoStudio_DriveSession_v1', payload);
             localStorage.setItem('cashMemoStudio_DriveTokenCache_v1', payload);
           } catch (e) {}
+          if (!driveMeta.connectedEmail) {
+            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+              headers: { 'Authorization': 'Bearer ' + googleAccessToken }
+            }).then(function(uRes) { return uRes.ok ? uRes.json() : null; })
+              .then(function(uInfo) {
+                if (uInfo && uInfo.email) {
+                  driveMeta.connectedEmail = String(uInfo.email).trim().toLowerCase();
+                  saveBusinessProfileToLocal();
+                }
+              }).catch(function() {});
+          }
           updateDriveStatusUI();
           resolve(googleAccessToken);
         } else {
           reject(new Error((resp && resp.error_description) || 'Google Sign-In cancel hua.'));
         }
       };
-      tokenClient.requestAccessToken({ prompt: promptMode || '' });
+      var reqOpts = { prompt: promptMode || '' };
+      if (driveMeta && driveMeta.connectedEmail) {
+        reqOpts.hint = driveMeta.connectedEmail;
+      }
+      tokenClient.requestAccessToken(reqOpts);
     });
   }
 
@@ -3400,7 +3419,7 @@ window.__loadQrFallback = function() {
           return false;
         });
     }
-    // Silent token attempt if already previously connected in Drive
+    // Silent background token refresh & live sync when previously linked to Google Drive
     if (driveMeta.spreadsheetId && window.google && google.accounts && google.accounts.oauth2) {
       return requestGoogleToken('')
         .then(function() {
@@ -5417,6 +5436,12 @@ window.__loadQrFallback = function() {
       triggerImmediateCloudSync();
     }
   }, 900);
+  setInterval(function() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (businessProfile.setupDone && driveMeta.spreadsheetId) {
+      triggerImmediateCloudSync();
+    }
+  }, 45 * 60 * 1000);
 
   renderSellerWizardSupport();
   window.addEventListener('DOMContentLoaded', function() {
@@ -5537,7 +5562,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.38-V19';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.40-V21-LIVE-SYNC';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5691,9 +5716,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=14"></script>
+<script src="./smart-catalog.js?v=21"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=19"></script>
+<script src="./gst-tax-invoice.js?v=21"></script>
 </body>
 </html>
