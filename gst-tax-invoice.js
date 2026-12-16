@@ -58,9 +58,6 @@
     transporter: '',
     brokerName: '',
     ewayBillNo: '',
-    irnNo: '',
-    ackNo: '',
-    ackDate: '',
     copyLabel: 'Original For Recipient',
     taxMode: 'cgst_sgst',
     gstRate: '18'
@@ -141,9 +138,6 @@
     gstBillMeta.transporter = '';
     gstBillMeta.brokerName = '';
     gstBillMeta.ewayBillNo = '';
-    gstBillMeta.irnNo = '';
-    gstBillMeta.ackNo = '';
-    gstBillMeta.ackDate = '';
     gstBillMeta.taxMode = gstCfg.taxMode || 'cgst_sgst';
     gstBillMeta.gstRate = gstCfg.gstRate || '18';
     gstBillMeta.copyLabel = gstCfg.copyLabel || 'Original For Recipient';
@@ -170,9 +164,6 @@
     if (byId('gstInpTransporter')) byId('gstInpTransporter').value = gstBillMeta.transporter || '';
     if (byId('gstInpBroker')) byId('gstInpBroker').value = gstBillMeta.brokerName || '';
     if (byId('gstInpEway')) byId('gstInpEway').value = gstBillMeta.ewayBillNo || '';
-    if (byId('gstInpIrn')) byId('gstInpIrn').value = gstBillMeta.irnNo || '';
-    if (byId('gstInpAckNo')) byId('gstInpAckNo').value = gstBillMeta.ackNo || '';
-    if (byId('gstInpAckDate')) byId('gstInpAckDate').value = gstBillMeta.ackDate || '';
     if (byId('gstInpTaxMode')) byId('gstInpTaxMode').value = gstBillMeta.taxMode || 'cgst_sgst';
     if (byId('gstInpRate')) byId('gstInpRate').value = gstBillMeta.gstRate || '18';
     if (byId('gstInpCopy')) byId('gstInpCopy').value = gstBillMeta.copyLabel || 'Original For Recipient';
@@ -241,11 +232,6 @@
       '<div class="two">' +
         '<div class="field"><label for="gstInpBroker">Broker Name &amp; No</label><input id="gstInpBroker" type="text" placeholder="Broker Name / Mobile"></div>' +
         '<div class="field"><label for="gstInpEway">e-Way Bill No.</label><input id="gstInpEway" type="text" placeholder="e-Way Bill No."></div>' +
-      '</div>' +
-      '<div class="gst-extra-grid-3">' +
-        '<div class="field"><label for="gstInpIrn">IRN No. (Optional)</label><input id="gstInpIrn" type="text" placeholder="e-Invoice IRN"></div>' +
-        '<div class="field"><label for="gstInpAckNo">Ack. No. (Optional)</label><input id="gstInpAckNo" type="text" placeholder="Ack No."></div>' +
-        '<div class="field"><label for="gstInpAckDate">Ack. Date (Optional)</label><input id="gstInpAckDate" type="text" placeholder="YYYY-MM-DD"></div>' +
       '</div>';
 
     var groups = panel.querySelectorAll('.editor-card-group');
@@ -272,10 +258,7 @@
       ['gstInpVehicle', 'vehicleNo', true],
       ['gstInpTransporter', 'transporter', false],
       ['gstInpBroker', 'brokerName', false],
-      ['gstInpEway', 'ewayBillNo', false],
-      ['gstInpIrn', 'irnNo', false],
-      ['gstInpAckNo', 'ackNo', false],
-      ['gstInpAckDate', 'ackDate', false]
+      ['gstInpEway', 'ewayBillNo', false]
     ];
     mapInputs.forEach(function (pair) {
       var el = byId(pair[0]);
@@ -549,13 +532,6 @@
       }
     } catch (e) {}
 
-    var verifyPayload = (gstBillMeta.irnNo ? ('IRN:' + gstBillMeta.irnNo + '|') : '') +
-      'GSTIN:' + supGstin +
-      '|INV:' + (memoNo || '') +
-      '|DATE:' + (memoDate || '') +
-      '|TOTAL:' + roundedBill.toFixed(2);
-    var verifyQrUrl = generateQrImageForGst(verifyPayload, false);
-
     var payableAmt = calc.balanceDue != null ? Number(calc.balanceDue) : roundedBill;
     var lockAmtEl = byId('lockQrAmount');
     var overrideAmtEl = byId('qrAmountOverride');
@@ -586,21 +562,11 @@
       '<div class="sheet-scaler">' +
         '<section class="gst-sheet-box invoice-sheet">' +
           '<div class="gst-top-section">' +
-            '<div class="gst-top-header">' +
+            '<div class="gst-top-header gst-top-header-clean">' +
               '<div class="gst-company-block">' +
                 '<div class="gst-co-name">' + esc(supName) + '</div>' +
                 '<div class="gst-co-addr">' + esc(supAddr) + '</div>' +
                 (supGstin && supGstin !== '—' ? '<div class="gst-co-gst-line">GSTIN : ' + esc(supGstin) + '</div>' : '') +
-              '</div>' +
-              '<div class="gst-irn-box">' +
-                '<div class="gst-irn-row"><div class="gst-irn-lbl">IRN No.</div><div class="gst-irn-hash">' + esc(gstBillMeta.irnNo || 'N/A (Regular B2B/B2C GST Invoice)') + '</div></div>' +
-                '<div class="gst-irn-row"><div class="gst-irn-lbl">Ack. No.</div><div><strong>' + esc(gstBillMeta.ackNo || '—') + '</strong></div></div>' +
-                '<div class="gst-irn-row"><div class="gst-irn-lbl">Ack. Date</div><div><strong>' + esc(gstBillMeta.ackDate || memoDate) + '</strong></div></div>' +
-              '</div>' +
-              '<div class="gst-qr-top-box">' +
-                (verifyQrUrl
-                  ? '<img src="' + verifyQrUrl + '" alt="e-Invoice Verification QR"><div style="font-size:7px;font-weight:800;color:#334155;margin-top:2px;letter-spacing:.3px">INVOICE QR</div>'
-                  : '<div style="font-size:9px;font-weight:800;color:#081b33;padding:24px 4px">TAX INVOICE<br>' + esc(ratePct) + '% GST</div>') +
               '</div>' +
             '</div>' +
             '<div class="gst-title-bar">' +

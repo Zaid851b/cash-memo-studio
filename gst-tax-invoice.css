@@ -72,9 +72,9 @@
 
 .gst-top-header {
   display: grid;
-  grid-template-columns: 1.48fr 0.96fr 98px;
-  gap: 10px;
-  align-items: stretch;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  align-items: center;
   border-bottom: 1.5px solid var(--g-border, #1e293b);
   padding-bottom: 8px;
 }
@@ -87,7 +87,7 @@
 
 .gst-company-block .gst-co-name {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: var(--g-primary, #081b33);
   letter-spacing: 0.2px;
@@ -96,8 +96,8 @@
 }
 
 .gst-company-block .gst-co-addr {
-  font-size: 10px;
-  line-height: 1.35;
+  font-size: 10.5px;
+  line-height: 1.38;
   color: #1e293b;
   margin-top: 3px;
   white-space: pre-line;
@@ -236,8 +236,8 @@
 
 .gst-receiver-tax-ids {
   margin-top: 5px;
-  font-size: 10px;
-  line-height: 1.35;
+  font-size: 10.5px;
+  line-height: 1.38;
 }
 
 .gst-invoice-meta-cell {
