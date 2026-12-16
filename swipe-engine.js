@@ -53,8 +53,6 @@
     var drawer = byId('leftSidebarDrawer');
     if (drawer && drawer.classList.contains('open')) return true;
     var overlays = [
-      'pinModal',
-      'changePinModal',
       'firstSetupModal',
       'licenseLockModal',
       'deleteAllConfirmModal',

@@ -1971,7 +1971,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=27">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=28">
 </head>
 <body>
 
@@ -2025,7 +2025,7 @@ tr{
   <div class="setup-wizard-card">
     <span class="setup-step-pill">🚀 1-MINUTE BUSINESS SETUP</span>
     <h2>Welcome to Cash Memo Studio</h2>
-    <p class="hint" style="margin-bottom:14px">Apni dukaan ka Header, Footer, UPI aur PIN set karein. Aapka poora data aapki apni Google Drive mein auto-save hoga.</p>
+    <p class="hint" style="margin-bottom:14px">Apni dukaan ka Header, Footer aur UPI set karein. Aapka poora data aapki apni Google Drive mein auto-save hoga.</p>
 
     <div class="seller-support-box" id="wizardTopSellerBox" style="margin-top:0;margin-bottom:12px;padding:11px">
       <div class="seller-support-head" style="margin-bottom:4px">
@@ -2100,10 +2100,6 @@ tr{
         <input id="wizFooterText" type="text" value="Thank you for your business!">
       </div>
     </div>
-    <div class="field">
-      <label for="wizPin">Create Your Secret App PIN (Min 4 digits) *</label>
-      <input id="wizPin" type="password" placeholder="e.g. 2580">
-    </div>
 
     <div class="field" style="margin-top:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:9px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:6px">
@@ -2120,62 +2116,6 @@ tr{
     <div class="pin-err" id="wizErrorMsg" style="text-align:center"></div>
 
       </div>
-</div>
-
-<!-- Secret PIN Unlock Modal (With 3-Fail Retry + Gmail OTP PIN Reset) -->
-<div class="modal-overlay" id="pinModal" hidden>
-  <div class="pin-card" style="max-width:390px">
-    <div id="pinUnlockStepBox">
-      <h3>Unlock Cash Memo Studio</h3>
-      <p>Enter your Secret PIN to access your Khata &amp; Google Drive sync.</p>
-      <input id="pinInput" type="password" placeholder="Enter Secret PIN" autocomplete="current-password">
-      <div id="pinRetryActionsRow" style="display:none;gap:8px;margin-top:10px">
-        <button class="btn btn-secondary" id="pinRetryBtn" type="button" style="margin-top:0">🔄 Retry PIN</button>
-        <button class="btn btn-amber" id="pinForgotOtpBtn" type="button" style="margin-top:0">📧 Forgot PIN (Gmail OTP)</button>
-      </div>
-      <button class="btn btn-primary" id="pinSubmitBtn" type="button" style="margin-top:10px">Unlock Studio</button>
-      <div class="pin-err" id="pinErrorMsg"></div>
-      <div style="margin-top:8px;text-align:center">
-        <button type="button" id="pinForgotSubLinkBtn" style="background:none;border:0;color:#2563eb;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:2px 4px">Forgot PIN? Reset via Gmail OTP</button>
-      </div>
-    </div>
-
-    <div id="pinOtpResetBox" hidden style="text-align:left">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <h3 style="margin:0;font-size:17px">📧 Reset PIN via Gmail OTP</h3>
-        <button type="button" class="modal-close" id="backToPinFromOtpBtn" title="Back to PIN">←</button>
-      </div>
-      <p style="text-align:left;font-size:12px;margin-bottom:10px">Aapke login kiye hue Gmail par 6-digit OTP bheja jayega. Gmail check karke OTP daalein aur naya PIN set karein.</p>
-
-      <div class="field">
-        <label for="otpGmailInput">Your Gmail Address</label>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:6px">
-          <input id="otpGmailInput" type="email" placeholder="yourname@gmail.com" style="width:100%;border:1.5px solid #dbe4ef;border-radius:9px;padding:9px 10px;font:500 13.5px 'Inter',Arial,sans-serif;background:#f8fafc">
-          <button type="button" class="mini-btn" id="sendGmailOtpBtn" style="padding:0 11px;font-size:11.5px">Send OTP</button>
-        </div>
-        <div id="gmailOtpSentInfo" class="file-note" style="color:#15803d;font-weight:700;margin-top:5px"></div>
-      </div>
-
-      <div class="field" style="margin-top:8px">
-        <label for="otpCodeInput">Enter 6-Digit Gmail OTP</label>
-        <input id="otpCodeInput" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" style="letter-spacing:3px;font-weight:800;text-align:center">
-      </div>
-
-      <div class="two">
-        <div class="field">
-          <label for="resetNewPinInput">New PIN (Min 4)</label>
-          <input id="resetNewPinInput" type="password" placeholder="New PIN">
-        </div>
-        <div class="field">
-          <label for="resetConfirmPinInput">Confirm PIN</label>
-          <input id="resetConfirmPinInput" type="password" placeholder="Confirm PIN">
-        </div>
-      </div>
-
-      <button type="button" class="btn btn-primary" id="verifyOtpAndResetPinBtn" style="margin-top:10px">✅ Verify OTP &amp; Reset PIN</button>
-      <div class="pin-err" id="otpResetErrMsg" style="text-align:center"></div>
-    </div>
-  </div>
 </div>
 
 <!-- 7-Day Trial Expired / Seller Access Code Activation Modal -->
@@ -2224,36 +2164,6 @@ tr{
     </div>
     <button type="button" class="btn btn-primary" id="activateLicenseCodeBtn" style="margin-top:8px">🔓 Verify Access Code &amp; Unlock</button>
     <div class="pin-err" id="licenseCodeErrorMsg" style="text-align:center"></div>
-  </div>
-</div>
-
-<!-- Change PIN Modal (Requires Current/Old PIN Verification) -->
-<div class="modal-overlay" id="changePinModal" hidden>
-  <div class="pin-card" style="max-width:390px;text-align:left">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-      <h3 style="margin:0">🔐 Change Secret PIN</h3>
-      <button type="button" class="modal-close" id="closeChangePinBtn" title="Close">×</button>
-    </div>
-    <p style="text-align:left;margin-bottom:12px">Pehle apna <strong>purana (current) PIN</strong> daalein, phir naya PIN set karein. Ye aapki Google Drive Sheet mein bhi update ho jayega.</p>
-
-    <div class="field">
-      <label for="oldPinInput">Purana (Current) PIN</label>
-      <input id="oldPinInput" type="password" placeholder="Enter current PIN">
-    </div>
-    <div class="field">
-      <label for="newPinInput">Naya (New) PIN (Min 4 characters)</label>
-      <input id="newPinInput" type="password" placeholder="Enter new PIN">
-    </div>
-    <div class="field">
-      <label for="confirmNewPinInput">Confirm Naya PIN</label>
-      <input id="confirmNewPinInput" type="password" placeholder="Re-enter new PIN">
-    </div>
-
-    <div class="two" style="margin-top:12px">
-      <button class="btn btn-secondary" id="cancelChangePinBtn" type="button">Cancel</button>
-      <button class="btn btn-primary" id="saveNewPinBtn" type="button" style="margin-top:0">Update PIN</button>
-    </div>
-    <div class="pin-err" id="changePinMsg" style="text-align:center"></div>
   </div>
 </div>
 
@@ -2548,7 +2458,7 @@ Item-B 5 120"></textarea>
 
     <!-- Card 2: Google Drive Cloud Sync, PIN, QR & Signature -->
     <div class="settings-card">
-      <h3>☁️ My Google Drive Cloud, PIN &amp; Branding</h3>
+      <h3>☁️ My Google Drive Cloud &amp; Branding</h3>
       <p class="hint">Aapka data seedha aapki apni Google Drive Sheet mein save hota hai.</p>
 
       <div class="drive-connected-box" id="settingsDriveBox">
@@ -2567,15 +2477,6 @@ Item-B 5 120"></textarea>
       </div>
       <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
 
-      <div class="pin-bar" style="flex-wrap:wrap;gap:8px">
-        <span id="pinStatusLabel">PIN Lock: Active</span>
-        <div style="display:flex;gap:6px">
-          <button type="button" id="changePinBtn" style="background:var(--navy);color:#fff;border-color:var(--navy)">🔐 Change PIN</button>
-          <button type="button" id="lockAppBtn">🔒 Lock</button>
-        </div>
-      </div>
-
-      <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
 
       <div class="field">
         <label for="qrUpload">Custom UPI QR Image (Optional)</label>
@@ -2639,7 +2540,7 @@ Item-B 5 120"></textarea>
       </div>
     </div>
     <p class="hint" style="margin:8px 0 12px;color:#334155;line-height:1.45">
-      Isse aapki <b>Google Drive sheet file</b> aur is phone/PC ke saare <b>memos, khata records, PIN, QR, signature aur shop profile</b> permanent delete ho jayenge. Yeh action wapas nahi ho sakta.
+      Isse aapki <b>Google Drive sheet file</b> aur is phone/PC ke saare <b>memos, khata records, QR, signature aur shop profile</b> permanent delete ho jayenge. Yeh action wapas nahi ho sakta.
     </p>
     <label for="deleteConfirmTypeInput" style="display:block;font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px">
       Confirm karne ke liye neeche <span style="color:#dc2626;background:#fef2f2;padding:2px 6px;border-radius:5px;border:1px solid #fecaca">DELETE</span> type karein:
@@ -3055,7 +2956,6 @@ window.__loadQrFallback = function() {
     itemPrefix: '',
     signSub: '',
     footerText: 'Thank you for your business!',
-    pin: '',
     trialStartedAt: '',
     maxSeenClockMs: 0,
     buyerDeviceId: '',
@@ -3067,7 +2967,7 @@ window.__loadQrFallback = function() {
   var driveMeta = { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false };
   var googleAccessToken = '';
   var tokenClient = null;
-  var isUnlockedSession = false;
+  var isUnlockedSession = true;
 
   function loadBusinessProfile() {
     try {
@@ -3082,9 +2982,6 @@ window.__loadQrFallback = function() {
       var dRaw = localStorage.getItem(DRIVE_META_KEY);
       if (dRaw) {
         driveMeta = Object.assign({}, driveMeta, JSON.parse(dRaw));
-      }
-      if (sessionStorage.getItem('cashMemoStudio_PinSession_v1') === '1') {
-        isUnlockedSession = true;
       }
       var gRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem('cashMemoStudio_DriveTokenCache_v1');
       if (gRaw) {
@@ -3130,7 +3027,6 @@ window.__loadQrFallback = function() {
     $('setFooterText').value = businessProfile.footerText || 'Thank you for your business!';
 
     updateDriveStatusUI();
-    updatePinStatusLabel();
   }
 
   function updateDriveStatusUI() {
@@ -3579,426 +3475,6 @@ window.__loadQrFallback = function() {
         throw err;
       });
   }
-
-  /* ================= PIN LOCK, 3-STRIKE RETRY & GMAIL OTP RESET ================= */
-  var pinFailedAttempts = 0;
-  var pendingGmailOtp = { code: '', email: '', expMs: 0 };
-
-  function syncPinRetryUiState() {
-    var retryRow = $('pinRetryActionsRow');
-    if (!retryRow) return;
-    if (pinFailedAttempts >= 3) {
-      retryRow.style.display = 'grid';
-      retryRow.style.gridTemplateColumns = '1fr 1fr';
-    } else {
-      retryRow.style.display = 'none';
-    }
-  }
-
-  function resolveLoggedInGmailAddress() {
-    var known = (driveMeta && driveMeta.connectedEmail) || (businessProfile && businessProfile.recoveryEmail) || '';
-    known = String(known).trim().toLowerCase();
-    if (known) return Promise.resolve(known);
-    if (googleAccessToken) {
-      return fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { 'Authorization': 'Bearer ' + googleAccessToken }
-      }).then(function(r) { return r.ok ? r.json() : null; })
-        .then(function(info) {
-          if (info && info.email) {
-            var em = String(info.email).trim().toLowerCase();
-            driveMeta.connectedEmail = em;
-            businessProfile.recoveryEmail = em;
-            saveBusinessProfileToLocal();
-            return em;
-          }
-          return '';
-        }).catch(function() { return ''; });
-    }
-    return Promise.resolve('');
-  }
-
-  function openOtpResetView() {
-    if ($('pinUnlockStepBox')) $('pinUnlockStepBox').hidden = true;
-    if ($('pinOtpResetBox')) $('pinOtpResetBox').hidden = false;
-    if ($('otpCodeInput')) $('otpCodeInput').value = '';
-    if ($('resetNewPinInput')) $('resetNewPinInput').value = '';
-    if ($('resetConfirmPinInput')) $('resetConfirmPinInput').value = '';
-    if ($('otpResetErrMsg')) $('otpResetErrMsg').textContent = '';
-    if ($('gmailOtpSentInfo')) $('gmailOtpSentInfo').textContent = '';
-
-    resolveLoggedInGmailAddress().then(function(loggedGmail) {
-      var gmInp = $('otpGmailInput');
-      if (gmInp && loggedGmail) {
-        gmInp.value = loggedGmail;
-        gmInp.readOnly = true;
-        gmInp.style.background = '#e2e8f0';
-        gmInp.style.fontWeight = '700';
-        if ($('gmailOtpSentInfo')) {
-          $('gmailOtpSentInfo').textContent = '🔒 Linked Login Gmail: ' + loggedGmail + ' — "Send OTP" dabakar Gmail par OTP bhejein.';
-        }
-        if ($('otpCodeInput')) $('otpCodeInput').focus();
-      } else if (gmInp) {
-        gmInp.readOnly = false;
-        gmInp.style.background = '#f8fafc';
-        gmInp.focus();
-      }
-    });
-  }
-
-  function closeOtpResetViewToPin() {
-    if ($('pinOtpResetBox')) $('pinOtpResetBox').hidden = true;
-    if ($('pinUnlockStepBox')) $('pinUnlockStepBox').hidden = false;
-    if ($('otpResetErrMsg')) $('otpResetErrMsg').textContent = '';
-    setTimeout(function() { if ($('pinInput')) $('pinInput').focus(); }, 60);
-  }
-
-  function showPinPrompt(errMsg) {
-    closeOtpResetViewToPin();
-    syncPinRetryUiState();
-    $('pinErrorMsg').textContent = errMsg || '';
-    $('pinInput').value = '';
-    $('pinModal').hidden = false;
-    setTimeout(function() { $('pinInput').focus(); }, 60);
-  }
-
-  function hidePinPrompt() {
-    pinFailedAttempts = 0;
-    syncPinRetryUiState();
-    closeOtpResetViewToPin();
-    $('pinModal').hidden = true;
-    $('pinErrorMsg').textContent = '';
-  }
-
-  function updatePinStatusLabel() {
-    var lbl = $('pinStatusLabel');
-    if (!lbl) return;
-    if (!businessProfile.pin) {
-      lbl.textContent = 'PIN Lock: Not Set';
-    } else if (isUnlockedSession) {
-      lbl.textContent = 'PIN Lock: Unlocked';
-    } else {
-      lbl.textContent = 'PIN Lock: Locked';
-    }
-  }
-
-  $('wizardConnectDriveBtn').addEventListener('click', function() {
-    var btn = $('wizardConnectDriveBtn');
-    var errEl = $('wizErrorMsg');
-    errEl.textContent = '';
-    btn.disabled = true;
-    btn.querySelector('span').textContent = 'Connecting Google Drive…';
-
-    requestGoogleToken('consent')
-      .then(function() {
-        return findOrCreateUserSpreadsheet();
-      })
-      .then(function() {
-        return pullDataFromUserDriveSheet();
-      })
-      .then(function() {
-        btn.disabled = false;
-        btn.querySelector('span').textContent = '✅ Google Drive Connected';
-        updateDriveStatusUI();
-        if (businessProfile.shopName && businessProfile.shopName !== 'YOUR SHOP NAME') {
-          $('wizShopName').value = businessProfile.shopName;
-          $('wizShopSub').value = businessProfile.shopSub || '';
-          $('wizDocTitle').value = businessProfile.docTitle || 'CASH MEMO';
-          $('wizUpiId').value = businessProfile.upiId || '';
-          $('wizAccountName').value = businessProfile.accountName || '';
-          $('wizItemPrefix').value = businessProfile.itemPrefix || '';
-          $('wizFooterText').value = businessProfile.footerText || 'Thank you for your business!';
-          if (businessProfile.pin) $('wizPin').value = businessProfile.pin;
-        }
-      })
-      .catch(function(err) {
-        btn.disabled = false;
-        btn.querySelector('span').textContent = '1. Connect My Google Drive (Auto-Setup)';
-        errEl.textContent = err.message || 'Could not connect Google Drive.';
-      });
-  });
-
-  $('wizFinishBtn').addEventListener('click', function() {
-    var shopName = $('wizShopName').value.trim();
-    var pin = $('wizPin').value.trim();
-    var errEl = $('wizErrorMsg');
-    errEl.textContent = '';
-
-    if (!shopName) {
-      errEl.textContent = 'Please enter your Shop / Business Name.';
-      $('wizShopName').focus();
-      return;
-    }
-    if (!pin || pin.length < 4) {
-      errEl.textContent = 'Please create at least a 4-digit PIN.';
-      $('wizPin').focus();
-      return;
-    }
-
-    var rawCode = ($('wizAccessCodeInput') ? $('wizAccessCodeInput').value : '').trim();
-    if (rawCode && !isValidSellerAccessCode(rawCode)) {
-      errEl.textContent = 'Invalid Seller Access Code. Blank chhodein 7-day free trial ke liye, ya sahi code daalein.';
-      $('wizAccessCodeInput').focus();
-      return;
-    }
-    var activatedNow = Boolean(rawCode && isValidSellerAccessCode(rawCode));
-
-    var keptBuyerId = getOrCreateBuyerDeviceId();
-    businessProfile = {
-      setupDone: true,
-      buyerDeviceId: keptBuyerId,
-      shopName: shopName,
-      shopSub: $('wizShopSub').value.trim(),
-      docTitle: $('wizDocTitle').value.trim() || 'CASH MEMO',
-      upiId: $('wizUpiId').value.trim(),
-      accountName: $('wizAccountName').value.trim(),
-      itemPrefix: $('wizItemPrefix').value.trim(),
-      signSub: 'For, ' + shopName,
-      footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
-      pin: pin,
-      trialStartedAt: businessProfile.trialStartedAt || new Date().toISOString(),
-      maxSeenClockMs: Date.now(),
-      licenseActivated: activatedNow || Boolean(businessProfile.licenseActivated),
-      activatedCode: activatedNow ? normalizeAccessCode(rawCode) : (businessProfile.activatedCode || '')
-    };
-    isUnlockedSession = true;
-    saveBusinessProfileToLocal();
-    applyBusinessProfileToUI();
-    refreshLicenseUI();
-    $('firstSetupModal').hidden = true;
-    renderAllPages(false);
-
-    if (driveMeta.spreadsheetId && googleAccessToken) {
-      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
-    }
-  });
-
-  $('wizOfflineSkipBtn').addEventListener('click', function() {
-    var shopName = $('wizShopName').value.trim() || 'MY BUSINESS STORE';
-    var pin = $('wizPin').value.trim() || '1234';
-    var rawCode = ($('wizAccessCodeInput') ? $('wizAccessCodeInput').value : '').trim();
-    if (rawCode && !isValidSellerAccessCode(rawCode)) {
-      $('wizErrorMsg').textContent = 'Invalid Seller Access Code. Blank chhodein 7-day free trial ke liye, ya sahi code daalein.';
-      $('wizAccessCodeInput').focus();
-      return;
-    }
-    var activatedNow = Boolean(rawCode && isValidSellerAccessCode(rawCode));
-    businessProfile = Object.assign({}, businessProfile, {
-      setupDone: true,
-      shopName: shopName,
-      shopSub: $('wizShopSub').value.trim(),
-      docTitle: $('wizDocTitle').value.trim() || 'CASH MEMO',
-      upiId: $('wizUpiId').value.trim(),
-      accountName: $('wizAccountName').value.trim(),
-      itemPrefix: $('wizItemPrefix').value.trim(),
-      signSub: 'For, ' + shopName,
-      footerText: $('wizFooterText').value.trim() || 'Thank you for your business!',
-      pin: pin,
-      trialStartedAt: businessProfile.trialStartedAt || new Date().toISOString(),
-      maxSeenClockMs: Date.now(),
-      licenseActivated: activatedNow || Boolean(businessProfile.licenseActivated),
-      activatedCode: activatedNow ? normalizeAccessCode(rawCode) : (businessProfile.activatedCode || '')
-    });
-    isUnlockedSession = true;
-    saveBusinessProfileToLocal();
-    applyBusinessProfileToUI();
-    refreshLicenseUI();
-    $('firstSetupModal').hidden = true;
-    renderAllPages(false);
-  });
-
-  $('pinSubmitBtn').addEventListener('click', function() {
-    var val = $('pinInput').value.trim();
-    if (!val) {
-      $('pinErrorMsg').textContent = 'Please enter your Secret PIN.';
-      return;
-    }
-    if (val === businessProfile.pin) {
-      pinFailedAttempts = 0;
-      syncPinRetryUiState();
-      isUnlockedSession = true;
-      try { sessionStorage.setItem('cashMemoStudio_PinSession_v1', '1'); } catch (e) {}
-      hidePinPrompt();
-      updatePinStatusLabel();
-      enforceTrialGateIfNeeded();
-    } else {
-      pinFailedAttempts += 1;
-      syncPinRetryUiState();
-      if (pinFailedAttempts >= 3) {
-        $('pinErrorMsg').textContent = '3 baar galat PIN! Aap Retry kar sakte hain ya Forgot PIN (Gmail OTP) se reset karein.';
-      } else {
-        $('pinErrorMsg').textContent = 'Incorrect PIN (' + pinFailedAttempts + '/3). Please try again.';
-      }
-    }
-  });
-
-  if ($('pinRetryBtn')) {
-    $('pinRetryBtn').addEventListener('click', function() {
-      $('pinErrorMsg').textContent = 'Apna PIN dobara daalein.';
-      $('pinInput').value = '';
-      $('pinInput').focus();
-    });
-  }
-  if ($('pinForgotOtpBtn')) {
-    $('pinForgotOtpBtn').addEventListener('click', openOtpResetView);
-  }
-  if ($('pinForgotSubLinkBtn')) {
-    $('pinForgotSubLinkBtn').addEventListener('click', openOtpResetView);
-  }
-  if ($('backToPinFromOtpBtn')) {
-    $('backToPinFromOtpBtn').addEventListener('click', closeOtpResetViewToPin);
-  }
-
-  if ($('sendGmailOtpBtn')) {
-    $('sendGmailOtpBtn').addEventListener('click', function() {
-      var gm = ($('otpGmailInput') ? $('otpGmailInput').value : '').trim().toLowerCase();
-      var errEl = $('otpResetErrMsg');
-      var infoEl = $('gmailOtpSentInfo');
-      if (errEl) errEl.textContent = '';
-      if (!gm || gm.indexOf('@') === -1) {
-        if (errEl) errEl.textContent = 'Kripya apna valid Gmail address daalein.';
-        if ($('otpGmailInput')) $('otpGmailInput').focus();
-        return;
-      }
-      var otpCode = String(Math.floor(100000 + Math.random() * 900000));
-      pendingGmailOtp = {
-        code: otpCode,
-        email: gm,
-        expMs: Date.now() + (5 * 60 * 1000)
-      };
-      businessProfile.recoveryEmail = gm;
-      saveBusinessProfileToLocal();
-
-      var subject = 'Cash Memo Studio PIN Reset OTP';
-      var body = 'Namaste,\n\nAapka Cash Memo Studio PIN Reset OTP hai: ' + otpCode + '\nYeh OTP 5 minutes ke liye valid hai.\n\n- Cash Memo Studio';
-      var gmailWebUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(gm) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      try {
-        window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
-      } catch (e) {}
-
-      if (infoEl) {
-        infoEl.textContent = '✅ 6-Digit OTP ' + gm + ' par bhejne ke liye Gmail open ho gaya hai (5 min valid). Apna Gmail check karke OTP neeche daalein.';
-      }
-      if ($('otpCodeInput')) {
-        $('otpCodeInput').value = '';
-        $('otpCodeInput').focus();
-      }
-    });
-  }
-
-  if ($('verifyOtpAndResetPinBtn')) {
-    $('verifyOtpAndResetPinBtn').addEventListener('click', function() {
-      var enteredOtp = ($('otpCodeInput') ? $('otpCodeInput').value : '').trim();
-      var newPin = ($('resetNewPinInput') ? $('resetNewPinInput').value : '').trim();
-      var confPin = ($('resetConfirmPinInput') ? $('resetConfirmPinInput').value : '').trim();
-      var errEl = $('otpResetErrMsg');
-      if (errEl) errEl.textContent = '';
-
-      if (!pendingGmailOtp.code || Date.now() > pendingGmailOtp.expMs) {
-        if (errEl) errEl.textContent = 'Pehle "Send OTP" par click karke naya 6-digit OTP bhejein.';
-        return;
-      }
-      if (!enteredOtp || enteredOtp !== pendingGmailOtp.code) {
-        if (errEl) errEl.textContent = 'Galat OTP! Gmail par bheja gaya 6-digit OTP sahi daalein.';
-        if ($('otpCodeInput')) $('otpCodeInput').focus();
-        return;
-      }
-      if (!newPin || newPin.length < 4) {
-        if (errEl) errEl.textContent = 'Naya PIN kam se kam 4 characters ka hona chahiye.';
-        if ($('resetNewPinInput')) $('resetNewPinInput').focus();
-        return;
-      }
-      if (newPin !== confPin) {
-        if (errEl) errEl.textContent = 'New PIN aur Confirm PIN match nahi kar rahe.';
-        if ($('resetConfirmPinInput')) $('resetConfirmPinInput').focus();
-        return;
-      }
-
-      businessProfile.pin = newPin;
-      pinFailedAttempts = 0;
-      pendingGmailOtp = { code: '', email: '', expMs: 0 };
-      isUnlockedSession = true;
-      try { sessionStorage.setItem('cashMemoStudio_PinSession_v1', '1'); } catch (e) {}
-      saveBusinessProfileToLocal();
-      updatePinStatusLabel();
-      if (driveMeta.spreadsheetId && googleAccessToken) {
-        pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
-      }
-      hidePinPrompt();
-      enforceTrialGateIfNeeded();
-      alert('✅ OTP verify ho gaya aur naya PIN set ho gaya!');
-    });
-  }
-
-  $('pinInput').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') $('pinSubmitBtn').click();
-  });
-
-  function openChangePinModal() {
-    $('oldPinInput').value = '';
-    $('newPinInput').value = '';
-    $('confirmNewPinInput').value = '';
-    $('changePinMsg').style.color = '#b91c1c';
-    $('changePinMsg').textContent = '';
-    $('changePinModal').hidden = false;
-    setTimeout(function() { $('oldPinInput').focus(); }, 60);
-  }
-
-  function closeChangePinModal() {
-    $('changePinModal').hidden = true;
-    $('changePinMsg').textContent = '';
-  }
-
-  $('changePinBtn').addEventListener('click', openChangePinModal);
-  $('lockAppBtn').addEventListener('click', function() {
-    isUnlockedSession = false;
-    updatePinStatusLabel();
-    showPinPrompt('App locked. Enter PIN to unlock.');
-  });
-  $('closeChangePinBtn').addEventListener('click', closeChangePinModal);
-  $('cancelChangePinBtn').addEventListener('click', closeChangePinModal);
-
-  $('saveNewPinBtn').addEventListener('click', function() {
-    var oldPin = $('oldPinInput').value.trim();
-    var newPin = $('newPinInput').value.trim();
-    var confirmPin = $('confirmNewPinInput').value.trim();
-    var msgEl = $('changePinMsg');
-    msgEl.style.color = '#b91c1c';
-
-    if (businessProfile.pin && oldPin !== businessProfile.pin) {
-      msgEl.textContent = 'Purana PIN galat hai.';
-      $('oldPinInput').focus();
-      return;
-    }
-    if (!newPin || newPin.length < 4) {
-      msgEl.textContent = 'Naya PIN kam se kam 4 characters ka hona chahiye.';
-      $('newPinInput').focus();
-      return;
-    }
-    if (newPin !== confirmPin) {
-      msgEl.textContent = 'Naya PIN aur Confirm PIN match nahi kar rahe.';
-      $('confirmNewPinInput').focus();
-      return;
-    }
-
-    businessProfile.pin = newPin;
-    isUnlockedSession = true;
-    saveBusinessProfileToLocal();
-    updatePinStatusLabel();
-
-    if (driveMeta.spreadsheetId && googleAccessToken) {
-      pushDataToUserDriveSheet(savedMemos, businessProfile).catch(function() {});
-    }
-
-    msgEl.style.color = '#15803d';
-    msgEl.textContent = '✅ PIN successfully update ho gaya!';
-    setTimeout(closeChangePinModal, 850);
-  });
-
-  ['oldPinInput', 'newPinInput', 'confirmNewPinInput'].forEach(function(id) {
-    $(id).addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') $('saveNewPinBtn').click();
-    });
-  });
 
   $('saveBusinessProfileBtn').addEventListener('click', function() {
     var shopName = $('setShopName').value.trim();
@@ -5441,7 +4917,6 @@ window.__loadQrFallback = function() {
     try {
       sessionStorage.removeItem('cashMemoStudio_DriveSession_v1');
       localStorage.removeItem('cashMemoStudio_DriveTokenCache_v1');
-      sessionStorage.removeItem('cashMemoStudio_PinSession_v1');
     } catch (e) {}
     if (tok && window.google && google.accounts && google.accounts.oauth2 && typeof google.accounts.oauth2.revoke === 'function') {
       try {
@@ -5765,9 +5240,6 @@ window.__loadQrFallback = function() {
     $('firstSetupModal').hidden = false;
   } else {
     enforceTrialGateIfNeeded();
-    if (businessProfile.pin && !isUnlockedSession) {
-      showPinPrompt('');
-    }
   }
 
   if (typeof ResizeObserver !== 'undefined' && $('pagesContainer')) {
@@ -5909,7 +5381,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.46-V27-AUTO-GMAIL-OTP';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.47-V28-NO-PIN';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -6063,9 +5535,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js?v=27"></script>
+<script src="./smart-catalog.js?v=28"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=27"></script>
+<script src="./gst-tax-invoice.js?v=28"></script>
 </body>
 </html>

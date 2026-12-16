@@ -255,21 +255,6 @@
 
   /* 7. ERROR SHAKE, SHIMMER & SUCCESS PULSE HOOKS */
   function attachFeedbackEffects() {
-    var pinBtn = byId('pinSubmitBtn');
-    if (pinBtn) {
-      pinBtn.addEventListener('click', function () {
-        setTimeout(function () {
-          var err = byId('pinErrorMsg');
-          var card = document.querySelector('#pinModal .pin-card');
-          if (err && err.textContent.trim() && card) {
-            card.classList.remove('anim-shake');
-            void card.offsetWidth;
-            card.classList.add('anim-shake');
-          }
-        }, 30);
-      });
-    }
-
     var licBtn = byId('activateLicenseCodeBtn');
     if (licBtn) {
       licBtn.addEventListener('click', function () {
