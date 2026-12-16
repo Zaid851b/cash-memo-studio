@@ -1955,7 +1955,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=13">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=14">
 </head>
 <body>
 
@@ -3732,7 +3732,7 @@ window.__loadQrFallback = function() {
   });
 
   /* ================= CORE BILLING, PAGINATION & KHATA ENGINE ================= */
-  var items = [{description: '', qty: 1, rate: ''}];
+  var items = [{description: '', hsn: '', unit: '', qty: 1, rate: ''}];
   var customQrData = '';
   var savedSignatureData = '';
   var qrOverrideEdited = false;
@@ -3840,6 +3840,15 @@ window.__loadQrFallback = function() {
     if (memoLbl) memoLbl.textContent = isGst ? 'GST Invoice Number' : 'Memo Number';
     if (nextBtn) nextBtn.textContent = isGst ? '+ New GST Bill' : '+ New Khata';
     if (bannerNewBtn) bannerNewBtn.textContent = isGst ? '+ New GST Bill' : '+ New Khata';
+    var locLbl = document.querySelector('label[for="location"]');
+    var locInp = $('location');
+    if (locLbl) locLbl.textContent = isGst ? 'Receiver / Billing Address' : 'Location';
+    if (locInp) locInp.placeholder = isGst ? 'Shop/Plot No, Street, City, State - Pincode' : 'Blank = dashes';
+    var clientLbl = document.querySelector('label[for="clientName"]');
+    var clientInp = $('clientName');
+    if (clientLbl) clientLbl.textContent = isGst ? 'Receiver / Party Name' : 'Client Name';
+    if (clientInp) clientInp.placeholder = isGst ? 'e.g. BASTAWALA BEARING STORES' : 'Blank = dashes';
+    if (typeof renderEditors === 'function') renderEditors();
 
     if (banner) banner.hidden = !isEditing;
     if (panel) panel.classList.toggle('is-editing-panel', isEditing);
@@ -4090,7 +4099,7 @@ window.__loadQrFallback = function() {
       clientName: $('clientName').value,
       location: $('location').value,
       clientMobile: $('clientMobile').value,
-      items: items.map(function(x) { return {description: x.description || '', qty: x.qty, rate: x.rate}; }),
+      items: items.map(function(x) { return {description: x.description || '', hsn: x.hsn || '', unit: x.unit || '', qty: x.qty, rate: x.rate}; }),
       freightCharge: $('freightCharge').value,
       discountAmount: $('discountAmount').value,
       paymentStatus: $('paymentStatus').value,
@@ -4157,7 +4166,7 @@ window.__loadQrFallback = function() {
     $('advanceWrap').hidden = true;
     qrOverrideEdited = false;
     $('qrAmountOverride').value = '';
-    items = [{description: '', qty: 1, rate: ''}];
+    items = [{description: '', hsn: '', unit: '', qty: 1, rate: ''}];
     updateEditingModeUI();
     renderEditors();
     renderAllPages(false);
@@ -4183,8 +4192,8 @@ window.__loadQrFallback = function() {
     $('location').value = rec.location || '';
     $('clientMobile').value = rec.clientMobile || '';
     items = Array.isArray(rec.items) && rec.items.length
-      ? rec.items.map(function(x) { return {description: x.description || '', qty: x.qty != null ? x.qty : 1, rate: x.rate != null ? x.rate : ''}; })
-      : [{description: '', qty: 1, rate: ''}];
+      ? rec.items.map(function(x) { return {description: x.description || '', hsn: x.hsn || '', unit: x.unit || '', qty: x.qty != null ? x.qty : 1, rate: x.rate != null ? x.rate : ''}; })
+      : [{description: '', hsn: '', unit: '', qty: 1, rate: ''}];
     $('freightCharge').value = rec.freightCharge != null ? rec.freightCharge : '';
     $('discountAmount').value = rec.discountAmount != null ? rec.discountAmount : '';
     $('paymentStatus').value = rec.paymentStatus || 'none';
@@ -4615,8 +4624,21 @@ window.__loadQrFallback = function() {
 
   /* ================= ITEM EDITORS & LIVE SHEET RENDER ================= */
   function renderEditors() {
+    var isGst = isGstDocMode();
+    var defHsn = (window.__getDefaultGstHsn && window.__getDefaultGstHsn()) || '84821090';
+    var defUnit = (window.__getDefaultGstUnit && window.__getDefaultGstUnit()) || 'PCS';
     $('itemEditors').innerHTML = items.map(function(x, i) {
       var rateVal = (x.rate === '' || x.rate === null || x.rate === undefined) ? '' : esc(x.rate);
+      if (isGst) {
+        return '<div class="item-editor gst-item-editor" data-i="' + i + '">' +
+          '<input class="gst-it-desc" aria-label="Item description" data-f="description" placeholder="Item / Goods Description" value="' + esc(x.description) + '">' +
+          '<input class="gst-it-hsn" aria-label="HSN / SAC" data-f="hsn" placeholder="HSN (' + esc(defHsn) + ')" value="' + esc(x.hsn || '') + '">' +
+          '<input class="gst-it-unit" aria-label="Unit" data-f="unit" placeholder="' + esc(defUnit) + '" value="' + esc(x.unit || '') + '" style="text-transform:uppercase">' +
+          '<input class="gst-it-qty" aria-label="Quantity" data-f="qty" type="number" min="0" step="any" placeholder="Qty" value="' + esc(x.qty) + '">' +
+          '<input class="gst-it-rate" aria-label="Rate" data-f="rate" type="number" min="0" step="0.01" placeholder="Rate ₹" value="' + rateVal + '">' +
+          '<button class="remove gst-it-del" type="button" aria-label="Remove item">×</button>' +
+        '</div>';
+      }
       return '<div class="item-editor" data-i="' + i + '">' +
         '<input aria-label="Item description" data-f="description" placeholder="Item / Description" value="' + esc(x.description) + '">' +
         '<input aria-label="Quantity" data-f="qty" type="number" min="0" step="any" value="' + esc(x.qty) + '">' +
@@ -4629,15 +4651,18 @@ window.__loadQrFallback = function() {
       var i = Number(row.dataset.i);
       row.querySelectorAll('input').forEach(function(inp) {
         inp.addEventListener('input', function() {
-          if (inp.dataset.f === 'description') items[i].description = inp.value;
-          else if (inp.dataset.f === 'rate') items[i].rate = inp.value === '' ? '' : Math.max(0, Number(inp.value) || 0);
+          var f = inp.dataset.f;
+          if (f === 'description') items[i].description = inp.value;
+          else if (f === 'hsn') items[i].hsn = inp.value.trim();
+          else if (f === 'unit') items[i].unit = inp.value.trim().toUpperCase();
+          else if (f === 'rate') items[i].rate = inp.value === '' ? '' : Math.max(0, Number(inp.value) || 0);
           else items[i].qty = inp.value === '' ? '' : Math.max(0, Number(inp.value) || 0);
           renderAllPages(true);
         });
       });
       row.querySelector('.remove').addEventListener('click', function() {
         items.splice(i, 1);
-        if (!items.length) items = [{description: '', qty: 1, rate: ''}];
+        if (!items.length) items = [{description: '', hsn: '', unit: '', qty: 1, rate: ''}];
         renderEditors();
         renderAllPages(true);
       });
@@ -4911,7 +4936,7 @@ window.__loadQrFallback = function() {
   $('nextMemoBtn').addEventListener('click', startBrandNewKhata);
   $('bannerNewKhataBtn').addEventListener('click', startBrandNewKhata);
   $('addItem').addEventListener('click', function() { items.push({description: '', qty: 1, rate: ''}); renderEditors(); renderAllPages(true); });
-  $('clearItems').addEventListener('click', function() { items = [{description: '', qty: 1, rate: ''}]; renderEditors(); renderAllPages(true); });
+  $('clearItems').addEventListener('click', function() { items = [{description: '', hsn: '', unit: '', qty: 1, rate: ''}]; renderEditors(); renderAllPages(true); });
   $('appendBulkBtn').addEventListener('click', function() {
     var parsed = parseBulkLines(); if (!parsed.length) return;
     var isSingleEmpty = items.length === 1 && !items[0].description.trim() && (items[0].rate === '' || !Number(items[0].rate));
@@ -5084,7 +5109,7 @@ window.__loadQrFallback = function() {
       if (!confirm('Google Drive account se sign out karna hai? Local saved memos & profile safe rahenge.')) return;
       revokeGoogleTokenQuietly(googleAccessToken);
       driveMeta.spreadsheetId = '';
-      saveDriveMetaToLocal();
+      saveBusinessProfileToLocal();
       updateDriveStatusUI();
       refreshSavedStatusBadge('idle');
       alert('✅ Google Drive se sign out ho gaya.');
@@ -5509,7 +5534,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.32-GST-FIXED';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.34-GST-QR-SPLIT';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5663,9 +5688,9 @@ window.__loadQrFallback = function() {
 <script src="./swipe-engine.js"></script>
 <script src="./live-ux-engine.js"></script>
 <script src="./memo-designer.js"></script>
-<script src="./smart-catalog.js"></script>
+<script src="./smart-catalog.js?v=14"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=13"></script>
+<script src="./gst-tax-invoice.js?v=15"></script>
 </body>
 </html>

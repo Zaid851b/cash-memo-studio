@@ -510,3 +510,60 @@ table.gst-items-table tr.gst-total-bar td {
 .gst-sheet-box.gst-font-sans {
   font-family: 'Inter', Arial, sans-serif;
 }
+
+
+/* Per-Item GST Editor Row (Item Description + HSN + Unit + Qty + Rate) */
+.item-editor.gst-item-editor {
+  display: grid;
+  grid-template-columns: 1.15fr 0.72fr 0.72fr 1fr 34px;
+  grid-template-areas:
+    "desc desc desc desc del"
+    "hsn  unit qty  rate del";
+  gap: 6px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+
+.item-editor.gst-item-editor .gst-it-desc {
+  grid-area: desc;
+  font-weight: 700;
+}
+.item-editor.gst-item-editor .gst-it-hsn {
+  grid-area: hsn;
+  font-size: 12.5px;
+  padding: 7px 8px;
+  height: 36px;
+}
+.item-editor.gst-item-editor .gst-it-unit {
+  grid-area: unit;
+  font-size: 12.5px;
+  padding: 7px 6px;
+  height: 36px;
+  text-align: center;
+}
+.item-editor.gst-item-editor .gst-it-qty {
+  grid-area: qty;
+  font-size: 13px;
+  padding: 7px 6px;
+  height: 36px;
+  text-align: center;
+}
+.item-editor.gst-item-editor .gst-it-rate {
+  grid-area: rate;
+  font-size: 13px;
+  padding: 7px 8px;
+  height: 36px;
+}
+.item-editor.gst-item-editor .gst-it-del {
+  grid-area: del;
+  height: 100%;
+  min-height: 36px;
+}
+
+body.theme-dark .item-editor.gst-item-editor {
+  background: #16233b;
+  border-color: #2b3d5c;
+}

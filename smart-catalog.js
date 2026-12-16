@@ -32,8 +32,9 @@
           if (desc && rate > 0 && !catalog[desc.toUpperCase()]) {
             catalog[desc.toUpperCase()] = {
               name: desc,
+              hsn: (it && it.hsn) ? String(it.hsn).trim() : '',
+              unit: (it && it.unit) ? String(it.unit).trim().toUpperCase() : 'PCS',
               rate: rate,
-              unit: 'PCS',
               updatedAt: m.updatedAt || new Date().toISOString()
             };
             changed = true;
@@ -50,7 +51,7 @@
     } catch (e) {}
   }
 
-  function addItemToActiveMemo(name, rate) {
+  function addItemToActiveMemo(name, rate, hsn, unit) {
     var editors = document.querySelectorAll('#itemEditors .item-editor');
     var targetRow = null;
 
@@ -72,7 +73,11 @@
 
     if (targetRow) {
       var descInput = targetRow.querySelector('input[data-f="description"]');
+      var hsnInput = targetRow.querySelector('input[data-f="hsn"]');
+      var unitInput = targetRow.querySelector('input[data-f="unit"]');
       var rateInput = targetRow.querySelector('input[data-f="rate"]');
+      if (hsnInput && hsn) { hsnInput.value = hsn; hsnInput.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (unitInput && unit) { unitInput.value = unit; unitInput.dispatchEvent(new Event('input', { bubbles: true })); }
       if (descInput) {
         descInput.value = name;
         descInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -120,7 +125,7 @@
       btn.addEventListener('click', function () {
         var item = catalog[btn.getAttribute('data-key')];
         if (!item) return;
-        addItemToActiveMemo(item.name, item.rate);
+        addItemToActiveMemo(item.name, item.rate, item.hsn || '', item.unit || '');
         btn.textContent = '✓ Added';
         setTimeout(function () { btn.textContent = '+ Bill'; }, 700);
       });
