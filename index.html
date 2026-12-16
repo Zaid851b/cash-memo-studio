@@ -1955,7 +1955,7 @@ tr{
 <link rel="stylesheet" href="./theme-studio.css">
 <link rel="stylesheet" href="./memo-designer.css">
 <link rel="stylesheet" href="./pro-suite.css">
-<link rel="stylesheet" href="./gst-tax-invoice.css?v=18">
+<link rel="stylesheet" href="./gst-tax-invoice.css?v=19">
 </head>
 <body>
 
@@ -3018,11 +3018,13 @@ window.__loadQrFallback = function() {
       if (sessionStorage.getItem('cashMemoStudio_PinSession_v1') === '1') {
         isUnlockedSession = true;
       }
-      var gRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1');
+      var gRaw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem('cashMemoStudio_DriveTokenCache_v1');
       if (gRaw) {
         var gParsed = JSON.parse(gRaw);
-        if (gParsed && gParsed.token && (!gParsed.exp || Date.now() < gParsed.exp)) {
+        if (gParsed && gParsed.token && (!gParsed.exp || Date.now() < (gParsed.exp - 60000))) {
           googleAccessToken = gParsed.token;
+        } else {
+          try { localStorage.removeItem('cashMemoStudio_DriveTokenCache_v1'); } catch (e2) {}
         }
       }
     } catch (e) {}
@@ -3105,11 +3107,11 @@ window.__loadQrFallback = function() {
       tokenClient.callback = function(resp) {
         if (resp && resp.access_token) {
           googleAccessToken = resp.access_token;
+          var expMs = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
           try {
-            sessionStorage.setItem('cashMemoStudio_DriveSession_v1', JSON.stringify({
-              token: googleAccessToken,
-              exp: Date.now() + ((Number(resp.expires_in) || 3500) * 1000)
-            }));
+            var payload = JSON.stringify({ token: googleAccessToken, exp: expMs });
+            sessionStorage.setItem('cashMemoStudio_DriveSession_v1', payload);
+            localStorage.setItem('cashMemoStudio_DriveTokenCache_v1', payload);
           } catch (e) {}
           updateDriveStatusUI();
           resolve(googleAccessToken);
@@ -3847,7 +3849,7 @@ window.__loadQrFallback = function() {
     var clientLbl = document.querySelector('label[for="clientName"]');
     var clientInp = $('clientName');
     if (clientLbl) clientLbl.textContent = isGst ? 'Receiver / Party Name' : 'Client Name';
-    if (clientInp) clientInp.placeholder = isGst ? 'e.g. BASTAWALA BEARING STORES' : 'Blank = dashes';
+    if (clientInp) clientInp.placeholder = isGst ? 'Receiver / Party Name' : 'Blank = dashes';
     if (typeof renderEditors === 'function') renderEditors();
 
     if (banner) banner.hidden = !isEditing;
@@ -5095,6 +5097,7 @@ window.__loadQrFallback = function() {
     googleAccessToken = '';
     try {
       sessionStorage.removeItem('cashMemoStudio_DriveSession_v1');
+      localStorage.removeItem('cashMemoStudio_DriveTokenCache_v1');
       sessionStorage.removeItem('cashMemoStudio_PinSession_v1');
     } catch (e) {}
     if (tok && window.google && google.accounts && google.accounts.oauth2 && typeof google.accounts.oauth2.revoke === 'function') {
@@ -5534,7 +5537,7 @@ window.__loadQrFallback = function() {
   syncInstallUiVisibility();
 
   /* ================= AUTO REPO UPDATE CHECKER & HARD REFRESH POPUP (BROWSER + INSTALLED PWA) ================= */
-  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.37-GST-CLEAN-BLANKS';
+  var APP_BUILD_VERSION = 'CMS-BUILD-2026.12.16.38-V19';
   var latestDetectedVersion = '';
 
   if ($('settingsBuildVerLabel')) {
@@ -5691,6 +5694,6 @@ window.__loadQrFallback = function() {
 <script src="./smart-catalog.js?v=14"></script>
 <script src="./khata-pro-analytics.js"></script>
 <script src="./pro-power-tools.js"></script>
-<script src="./gst-tax-invoice.js?v=18"></script>
+<script src="./gst-tax-invoice.js?v=19"></script>
 </body>
 </html>

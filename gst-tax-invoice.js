@@ -31,10 +31,10 @@
     supplierState: '24 - Gujarat',
     supplierPan: '',
     supplierCin: '',
-    jurisdiction: 'Subject to Bhavnagar Jurisdiction',
+    jurisdiction: 'Subject to Local Jurisdiction',
     copyLabel: 'Original For Recipient',
     defaultUnit: 'PCS',
-    defaultHsn: '84821090',
+    defaultHsn: '',
     taxMode: 'cgst_sgst',
     gstRate: '18',
     bankName: '',
@@ -115,7 +115,7 @@
   }
 
   window.__getDefaultGstHsn = function () {
-    return gstCfg.defaultHsn || '84821090';
+    return gstCfg.defaultHsn || '';
   };
 
   window.__getDefaultGstUnit = function () {
@@ -216,7 +216,7 @@
         '</div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gstInpBuyerGstin">Receiver GSTIN (Optional)</label><input id="gstInpBuyerGstin" type="text" placeholder="24EKZPB4257F1ZX" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gstInpBuyerGstin">Receiver GSTIN (Optional)</label><input id="gstInpBuyerGstin" type="text" placeholder="e.g. 24ABCDE1234F1Z5" style="text-transform:uppercase"></div>' +
         '<div class="field"><label for="gstInpBuyerState">Receiver State</label><input id="gstInpBuyerState" type="text" placeholder="24 - Gujarat"></div>' +
       '</div>' +
       '<div class="two">' +
@@ -226,7 +226,7 @@
         '</div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gstInpVehicle">Vehicle No</label><input id="gstInpVehicle" type="text" placeholder="GJ04D2268" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gstInpVehicle">Vehicle No</label><input id="gstInpVehicle" type="text" placeholder="Vehicle No." style="text-transform:uppercase"></div>' +
         '<div class="field"><label for="gstInpTransporter">Transporter</label><input id="gstInpTransporter" type="text" placeholder="SELF / Transport"></div>' +
       '</div>' +
       '<div class="two">' +
@@ -312,30 +312,30 @@
       '<h3>🏛️ GST Tax Invoice Separate Profile, Default HSN/Unit, Bank Details &amp; Terms</h3>' +
       '<p class="hint">Ye saari details sirf <strong>GST Tax Invoice</strong> mode ke liye alag save hongi (Cash Memo profile alag rahega).</p>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsSupplierName">Supplier / Company Name</label><input id="gsSupplierName" type="text" placeholder="BASTAWALA BEARING STORES"></div>' +
-        '<div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" placeholder="24EKZPB4257F1ZX" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gsSupplierName">Supplier / Company Name</label><input id="gsSupplierName" type="text" placeholder="Your Company / Firm Name"></div>' +
+        '<div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" placeholder="Supplier GSTIN" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsSupplierState">Supplier State</label><input id="gsSupplierState" type="text" placeholder="24 - Gujarat"></div>' +
         '<div class="field"><label for="gsSupplierPan">Supplier PAN (Optional)</label><input id="gsSupplierPan" type="text" placeholder="Auto from GSTIN / Optional" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsDefaultHsn">Default HSN / SAC Code (For Items)</label><input id="gsDefaultHsn" type="text" placeholder="84821090"></div>' +
+        '<div class="field"><label for="gsDefaultHsn">Default HSN / SAC Code (For Items)</label><input id="gsDefaultHsn" type="text" placeholder="HSN / SAC Code"></div>' +
         '<div class="field"><label for="gsDefaultUnit">Default Unit (For Items)</label><input id="gsDefaultUnit" type="text" placeholder="PCS / MT" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsSupplierCin">CIN No. (Optional)</label><input id="gsSupplierCin" type="text" placeholder="Optional"></div>' +
-        '<div class="field"><label for="gsJurisdiction">Subject To / Jurisdiction</label><input id="gsJurisdiction" type="text" placeholder="Subject to Bhavnagar Jurisdiction"></div>' +
+        '<div class="field"><label for="gsJurisdiction">Subject To / Jurisdiction</label><input id="gsJurisdiction" type="text" placeholder="Subject to Jurisdiction"></div>' +
       '</div>' +
-      '<div class="field"><label for="gsSupplierAddr">Registered &amp; Works Address + Mobile</label><textarea id="gsSupplierAddr" rows="2" placeholder="Shop No. 9, Taiba Residency, Alka Cinema Road, Vadva, Bhavnagar - 364001"></textarea></div>' +
+      '<div class="field"><label for="gsSupplierAddr">Registered &amp; Works Address + Mobile</label><textarea id="gsSupplierAddr" rows="2" placeholder="Registered / Office Address & Contact"></textarea></div>' +
       '<div class="section-title"><span>🏦 Bank Details (For GST Tax Invoice)</span></div>' +
       '<div class="two">' +
-        '<div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text" placeholder="KOTAK MAHINDRA BANK"></div>' +
-        '<div class="field"><label for="gsBankBranch">Bank Branch</label><input id="gsBankBranch" type="text" placeholder="BHAVNAGAR MAIN"></div>' +
+        '<div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text" placeholder="Bank Name"></div>' +
+        '<div class="field"><label for="gsBankBranch">Bank Branch</label><input id="gsBankBranch" type="text" placeholder="Branch Name"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsBankAc">Bank Account No.</label><input id="gsBankAc" type="text" placeholder="Account Number"></div>' +
-        '<div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" placeholder="KKBK0000841" style="text-transform:uppercase"></div>' +
+        '<div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" placeholder="IFSC Code" style="text-transform:uppercase"></div>' +
       '</div>' +
       '<div class="two">' +
         '<div class="field"><label for="gsCreditDays">Credit Days</label><input id="gsCreditDays" type="text" placeholder="0"></div>' +
@@ -350,7 +350,7 @@
     byId('gsSupplierGstin').value = gstCfg.supplierGstin || '';
     byId('gsSupplierState').value = gstCfg.supplierState || '24 - Gujarat';
     byId('gsSupplierPan').value = gstCfg.supplierPan || '';
-    byId('gsDefaultHsn').value = gstCfg.defaultHsn || '84821090';
+    byId('gsDefaultHsn').value = gstCfg.defaultHsn || '';
     byId('gsDefaultUnit').value = gstCfg.defaultUnit || 'PCS';
     byId('gsSupplierCin').value = gstCfg.supplierCin || '';
     byId('gsJurisdiction').value = gstCfg.jurisdiction || '';
@@ -368,7 +368,7 @@
       gstCfg.supplierGstin = byId('gsSupplierGstin').value.trim().toUpperCase();
       gstCfg.supplierState = byId('gsSupplierState').value.trim();
       gstCfg.supplierPan = byId('gsSupplierPan').value.trim().toUpperCase();
-      gstCfg.defaultHsn = byId('gsDefaultHsn').value.trim() || '84821090';
+      gstCfg.defaultHsn = byId('gsDefaultHsn').value.trim();
       gstCfg.defaultUnit = byId('gsDefaultUnit').value.trim().toUpperCase() || 'PCS';
       gstCfg.supplierCin = byId('gsSupplierCin').value.trim().toUpperCase();
       gstCfg.jurisdiction = byId('gsJurisdiction').value.trim();
@@ -467,7 +467,7 @@
     var buyerPanVal = (gstBillMeta.buyerPan || '').trim() || extractPanFromGstin(buyerGstinVal);
     var buyerStateVal = (gstBillMeta.buyerState || '').trim() || extractStateFromGstin(buyerGstinVal) || supState;
 
-    var defaultHsn = gstCfg.defaultHsn || '84821090';
+    var defaultHsn = gstCfg.defaultHsn || '';
     var defaultUnit = gstCfg.defaultUnit || 'PCS';
 
     var activeItems = calc.activeItems || [];
@@ -478,7 +478,7 @@
       var amt = q * r;
       totalQty += q;
       var itemUnit = (it.unit && String(it.unit).trim()) ? String(it.unit).trim().toUpperCase() : defaultUnit;
-      var itemHsn = (it.hsn && String(it.hsn).trim()) ? String(it.hsn).trim() : defaultHsn;
+      var itemHsn = (it.hsn && String(it.hsn).trim()) ? String(it.hsn).trim() : (defaultHsn || '');
       return '<tr class="gst-item-row">' +
         '<td style="text-align:center">' + (idx + 1) + '</td>' +
         '<td><strong>' + esc(it.description || '') + '</strong></td>' +
