@@ -4411,8 +4411,8 @@ window.__loadQrFallback = function() {
   $('backToEditorBtn').addEventListener('click', startBrandNewKhata);
   $('settingsBackBtn').addEventListener('click', function() { switchWorkspace('editor'); });
 
-  var touchStartX = 0, touchStartY = 0, lastTouchX = 0, lastTouchY = 0;
-  var touchIgnore = false, isSwipingTabs = false, armedTabBtn = null, swipeResetTimer = null;
+  var touchStartX = 0, touchStartY = 0, touchIgnore = false, isSwipingTabs = false;
+  var armedTabBtn = null, swipeResetTimer = null;
 
   function getActiveWorkspaceEl() {
     if (activeTab === 'summary') return $('summaryWorkspace');
@@ -4451,7 +4451,6 @@ window.__loadQrFallback = function() {
     el.style.transform = '';
     el.style.opacity = '';
     el.style.willChange = '';
-    el.style.animation = '';
   }
 
   function releaseSwipeState(el) {
@@ -4463,13 +4462,13 @@ window.__loadQrFallback = function() {
     isSwipingTabs = false;
     if (!el) return;
     el.style.animation = 'none';
-    el.style.transition = 'transform .14s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .14s ease';
+    el.style.transition = 'transform .15s cubic-bezier(0.18, 0.9, 0.32, 1), opacity .14s ease';
     el.style.transform = 'translate3d(0, 0, 0)';
     el.style.opacity = '1';
     swipeResetTimer = setTimeout(function() {
       clearInlineSwipeStyles(el);
       swipeResetTimer = null;
-    }, 150);
+    }, 160);
   }
 
   function isAnyBlockingOverlayOpen() {
@@ -4483,69 +4482,35 @@ window.__loadQrFallback = function() {
     return false;
   }
 
-  function commitSwipeIfValid(endX, endY) {
-    var wsEl = getActiveWorkspaceEl();
-    if (touchIgnore || isAnyBlockingOverlayOpen()) {
-      releaseSwipeState(wsEl);
-      return;
-    }
-    var dx = endX - touchStartX;
-    var dy = endY - touchStartY;
-    var movedHorizontally = Math.abs(dx) >= 34 && Math.abs(dx) >= Math.abs(dy) * 0.65;
-    var curIdx = TAB_ORDER.indexOf(activeTab);
-    var nextTab = null;
-    var slideDir = null;
-    if (movedHorizontally) {
-      if (dx < 0 && curIdx < TAB_ORDER.length - 1) {
-        nextTab = TAB_ORDER[curIdx + 1];
-        slideDir = 'left';
-      } else if (dx > 0 && curIdx > 0) {
-        nextTab = TAB_ORDER[curIdx - 1];
-        slideDir = 'right';
-      }
-    }
-    clearArmedSwipeTab();
-    isSwipingTabs = false;
-    touchIgnore = true;
-    if (!nextTab || !wsEl) {
-      releaseSwipeState(wsEl);
-      return;
-    }
-    clearInlineSwipeStyles(wsEl);
-    switchWorkspace(nextTab, slideDir);
-  }
-
-  document.addEventListener('touchstart', function(e) {
+  window.addEventListener('touchstart', function(e) {
     if (swipeResetTimer) {
       clearTimeout(swipeResetTimer);
       swipeResetTimer = null;
     }
-    clearInlineSwipeStyles(getActiveWorkspaceEl());
+    clearInlineSwipeStyles($('editorWorkspace'));
+    clearInlineSwipeStyles($('summaryWorkspace'));
+    clearInlineSwipeStyles($('settingsWorkspace'));
     isSwipingTabs = false;
     clearArmedSwipeTab();
-    if (!e.touches || e.touches.length !== 1 || isAnyBlockingOverlayOpen()) {
+    if (!e.touches || e.touches.length < 1 || isAnyBlockingOverlayOpen()) {
       touchIgnore = true;
       return;
     }
+    var pt = e.touches[0];
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     var inHorizontalScroll = e.target && e.target.closest && e.target.closest('.ledger-table-wrap, .sw-quick-pills');
     touchIgnore = (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option' || Boolean(inHorizontalScroll));
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-    lastTouchX = touchStartX;
-    lastTouchY = touchStartY;
+    touchStartX = pt.clientX;
+    touchStartY = pt.clientY;
   }, {passive: true});
 
-  document.addEventListener('touchmove', function(e) {
-    if (touchIgnore || !e.touches || e.touches.length !== 1 || isAnyBlockingOverlayOpen()) return;
-    var curX = e.touches[0].clientX;
-    var curY = e.touches[0].clientY;
-    lastTouchX = curX;
-    lastTouchY = curY;
-    var dx = curX - touchStartX;
-    var dy = curY - touchStartY;
+  window.addEventListener('touchmove', function(e) {
+    if (touchIgnore || !e.touches || e.touches.length < 1 || isAnyBlockingOverlayOpen()) return;
+    var pt = e.touches[0];
+    var dx = pt.clientX - touchStartX;
+    var dy = pt.clientY - touchStartY;
     if (!isSwipingTabs) {
-      if (Math.abs(dx) > 7 && Math.abs(dx) >= Math.abs(dy) * 0.7) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy) * 0.65) {
         isSwipingTabs = true;
       } else {
         return;
@@ -4560,14 +4525,14 @@ window.__loadQrFallback = function() {
     if ((dx > 0 && !hasPrev) || (dx < 0 && !hasNext)) {
       effectiveDx = dx * 0.22;
     }
-    var slideX = Math.max(-125, Math.min(125, effectiveDx * 0.7));
+    var slideX = Math.max(-130, Math.min(130, effectiveDx * 0.7));
     wsEl.style.animation = 'none';
     wsEl.style.willChange = 'transform, opacity';
     wsEl.style.transition = 'none';
     wsEl.style.transform = 'translate3d(' + slideX + 'px, 0, 0)';
     wsEl.style.opacity = String(Math.max(0.88, 1 - Math.abs(slideX) / 760));
 
-    if (Math.abs(dx) >= 34 && Math.abs(dx) >= Math.abs(dy) * 0.65) {
+    if (Math.abs(dx) >= 32 && Math.abs(dx) >= Math.abs(dy) * 0.65) {
       if (dx < 0 && hasNext) setArmedSwipeTab(TAB_ORDER[curIdx + 1]);
       else if (dx > 0 && hasPrev) setArmedSwipeTab(TAB_ORDER[curIdx - 1]);
       else clearArmedSwipeTab();
@@ -4576,22 +4541,42 @@ window.__loadQrFallback = function() {
     }
   }, {passive: true});
 
-  document.addEventListener('touchend', function(e) {
-    var endX = lastTouchX;
-    var endY = lastTouchY;
-    if (e.changedTouches && e.changedTouches.length > 0) {
-      endX = e.changedTouches[0].clientX;
-      endY = e.changedTouches[0].clientY;
+  window.addEventListener('touchend', function(e) {
+    var wsEl = getActiveWorkspaceEl();
+    if (touchIgnore || !e.changedTouches || e.changedTouches.length < 1 || isAnyBlockingOverlayOpen()) {
+      releaseSwipeState(wsEl);
+      return;
     }
-    commitSwipeIfValid(endX, endY);
+    var pt = e.changedTouches[0];
+    var dx = pt.clientX - touchStartX;
+    var dy = pt.clientY - touchStartY;
+    var movedHorizontally = Math.abs(dx) >= 32 && Math.abs(dx) >= Math.abs(dy) * 0.65;
+    var curIdx = TAB_ORDER.indexOf(activeTab);
+    var nextTab = null;
+    var slideDir = null;
+    if (movedHorizontally) {
+      if (dx < 0 && curIdx < TAB_ORDER.length - 1) {
+        nextTab = TAB_ORDER[curIdx + 1];
+        slideDir = 'left';
+      } else if (dx > 0 && curIdx > 0) {
+        nextTab = TAB_ORDER[curIdx - 1];
+        slideDir = 'right';
+      }
+    }
+    clearArmedSwipeTab();
+    isSwipingTabs = false;
+    if (!nextTab || !wsEl) {
+      releaseSwipeState(wsEl);
+      return;
+    }
+    clearInlineSwipeStyles($('editorWorkspace'));
+    clearInlineSwipeStyles($('summaryWorkspace'));
+    clearInlineSwipeStyles($('settingsWorkspace'));
+    switchWorkspace(nextTab, slideDir);
   }, {passive: true});
 
-  document.addEventListener('touchcancel', function() {
-    if (isSwipingTabs && Math.abs(lastTouchX - touchStartX) >= 34) {
-      commitSwipeIfValid(lastTouchX, lastTouchY);
-    } else {
-      releaseSwipeState(getActiveWorkspaceEl());
-    }
+  window.addEventListener('touchcancel', function() {
+    releaseSwipeState(getActiveWorkspaceEl());
   }, {passive: true});
 
   /* ================= SUMMARY & LEDGER ================= */
