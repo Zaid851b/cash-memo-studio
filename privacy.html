@@ -4,37 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — Cash Memo Studio</title>
-<style>
-  body{font-family:'Inter',Arial,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;color:#0f172a;line-height:1.65;background:#f8fafc}
-  .card{background:#fff;border:1px solid #cbd5e1;border-top:4px solid #c59b27;border-radius:14px;padding:28px;box-shadow:0 10px 25px rgba(15,23,42,.06)}
-  h1{color:#081b33;margin-top:0;font-size:24px}
-  h2{color:#102c52;font-size:17px;margin-top:22px}
-  code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:13px}
-</style>
+<link rel="stylesheet" href="./design-system.css">
 </head>
-<body>
-<div class="card">
-  <h1>Privacy Policy — Cash Memo Studio</h1>
-  <p><strong>Effective Date:</strong> December 2026</p>
-  <p>Cash Memo Studio is a client-side billing, invoicing, and khata management web application. Your business and customer data remain strictly under your own ownership and control.</p>
-
-  <h2>1. Google Drive Access (App-Created Files Only)</h2>
-  <p>When you choose to connect your Google account, Cash Memo Studio requests only:</p>
-  <ul>
-    <li><code>https://www.googleapis.com/auth/drive.file</code> — Used solely to create, find, read, and update your own database spreadsheet (<code>Cash_Memo_Studio_Database</code>) inside your personal Google Drive. The app cannot see, read, or modify any other files or folders in your Google Drive.</li>
-  </ul>
-
-  <h2>2. Zero External Server Storage</h2>
-  <p>Cash Memo Studio runs directly inside your web browser. We do not collect, transmit, store, sell, or share your invoices, client names, phone numbers, UPI IDs, or financial records on any external server.</p>
-
-  <h2>3. Local Browser Storage &amp; Offline Sync</h2>
-  <p>Your business settings, custom signature, QR preferences, and records are cached locally on your device using browser <code>localStorage</code> so you can continue working offline and sync automatically when online.</p>
-
-  <h2>4. Revoking Access</h2>
-  <p>You can disconnect Google Drive at any time or revoke app access from your <a href="https://myaccount.google.com/permissions" target="_blank">Google Account Permissions</a> page.</p>
-
-  <h2>5. Contact &amp; Support</h2>
-  <p>For questions or support, contact: <strong>zaid851b@gmail.com</strong></p>
+<body style="padding:32px 16px;background:var(--bg)">
+<div class="card" style="max-width:740px;margin:0 auto;padding:28px">
+  <h1 style="margin:0 0 8px;font-size:22px">Privacy Policy — Cash Memo Studio</h1>
+  <p class="muted" style="margin:0 0 20px">Effective Date: December 2026</p>
+  <p>Cash Memo Studio is a client-side billing, GST invoicing, and Khata management web application. Your business and customer data remain strictly under your ownership and control.</p>
+  <h2 style="font-size:16px;margin:20px 0 8px">1. Google Drive Access (App-Created Files Only)</h2>
+  <p>When you connect your Google account, Cash Memo Studio requests only <code>https://www.googleapis.com/auth/drive.file</code> solely to create, read, and update your own database spreadsheet (<code>Cash_Memo_Studio_Database</code>) inside your personal Google Drive. The app cannot access any other files in your Drive.</p>
+  <h2 style="font-size:16px;margin:20px 0 8px">2. Zero External Server Storage</h2>
+  <p>All records run locally in your browser and optionally sync to your own Google Drive spreadsheet. We do not collect, store, sell, or share your invoices or customer data on external servers.</p>
+  <h2 style="font-size:16px;margin:20px 0 8px">3. Revoking Access &amp; Support</h2>
+  <p>You can disconnect Google Drive inside Settings at any time or revoke access via <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Permissions</a>. Contact: <strong>zaid851b@gmail.com</strong></p>
+  <div style="margin-top:24px"><a href="./index.html" class="btn btn-primary">← Back to Cash Memo Studio</a></div>
 </div>
 </body>
 </html>

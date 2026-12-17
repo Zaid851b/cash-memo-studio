@@ -1,21 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <defs>
-    <linearGradient id="neoBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#064e3b"/>
-      <stop offset="50%" stop-color="#0f766e"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
-    <linearGradient id="neoMint" x1="24" y1="20" x2="104" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#5eead4"/>
-      <stop offset="100%" stop-color="#10b981"/>
-    </linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="32" fill="url(#neoBg)"/>
-  <rect x="6" y="6" width="116" height="116" rx="26" stroke="url(#neoMint)" stroke-opacity="0.45" stroke-width="2.5"/>
-  <path d="M35 28h58v69l-9.6-7.2-9.4 7.2-9.6-7.2-9.4 7.2-9.6-7.2-10.4 7.2V28z" fill="#ffffff" fill-opacity="0.97"/>
-  <rect x="46" y="42" width="36" height="7" rx="3.5" fill="url(#neoMint)"/>
-  <rect x="46" y="55" width="24" height="5.5" rx="2.75" fill="#0f172a" fill-opacity="0.82"/>
-  <rect x="46" y="66" width="18" height="5.5" rx="2.75" fill="#64748b" fill-opacity="0.72"/>
-  <circle cx="78" cy="64" r="8" fill="#10b981"/>
-  <path d="M74.6 64l2.4 2.4 4.6-4.8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="128" height="128" rx="28" fill="#0F172A"/>
+  <rect x="6" y="6" width="116" height="116" rx="22" stroke="#4F46E5" stroke-opacity="0.45" stroke-width="2.5"/>
+  <path d="M36 28h56v70l-9.3-6.5-9.3 6.5-9.4-6.5-9.4 6.5-9.3-6.5L36 98V28z" fill="#FFFFFF"/>
+  <rect x="46" y="42" width="36" height="6" rx="3" fill="#4F46E5"/>
+  <rect x="46" y="55" width="24" height="5" rx="2.5" fill="#0F172A" fill-opacity="0.78"/>
+  <rect x="46" y="66" width="18" height="5" rx="2.5" fill="#64748B" fill-opacity="0.65"/>
+  <circle cx="77" cy="64" r="9" fill="#059669"/>
+  <path d="M73 64l2.7 2.7 5.3-5.4" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

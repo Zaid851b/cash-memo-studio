@@ -1,10 +1,14 @@
-# Cash Memo Studio — NEO v34 (Mobile-First Reconstructed Edition)
+# Cash Memo Studio (v35 Reconstructed Edition)
 
-A completely reconstructed, mobile-first **Cash Memo, GST Tax Invoice, Khata Ledger & Thermal POS** web application designed for commercial deployment on GitHub Pages.
+A clean, minimal, mobile-first commercial **Cash Memo, GST Tax Invoice, Quotation, Khata Ledger & 80mm Thermal POS** web application built for GitHub Pages.
 
-## What's New in NEO v34
-- **Native Mobile Bottom Navigation Dock**: Thumb-friendly frosted glass dock (Bill, Khata, GST, Design, Settings) on phones & tablets.
-- **Mobile Split Editor ↔ Live Preview Switcher**: Instant 1-tap switch between `Edit Bill` and `Live Preview` (with live item count & ₹ total pills + quick WhatsApp, HD PNG, PDF & 80mm POS bar).
-- **Fresh Emerald-Teal & Slate Fintech Design System**: Bento-grid cards, 2×2 mobile KPIs, horizontal snap-scroll pills, collapsible Bulk Paste drawer, and zero-zoom `16px` mobile inputs.
-- **Keyboard-Aware Mobile UX**: Bottom dock & floating HUD automatically tuck away while typing.
-- **100% Existing Features Preserved**: Google Drive/Sheets sync, ₹500 Buyer ID licensing, 7-day trial, GST Tax Invoice, Multi-Page Statements, Memo Designer, Smart Catalog, Khata Analytics, Thermal 80mm POS, Command Palette (`Ctrl+K`), and Demo Showcase.
+## Highlights
+- **Single Unified Design System**: Replaces 9 conflicting stylesheets with 3 clean, token-driven CSS files (`design-system.css`, `app-shell.css`, `invoice-sheets.css`).
+- **Modular Architecture**: Clean separation of state (`store.js`), licensing (`license.js`), cloud sync (`drive-sync.js`), and workspaces (`editor.js`, `khata.js`, `catalog.js`, `designer.js`, `thermal.js`, `settings.js`, `app.js`).
+- **Mobile-First Android UX**: Fixed 5-tab bottom navigation, thumb-friendly 44px+ controls, zero horizontal overflow, bottom sheets, keyboard-aware layout, and Android Back-button history handling.
+- **100% Backward Compatible**: Reads and preserves all existing `cashMemoStudio_*` localStorage keys, Google Drive `Cash_Memo_Studio_Database` spreadsheets, and `CMS-XXXXXX` / `PRO-XXXX-XXXX` Buyer ID licensing codes.
+
+## Deployment (GitHub Pages)
+1. Upload the contents of `UPLOAD_TO_GITHUB/` (or `PHONE_1_SHOT_FLAT_UPLOAD/` for flat 1-shot phone upload) to your repository root.
+2. Enable **Settings → Pages → Deploy from branch (`main` / `root`)**.
+3. Never upload `PRIVATE_SELLER_ONLY/` to GitHub.
