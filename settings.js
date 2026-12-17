@@ -220,8 +220,6 @@
       $('qrUpload').value = '';
       syncForms(); CMS.editor.renderPreview(false);
     });
-    $('lockQrAmount').addEventListener('change', function () { CMS.editor.renderPreview(true); });
-    $('qrAmountOverride').addEventListener('input', function () { CMS.editor.setQrOverrideEdited(this.value.trim() !== ''); CMS.editor.renderPreview(true); });
 
     $('signatureUpload').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;

@@ -1,5 +1,10 @@
 # CHANGELOG.md — Cash Memo Studio
 
+## v35.5 (2026-12-17) — Editor QR Lock, Cloud/Backup Layout Fix & GST Designer Styles
+- **Minimalist QR Lock Amount in Editor:** Moved `Lock QR Amount` + compact override input directly into the Bill Editor (`Totals & Payment` card), removed it from Settings, and persisted the last-used toggle state (`cashMemoStudio_QrLockPref_v1`) across reloads and new bills.
+- **Google Drive & Local Backup Layout Fix:** Rebuilt `#stab_cloud` into two cleanly separated, mobile-responsive cards (Google Drive Cloud Sync + Local JSON Backup & Restore) with zero text/button squeezing on small screens.
+- **GST Tax Invoice & Quotation Multi-Style Designer:** Enabled all Live Memo Designer themes, custom colors, 4 header styles (Ribbon, Solid Banner, Minimal Top, Framed Sheet), 3 table styles (Zebra, Full Grid, Clean Lines), 2 total bar styles (Primary Dark, Accent Highlight), watermarks, and QR/Signature/Sub-header toggles directly on GST Tax Invoices and Quotations.
+
 ## v35.4 (2026-12-17) — Complete Audit, Bug Fix, Data Protection & Optimization
 *UI strictly preserved from v35.3 — engine hardened without redesign.*
 

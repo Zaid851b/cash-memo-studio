@@ -50,7 +50,7 @@
       if (!cfg.showSig) sh.classList.add('hide-memo-sig');
       if (!cfg.showSub) sh.classList.add('hide-memo-sub');
 
-      var content = sh.querySelector('.invoice-content');
+      var content = sh.querySelector('.invoice-content') || sh;
       if (content) {
         var existing = content.querySelector('.memo-watermark-layer');
         var wm = String(cfg.watermarkText || '').trim();

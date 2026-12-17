@@ -767,3 +767,99 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   .mob-icon-actions { gap: 4px; }
   .mob-act-icon { width: 34px; height: 34px; }
 }
+
+/* v35.5 Minimalist QR Lock Amount Row inside Bill Editor */
+.qr-lock-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.qr-lock-mini[hidden] { display: none !important; }
+.qr-lock-toggle {
+  margin: 0 !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.qr-lock-amt-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 2px 8px;
+  max-width: 132px;
+}
+.qr-lock-amt-wrap[hidden] { display: none !important; }
+.qr-lock-rs {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.qr-lock-amt-wrap input {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 4px 2px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  font-size: 13px !important;
+  font-weight: 700;
+  width: 96px;
+  box-shadow: none !important;
+}
+
+/* v35.5 Google Drive & Local Backup Settings Layout Fix */
+.cloud-backup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cloud-backup-stack[hidden] { display: none !important; }
+.cloud-status-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.cloud-status-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.cloud-status-text {
+  font-size: 13.5px;
+  word-break: break-word;
+  line-height: 1.35;
+}
+.cloud-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cloud-backup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 560px) {
+  .cloud-status-actions { width: 100%; }
+  .cloud-status-actions .btn { flex: 1; }
+  .cloud-backup-grid { grid-template-columns: 1fr; }
+}

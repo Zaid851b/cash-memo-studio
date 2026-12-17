@@ -23,7 +23,8 @@
     TERMS_NOTE: 'cashMemoStudio_MemoTermsNote_v1',
     SELLER: 'cashMemoStudio_SellerContact_v1',
     THEME: 'cashMemoStudio_ThemeMode_v1',
-    INSTALLED: 'cashMemoStudio_AppInstalled_v1'
+    INSTALLED: 'cashMemoStudio_AppInstalled_v1',
+    QR_LOCK_PREF: 'cashMemoStudio_QrLockPref_v1'
   };
 
   var GST_STATES = {
@@ -383,7 +384,7 @@
   var rawSig = localStorage.getItem(KEYS.SIG) || '';
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.17.07-V35.4',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.17.08-V35.5',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -403,6 +404,7 @@
       customQr: isSafeImageDataUrl(rawQr) ? rawQr : '',
       signature: isSafeImageDataUrl(rawSig) ? rawSig : '',
       termsNote: localStorage.getItem(KEYS.TERMS_NOTE) || '',
+      qrLockDefault: localStorage.getItem(KEYS.QR_LOCK_PREF) === '1',
       pendingSync: localStorage.getItem(KEYS.PENDING_SYNC) === '1',
       corruptedKeys: corruptedKeys,
       activeSavedKey: '',

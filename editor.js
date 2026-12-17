@@ -593,6 +593,7 @@
     });
     $('gstFieldsBox').hidden = m !== 'gst';
     $('quoteFieldsBox').hidden = m !== 'quotation';
+    if ($('qrLockMiniRow')) $('qrLockMiniRow').hidden = m === 'quotation';
     $('memoNoLabel').textContent = m === 'gst' ? 'GST Invoice Number' : (m === 'quotation' ? 'Quotation Number' : 'Memo Number');
     $('previewDocLabel').textContent = m === 'gst' ? 'Live GST Tax Invoice Preview' : (m === 'quotation' ? 'Live Quotation Preview' : 'Live Cash Memo Preview');
     renderItemEditors();
@@ -630,6 +631,10 @@
     $('advanceAmount').value = '';
     $('advanceWrap').hidden = true;
     qrOverrideEdited = false;
+    if ($('lockQrAmount')) {
+      $('lockQrAmount').checked = Boolean(CMS.state.qrLockDefault);
+      if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !CMS.state.qrLockDefault;
+    }
     CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
     CMS.state.gstBillMeta.buyerGstin = '';
     CMS.state.gstBillMeta.buyerState = '';
@@ -687,7 +692,11 @@
     $('gstBrokerName').value = gm.brokerName || '';
     $('gstEwayBillNo').value = gm.ewayBillNo || '';
     $('gstCopyLabel').value = gm.copyLabel || 'Original For Recipient';
-    if ($('lockQrAmount')) $('lockQrAmount').checked = Boolean(rec.lockQrAmount);
+    if ($('lockQrAmount')) {
+      var useLock = typeof rec.lockQrAmount === 'boolean' ? rec.lockQrAmount : Boolean(CMS.state.qrLockDefault);
+      $('lockQrAmount').checked = useLock;
+      if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !useLock;
+    }
     if ($('qrAmountOverride')) {
       qrOverrideEdited = Boolean(rec.qrAmountOverride);
       $('qrAmountOverride').value = rec.qrAmountOverride || '';
@@ -786,6 +795,22 @@
       $('advanceWrap').hidden = $('paymentStatus').value !== 'partial';
       renderPreview(true);
     });
+    if ($('lockQrAmount')) {
+      $('lockQrAmount').checked = Boolean(CMS.state.qrLockDefault);
+      if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !CMS.state.qrLockDefault;
+      $('lockQrAmount').addEventListener('change', function () {
+        CMS.state.qrLockDefault = Boolean(this.checked);
+        CMS.safeSetItem(CMS.KEYS.QR_LOCK_PREF, this.checked ? '1' : '0');
+        if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !this.checked;
+        renderPreview(true);
+      });
+    }
+    if ($('qrAmountOverride')) {
+      $('qrAmountOverride').addEventListener('input', function () {
+        qrOverrideEdited = this.value.trim() !== '';
+        renderPreview(true);
+      });
+    }
 
     // GST inputs
     [['gstBuyerGstin', 'buyerGstin', true], ['gstBuyerState', 'buyerState', false], ['gstBuyerPan', 'buyerPan', true],

@@ -1,8 +1,8 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v35.4 — PWA SERVICE WORKER (sw.js)
+   CASH MEMO STUDIO v35.5 — PWA SERVICE WORKER (sw.js)
    Static App Shell Cache • Network-First HTML • Bypasses Google OAuth/Drive
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v35.4';
+var CACHE_NAME = 'cms-studio-v35.5';
 var STATIC_ASSETS = [
   './',
   './index.html',

@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./design-system.css?v=35.4">
-<link rel="stylesheet" href="./app-shell.css?v=35.4">
-<link rel="stylesheet" href="./invoice-sheets.css?v=35.4">
+<link rel="stylesheet" href="./design-system.css?v=35.5">
+<link rel="stylesheet" href="./app-shell.css?v=35.5">
+<link rel="stylesheet" href="./invoice-sheets.css?v=35.5">
 </head>
 <body class="mob-editor-edit">
 
@@ -284,6 +284,17 @@
                 </div>
               </div>
 
+              <div class="qr-lock-mini" id="qrLockMiniRow">
+                <label class="check-label qr-lock-toggle">
+                  <input id="lockQrAmount" type="checkbox">
+                  <span>Lock QR Amount</span>
+                </label>
+                <div class="qr-lock-amt-wrap" id="qrAmountOverrideWrap" hidden>
+                  <span class="qr-lock-rs">₹</span>
+                  <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Auto" aria-label="QR Amount Override">
+                </div>
+              </div>
+
               <div class="totals-summary-box" id="editorTotalsSummary"></div>
 
 
@@ -536,23 +547,40 @@
         </div>
 
         <!-- Google Drive & Backup -->
-        <div class="card settings-panel" id="stab_cloud" hidden style="max-width:760px">
-          <div class="card-head"><div class="card-title">Google Drive Sheets Sync &amp; Local Backup</div></div>
-          <div class="totals-summary-box" style="margin-bottom:14px">
-            <div class="totals-row">
-              <strong id="settingsDriveStatus">Google Drive: Not Connected</strong>
-              <div style="display:flex;gap:6px">
+        <div class="settings-panel cloud-backup-stack" id="stab_cloud" hidden style="max-width:780px">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Google Drive Cloud Sync</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Syncs all bills &amp; profile privately to your own Google Sheet</div>
+              </div>
+            </div>
+            <div class="cloud-status-box">
+              <div class="cloud-status-info">
+                <span class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Connection Status</span>
+                <strong id="settingsDriveStatus" class="cloud-status-text">Google Drive: Not Connected</strong>
+              </div>
+              <div class="cloud-status-actions">
                 <button type="button" class="btn btn-sm btn-primary" id="settingsConnectDriveBtn">Connect Drive</button>
                 <button type="button" class="btn btn-sm" id="settingsSwitchDriveBtn">Switch Account</button>
               </div>
             </div>
+            <button type="button" class="btn btn-full btn-primary" id="syncDriveNowBtn">Sync All Records Now</button>
           </div>
-          <button type="button" class="btn btn-full" id="syncDriveNowBtn" style="margin-bottom:16px">Sync All Records with Google Drive</button>
-          <div class="grid-2">
-            <button type="button" class="btn" id="exportBackupBtn">Export JSON Backup</button>
-            <button type="button" class="btn" id="importBackupBtn">Import JSON Backup</button>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Local JSON Backup &amp; Restore</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Full offline backup of bills, GST config, catalog, parties &amp; signature</div>
+              </div>
+            </div>
+            <div class="cloud-backup-grid">
+              <button type="button" class="btn btn-full" id="exportBackupBtn">Export Full JSON Backup</button>
+              <button type="button" class="btn btn-full" id="importBackupBtn">Import JSON Backup</button>
+            </div>
+            <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
           </div>
-          <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
         </div>
 
         <!-- QR & Signature -->
@@ -564,8 +592,7 @@
               <input id="qrUpload" type="file" accept="image/*">
             </div>
             <button type="button" class="btn btn-sm btn-ghost" id="clearQrBtn" hidden style="margin-bottom:10px">Reset to Auto UPI QR</button>
-            <label class="check-label" style="margin-bottom:10px"><input id="lockQrAmount" type="checkbox"> Lock exact bill amount inside QR</label>
-            <div class="field"><label for="qrAmountOverride">QR Amount Override (₹)</label><input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Auto balance"></div>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;line-height:1.5">Tip: Lock exact UPI QR amount directly inside the Bill Editor under <strong>Totals &amp; Payment</strong>.</p>
           </div>
 
           <div class="card">
@@ -604,7 +631,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v35.4-FIXED</span>
+            <span>Build: CMS-v35.5-FIXED</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -764,15 +791,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 
 <!-- Modular Reconstructed Application Scripts -->
-<script src="./store.js?v=35.4"></script>
-<script src="./license.js?v=35.4"></script>
-<script src="./drive-sync.js?v=35.4"></script>
-<script src="./designer.js?v=35.4"></script>
-<script src="./thermal.js?v=35.4"></script>
-<script src="./editor.js?v=35.4"></script>
-<script src="./khata.js?v=35.4"></script>
-<script src="./catalog.js?v=35.4"></script>
-<script src="./settings.js?v=35.4"></script>
-<script src="./app.js?v=35.4"></script>
+<script src="./store.js?v=35.5"></script>
+<script src="./license.js?v=35.5"></script>
+<script src="./drive-sync.js?v=35.5"></script>
+<script src="./designer.js?v=35.5"></script>
+<script src="./thermal.js?v=35.5"></script>
+<script src="./editor.js?v=35.5"></script>
+<script src="./khata.js?v=35.5"></script>
+<script src="./catalog.js?v=35.5"></script>
+<script src="./settings.js?v=35.5"></script>
+<script src="./app.js?v=35.5"></script>
 </body>
 </html>

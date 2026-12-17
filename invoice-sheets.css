@@ -266,6 +266,155 @@ table.gst-items-table tr.gst-total-bar td { border-top: 1.5px solid #1e293b; bor
 .gst-auth-sig-img { max-width: 140px; max-height: 44px; object-fit: contain; }
 .gst-cert-bar { text-align: center; font-size: 9.5px; font-weight: 700; color: #334155; padding-top: 4px; }
 
+
+/* ================= v35.5 GST & QUOTATION MULTI-STYLE DESIGNER ENGINE ================= */
+.gst-sheet-box {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--memo-primary);
+}
+.gst-sheet-box > * { position: relative; z-index: 2; }
+.gst-sheet-box > .memo-watermark-layer { position: absolute; inset: 0; z-index: 1; }
+
+/* Default / Ribbon Header Style for GST */
+.gst-sheet-box.memo-style-ribbon {
+  border-top: 8px solid var(--memo-primary);
+  box-shadow: inset 0 3px 0 var(--memo-accent);
+}
+.gst-sheet-box.memo-style-ribbon .gst-title-bar {
+  background: var(--memo-info-bg-2);
+  border-bottom: 1.5px solid var(--memo-primary);
+}
+.gst-sheet-box.memo-style-ribbon .gst-co-gst-line {
+  display: inline-block;
+  background: var(--memo-accent-soft);
+  border: 1px solid var(--memo-accent-border);
+  padding: 1px 8px;
+  border-radius: 4px;
+}
+
+/* Solid Banner Header Style for GST */
+.gst-sheet-box.memo-style-banner {
+  padding-top: 0;
+}
+.gst-sheet-box.memo-style-banner .gst-top-header {
+  margin: 0 -24px 0;
+  padding: 16px 24px 12px;
+  background: linear-gradient(135deg, var(--memo-primary), var(--memo-secondary));
+  color: #ffffff;
+  border-bottom: 3.5px solid var(--memo-accent);
+}
+.gst-sheet-box.memo-style-banner .gst-co-name { color: #ffffff; font-size: 20px; letter-spacing: 0.4px; }
+.gst-sheet-box.memo-style-banner .gst-co-addr { color: rgba(255, 255, 255, 0.86); }
+.gst-sheet-box.memo-style-banner .gst-co-gst-line { color: #fde68a; }
+.gst-sheet-box.memo-style-banner .gst-title-bar {
+  background: var(--memo-accent-soft);
+  border-bottom: 1.5px solid var(--memo-primary);
+}
+
+/* Minimal Top Style for GST */
+.gst-sheet-box.memo-style-minimal {
+  border: 1px solid #cbd5e1;
+  border-top: 5px solid var(--memo-primary);
+}
+.gst-sheet-box.memo-style-minimal .gst-top-header,
+.gst-sheet-box.memo-style-minimal .gst-title-bar,
+.gst-sheet-box.memo-style-minimal .gst-party-meta-grid,
+.gst-sheet-box.memo-style-minimal .gst-receiver-cell,
+.gst-sheet-box.memo-style-minimal .gst-bottom-grid,
+.gst-sheet-box.memo-style-minimal .gst-bottom-left,
+.gst-sheet-box.memo-style-minimal .gst-sub-block,
+.gst-sheet-box.memo-style-minimal .gst-terms-sign-row,
+.gst-sheet-box.memo-style-minimal .gst-terms-box {
+  border-color: #cbd5e1;
+}
+.gst-sheet-box.memo-style-minimal .gst-title-main {
+  text-decoration: none;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  border: 1.5px solid var(--memo-primary);
+  border-radius: 4px;
+}
+
+/* Framed Sheet (Classic Executive) Style for GST */
+.gst-sheet-box.memo-style-classic-frame {
+  border: 3px double var(--memo-primary);
+  outline: 1px solid var(--memo-accent);
+  outline-offset: -7px;
+  padding: 24px 28px 18px;
+}
+.gst-sheet-box.memo-style-classic-frame .gst-top-header {
+  border-bottom: 2px solid var(--memo-accent);
+}
+.gst-sheet-box.memo-style-classic-frame .gst-title-bar {
+  background: var(--memo-primary);
+  color: #ffffff;
+}
+.gst-sheet-box.memo-style-classic-frame .gst-title-main {
+  color: #fde68a;
+  text-decoration: none;
+  letter-spacing: 0.8px;
+}
+
+/* GST Table Styles (Zebra / Full Grid / Clean Lines) */
+.gst-sheet-box.memo-tbl-zebra table.gst-items-table th {
+  background: var(--memo-primary);
+  color: #ffffff;
+  border-color: var(--memo-primary);
+  border-bottom: 2px solid var(--memo-accent);
+}
+.gst-sheet-box.memo-tbl-zebra table.gst-items-table tr.gst-item-row:nth-child(even) td {
+  background: var(--memo-zebra-bg);
+}
+
+.gst-sheet-box.memo-tbl-grid table.gst-items-table th {
+  background: var(--memo-info-bg-2);
+  color: var(--memo-primary);
+  border-color: var(--memo-primary);
+}
+.gst-sheet-box.memo-tbl-grid table.gst-items-table tr.gst-item-row td {
+  background: #ffffff;
+}
+
+.gst-sheet-box.memo-tbl-minimal table.gst-items-table th {
+  background: var(--memo-accent-soft);
+  color: var(--memo-primary);
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 1.5px solid var(--memo-primary);
+}
+.gst-sheet-box.memo-tbl-minimal table.gst-items-table td {
+  border-left: 0;
+  border-right: 0;
+  background: #ffffff;
+}
+.gst-sheet-box.memo-tbl-minimal table.gst-items-table tr.gst-total-bar td {
+  border-left: 0;
+  border-right: 0;
+}
+
+/* GST Final Bill Amount Bar Styles (Primary Dark vs Accent Highlight) */
+.gst-sheet-box.memo-total-navy .gst-bill-final-row {
+  background: var(--memo-primary);
+  color: #ffffff;
+  border-top: 2px solid var(--memo-accent);
+}
+.gst-sheet-box.memo-total-navy .gst-bill-final-row span:last-child {
+  color: #fde68a;
+}
+.gst-sheet-box.memo-total-gold .gst-bill-final-row {
+  background: var(--memo-accent);
+  color: #081b33;
+  border-top: 2px solid var(--memo-primary);
+}
+
+/* GST Visibility Toggles (QR / Signature / Sub-Header) */
+.gst-sheet-box.hide-memo-qr .gst-pay-qr-mini { display: none !important; }
+.gst-sheet-box.hide-memo-qr .gst-bank-qr-split { grid-template-columns: 1fr !important; }
+.gst-sheet-box.hide-memo-sig .gst-auth-sig-img { display: none !important; }
+.gst-sheet-box.hide-memo-sub .gst-co-addr { display: none !important; }
+
 /* ================= 80mm THERMAL POS PAPER ================= */
 .thermal-paper {
   width: 300px; max-width: 100%; margin: 0 auto; background: #ffffff; color: #000000;
