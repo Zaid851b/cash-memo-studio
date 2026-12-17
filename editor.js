@@ -103,7 +103,25 @@
     };
   }
 
-  function getUpiQrUrl(payableTotal) {
+  function getUpiQrUrl(payableTotal, forGst) {
+    if (forGst) {
+      var gstUpi = (CMS.state.gstCfg.gstUpiId || '').trim();
+      if (!gstUpi) return '';
+      var gCleanNo = ($('memoNo').value.trim() || 'GST').replace(/[^a-zA-Z0-9-]/g, '');
+      var gParts = [
+        'pa=' + encodeURIComponent(gstUpi),
+        'pn=' + encodeURIComponent((CMS.state.gstCfg.supplierName || CMS.state.profile.shopName || 'Merchant').trim()),
+        'tn=' + encodeURIComponent(gCleanNo),
+        'cu=INR'
+      ];
+      if ($('lockQrAmount') && $('lockQrAmount').checked) {
+        var gRaw = $('qrAmountOverride').value;
+        var gAmt = gRaw === '' ? payableTotal : Number(gRaw);
+        if (!Number.isFinite(gAmt) || gAmt < 0) gAmt = payableTotal;
+        gParts.push('am=' + gAmt.toFixed(2));
+      }
+      return CMS.generateQrDataUrl('upi://pay?' + gParts.join('&'));
+    }
     if (CMS.state.customQr) return CMS.state.customQr;
     var upi = (CMS.state.profile.upiId || '').trim();
     if (!upi) return '';
@@ -342,7 +360,7 @@
       ? '<div class="gst-tax-row"><span>IGST ' + calc.gstRatePct + '%</span><span>' + CMS.money(calc.igstAmount) + '</span></div>'
       : '<div class="gst-tax-row"><span>CGST ' + (calc.gstRatePct / 2) + '%</span><span>' + CMS.money(calc.cgstAmount) + '</span></div>' +
         '<div class="gst-tax-row"><span>SGST ' + (calc.gstRatePct / 2) + '%</span><span>' + CMS.money(calc.sgstAmount) + '</span></div>';
-    var qrSrc = calc.status !== 'paid' ? getUpiQrUrl(calc.balanceDue) : '';
+    var qrSrc = calc.status !== 'paid' ? getUpiQrUrl(calc.balanceDue, true) : '';
     var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
 
     $('itemCountBadge').textContent = calc.activeItems.length + ' items • GST';
@@ -371,7 +389,7 @@
       '<div>' +
         '<div class="gst-bottom-grid"><div class="gst-bottom-left">' +
           '<div class="gst-sub-block"><div class="gst-block-head">Supplier Details</div><div class="gst-kv-row"><span>GSTIN</span><span>: ' + CMS.esc(g.supplierGstin) + '</span></div><div class="gst-kv-row"><span>State</span><span>: ' + CMS.esc(g.supplierState) + '</span></div>' + (supPan ? '<div class="gst-kv-row"><span>PAN</span><span>: ' + CMS.esc(supPan) + '</span></div>' : '') + '</div>' +
-          '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="gst-bank-qr-split"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div></div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '<div></div>') + '</div></div>' +
+          '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div>' + (g.gstUpiId ? '<div class="gst-kv-row"><span>UPI ID</span><span>: ' + CMS.esc(g.gstUpiId) + '</span></div>' : '') + '</div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>' : '') + '</div></div>' +
           '<div class="gst-sub-block" style="font-weight:800">In Words: ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' +
           '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700"><span>Credit Days: ' + CMS.esc(g.creditDays || '0') + '</span><span>Terms: ' + CMS.esc(g.paymentTerms || '') + '</span></div>' +
         '</div><div class="gst-bottom-right"><div>' +
@@ -632,7 +650,12 @@
     document.body.classList.add(isPrev ? 'mob-editor-preview' : 'mob-editor-edit');
     $('mobTabEdit').classList.toggle('active', !isPrev);
     $('mobTabPreview').classList.toggle('active', isPrev);
-    if ($('mobQuickPreviewBtn')) $('mobQuickPreviewBtn').textContent = isPrev ? 'Edit' : 'Preview';
+    if ($('mobQuickPreviewBtn')) {
+      $('mobQuickPreviewBtn').title = isPrev ? 'Back to Edit' : 'Live Preview';
+      $('mobQuickPreviewBtn').innerHTML = isPrev
+        ? '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    }
     if (isPrev) setTimeout(fitPreviewSheets, 40);
   }
 
@@ -763,15 +786,15 @@
       fitPreviewSheets();
     });
     $('downloadPngBtn').addEventListener('click', function () {
-      var btn = $('downloadPngBtn'); btn.disabled = true; btn.textContent = 'Exporting...';
+      var btn = $('downloadPngBtn'); btn.disabled = true; btn.style.opacity = '0.5'; CMS.showToast('Preparing 3x HD PNG...');
       renderSheetsToFiles().then(function (files) {
         files.forEach(function (f, i) { setTimeout(function () { var a = document.createElement('a'); a.download = f.fileName; a.href = f.dataUrl; a.click(); }, i * 220); });
         CMS.showToast('HD PNG downloaded');
       }).catch(function (e) { CMS.showToast(e.message || 'Export failed', 'error'); })
-        .finally(function () { btn.disabled = false; btn.textContent = 'HD PNG Export'; });
+        .finally(function () { btn.disabled = false; btn.style.opacity = ''; });
     });
     $('shareWhatsappBtn').addEventListener('click', function () {
-      var btn = $('shareWhatsappBtn'); btn.disabled = true; btn.textContent = 'Preparing...';
+      var btn = $('shareWhatsappBtn'); btn.disabled = true; btn.style.opacity = '0.5'; CMS.showToast('Preparing bill for WhatsApp...');
       renderSheetsToFiles().then(function (files) {
         var rawFiles = files.map(function (f) { return f.file; });
         var no = $('memoNo').value.trim(), digits = $('clientMobile').value.replace(/\D/g, '');
@@ -783,7 +806,7 @@
         files.forEach(function (f) { var a = document.createElement('a'); a.download = f.fileName; a.href = f.dataUrl; a.click(); });
         window.open((waNum ? 'https://wa.me/' + waNum : 'https://wa.me/') + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
       }).catch(function (e) { if (e && e.name !== 'AbortError') CMS.showToast(e.message || 'Share failed', 'error'); })
-        .finally(function () { btn.disabled = false; btn.textContent = 'WhatsApp Share'; });
+        .finally(function () { btn.disabled = false; btn.style.opacity = ''; });
     });
 
     // Mobile editor split & sticky bar
@@ -792,9 +815,11 @@
     $('mobQuickPreviewBtn').addEventListener('click', function () {
       var isPrev = document.body.classList.contains('mob-editor-preview');
       setMobileMode(isPrev ? 'edit' : 'preview');
-      $('mobQuickPreviewBtn').textContent = isPrev ? 'Preview' : 'Edit';
     });
     $('mobQuickWaBtn').addEventListener('click', function () { $('shareWhatsappBtn').click(); });
+    $('mobQuickPngBtn').addEventListener('click', function () { $('downloadPngBtn').click(); });
+    $('mobQuickPrintBtn').addEventListener('click', function () { $('printPdfBtn').click(); });
+    $('mobQuickThermalBtn').addEventListener('click', function () { $('openThermalBtn').click(); });
 
     window.addEventListener('resize', fitPreviewSheets);
     syncModeUI();

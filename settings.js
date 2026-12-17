@@ -28,6 +28,7 @@
     $('gsBankBranch').value = g.bankBranch || '';
     $('gsBankAc').value = g.bankAcNo || '';
     $('gsBankIfsc').value = g.bankIfsc || '';
+    if ($('gsGstUpiId')) $('gsGstUpiId').value = g.gstUpiId || '';
     $('gsCreditDays').value = g.creditDays || '0';
     $('gsPayTerms').value = g.paymentTerms || '';
     $('gsTermsText').value = g.termsText || '';
@@ -80,6 +81,7 @@
       g.bankBranch = $('gsBankBranch').value.trim();
       g.bankAcNo = $('gsBankAc').value.trim();
       g.bankIfsc = $('gsBankIfsc').value.trim().toUpperCase();
+      if ($('gsGstUpiId')) g.gstUpiId = $('gsGstUpiId').value.trim();
       g.creditDays = $('gsCreditDays').value.trim();
       g.paymentTerms = $('gsPayTerms').value.trim();
       g.termsText = $('gsTermsText').value;

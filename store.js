@@ -76,6 +76,7 @@
     bankBranch: '',
     bankAcNo: '',
     bankIfsc: '',
+    gstUpiId: '',
     creditDays: '0',
     paymentTerms: 'CASH / ADVANCE',
     termsText: '1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction.\n3. Delivery Ex-Our Works.',
