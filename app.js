@@ -8,6 +8,54 @@
   var TITLES = { dashboard: 'Dashboard', editor: 'Bill Editor', khata: 'Khata Ledger', catalog: 'Catalog & Parties', settings: 'Settings' };
   var deferredPrompt = null;
 
+  function renderFirmSwitcher() {
+    if (!CMS.firms) return;
+    var active = CMS.firms.getActive();
+    var activeName = (CMS.state.profile.shopName && CMS.state.profile.shopName !== 'YOUR SHOP NAME')
+      ? CMS.state.profile.shopName
+      : (active ? active.name : 'Primary Business');
+    var pillLbl = $('topFirmLabel');
+    if (pillLbl) pillLbl.textContent = activeName;
+  }
+
+  function openFirmSwitcherModal() {
+    if (!CMS.firms) return;
+    var list = CMS.firms.list();
+    var body = '<div class="firm-switcher-list">' + list.map(function (f) {
+      return '<div class="cmd-row firm-pick-row' + (f.isActive ? ' is-active' : '') + '" data-pick-firm="' + CMS.esc(f.firmId) + '">' +
+        '<div><strong>' + CMS.esc(f.name) + '</strong>' +
+          (f.isActive ? ' <span class="badge badge-primary">Active</span>' : '') +
+          (f.isDefault ? ' <span class="badge badge-paid">Default</span>' : '') +
+          '<div class="muted" style="font-size:11.5px">' + CMS.esc([f.gstin || 'No GSTIN', f.billCount + ' bills', f.partyCount + ' parties'].join(' • ')) + '</div>' +
+        '</div>' +
+        '<span>' + (f.isActive ? '✓' : 'Switch →') + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+    var foot = '<button type="button" class="btn" id="swManageFirmsBtn">Manage Firms</button>' +
+      '<button type="button" class="btn btn-primary" id="swAddFirmBtn">+ New Firm</button>';
+    CMS.openGenericModal('Switch Active Firm', body, foot, 'modal-sm');
+    document.querySelectorAll('[data-pick-firm]').forEach(function (row) {
+      row.addEventListener('click', function () {
+        var fid = row.dataset.pickFirm;
+        if (fid !== CMS.state.activeFirmId) {
+          var target = CMS.firms.switchFirm(fid);
+          CMS.showToast('Switched to ' + target.name);
+        }
+        CMS.closeModal('genericModal');
+      });
+    });
+    $('swManageFirmsBtn').addEventListener('click', function () {
+      CMS.closeModal('genericModal');
+      switchView('settings');
+      var tabBtn = document.querySelector('#settingsTabs button[data-stab="firms"]');
+      if (tabBtn) tabBtn.click();
+    });
+    $('swAddFirmBtn').addEventListener('click', function () {
+      CMS.closeModal('genericModal');
+      if (CMS.settings && CMS.settings.openFirmEditorModal) CMS.settings.openFirmEditorModal('');
+    });
+  }
+
   function applyProfileToUI() {
     var name = (CMS.state.profile.shopName || 'CASH MEMO STUDIO').trim();
     var sub = (CMS.state.profile.shopSub || 'Billing & Khata Cloud').trim();
@@ -17,6 +65,7 @@
     $('sidebarShopName').textContent = name.toUpperCase();
     $('sidebarShopSub').textContent = sub;
     document.title = name + ' — Cash Memo Studio';
+    renderFirmSwitcher();
     CMS.settings.syncForms();
     CMS.drive.updateSyncBadge('idle');
   }
@@ -118,6 +167,7 @@
       { label: 'Open 80mm Thermal POS Receipt', sub: 'Print', run: function () { CMS.thermal.open(); } },
       { label: 'Open Live Memo Designer', sub: 'Theme & Layout', run: function () { switchView('editor'); CMS.designer.open(); } },
       { label: 'Open Khata Ledger', sub: 'Analytics', run: function () { switchView('khata'); } },
+      { label: 'Switch Active Firm / My Firms', sub: 'Multi-Firm', run: openFirmSwitcherModal },
       { label: 'Load Demo Showcase Data', sub: 'Sample Bills', run: loadDemoData }
     ].filter(function (a) { return !q || a.label.toLowerCase().indexOf(q) !== -1; });
 
@@ -152,6 +202,8 @@
   CMS.switchView = switchView;
   CMS.applyProfileToUI = applyProfileToUI;
   CMS.refreshDashboard = refreshDashboard;
+  CMS.renderFirmSwitcher = renderFirmSwitcher;
+  CMS.openFirmSwitcherModal = openFirmSwitcherModal;
   window.__onQrReady = function () { if (CMS.editor) CMS.editor.renderPreview(false); if (CMS.license) CMS.license.refreshUI(); };
   window.addEventListener('online', function () {
     if (CMS.drive) { CMS.drive.updateSyncBadge('idle'); CMS.drive.pushIfConnected(); }
@@ -177,6 +229,8 @@
       btn.addEventListener('click', function () { switchView(btn.dataset.view); });
     });
     $('topNewBillBtn').addEventListener('click', function () { CMS.editor.startNewBill(); });
+    if ($('topFirmSwitcherBtn')) $('topFirmSwitcherBtn').addEventListener('click', openFirmSwitcherModal);
+    if ($('sidebarBrandSwitcher')) $('sidebarBrandSwitcher').addEventListener('click', openFirmSwitcherModal);
     $('themeToggleBtn').addEventListener('click', function () { applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark'); });
     $('topSyncPill').addEventListener('click', function () {
       CMS.drive.connectAndSync(true).then(function () { CMS.showToast('Synced with Google Drive'); })

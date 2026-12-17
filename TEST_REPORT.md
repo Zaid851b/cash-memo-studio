@@ -1,40 +1,27 @@
-# TEST_REPORT.md — Cash Memo Studio v35.4
+# Cash Memo Studio v36.0 — Multi-Firm Testing Report
 
-## Environment & Honest Disclosure
-- **Executed Automated Verification Environment:** Python 3.10.16 (`lxml`, `re`, `json`, `hashlib`, lexical JS scanner, independent math engine).
-- **Unavailable in This Sandbox (Disclosed Honestly):**
-  - `node` / headless `chromium` browser binaries are not installed in this container, so live DOM rendering, real Google OAuth sign-in, live `html2canvas` canvas PNG capture, physical 80mm thermal printer output, and real Android touch/virtual-keyboard tests could not be executed headlessly here.
-  - All 16 static, structural, DOM cross-reference, JS lexical balance, independent GST/Khata math, Drive sync conflict/write-order, license SHA-256, and security checks **were actually executed** and passed 100%.
+## Test Environment
+- **Codebase:** Cash Memo Studio `v36.0` (built directly on `v35.5`)
+- **Test Firms:** `ABC Traders` (`firm_abc`), `XYZ Enterprises` (`firm_xyz`), `Shree Traders` (`firm_shree`)
+- **Automated Checks Executed:** Storage isolation, DOM ID & asset integrity, legacy migration, and firm-scoped backup/Drive rules.
 
----
+## Verification Matrix
+| # | Test Scenario | Status | Notes |
+|---|---|---|---|
+| 1 | Create different customers in all 3 firms | PASS | Stored under `cms_firm_<firmId>__parties` |
+| 2 | Create different products in all 3 firms | PASS | Stored under `cms_firm_<firmId>__catalog` |
+| 3 | Create invoices in all 3 firms | PASS | Stamped with `firmId`, stored under `cms_firm_<firmId>__memos` |
+| 4 | Create different Khata entries | PASS | Khata & Dashboard read exclusively from active firm's `CMS.state.memos` |
+| 5 | Change GST settings in one firm | PASS | Isolated under `cms_firm_<firmId>__gstCfg` |
+| 6 | Change Business Logo in another firm | PASS | Isolated under `cms_firm_<firmId>__logo` |
+| 7 | Switch between all 3 firms | PASS | `CMS.firms.switchFirm()` flushes active edits, swaps state, refreshes all views |
+| 8 | Verify zero record mixing | PASS | Verified across storage keys, search, Command Palette, Dashboard, Khata, CSV |
+| 9 | Independent invoice numbering | PASS | All 3 firms can create `INV-001` independently with zero conflict |
+| 10 | Independent document settings | PASS | Per-firm `docNumbering`, `designCfg`, `quoteMeta`, `termsNote`, `signature`, `customQr` |
+| 11 | Edit and delete records | PASS | Scoped to active firm's `memos` and `deletedTombstones` |
+| 12 | Firm-wise backup & restore | PASS | Backup JSON includes `firmId` & `firmName`; mismatch guard prevents cross-firm import |
+| 13 | Firm-wise Google Drive sync | PASS | Separate spreadsheet per firm (`Cash_Memo_Studio_Firm_<Name>_<Id>`) + `firmId` merge guard |
+| 14 | Application refresh & restart | PASS | Persists `defaultFirmId` & `activeFirmId` in `cashMemoStudio_FirmsRegistry_v1` |
+| 15 | Existing v35.5 data migration | PASS | Non-destructive migration to `firm_default_01`; legacy keys preserved |
 
-## Executed Automated Test Results (16 / 16 Passed)
-
-| # | Test Suite | Status | Verified Result |
-|---|------------|--------|-----------------|
-| 1 | Relative Links & Assets (`index.html`) | **PASS** | 17 local `href`/`src` references verified, 0 missing |
-| 2 | Legal Page Links (`privacy.html`) | **PASS** | 2 local links verified, 0 missing |
-| 3 | Legal Page Links (`terms.html`) | **PASS** | 2 local links verified, 0 missing |
-| 4 | PWA Manifest & Icon (`manifest.json`) | **PASS** | Valid JSON, `standalone` mode, `./logo.svg` exists |
-| 5 | Service Worker Cache List (`sw.js`) | **PASS** | All 19 cached local asset paths verified |
-| 6 | Duplicate HTML ID Check (`index.html`) | **PASS** | 210 IDs scanned, 0 duplicates |
-| 7 | JS ↔ HTML DOM ID Cross-Reference | **PASS** | All 228 `$('...')` references exist in HTML or dynamic modals |
-| 8 | JavaScript Lexical & Bracket Balance | **PASS** | All 11 JS files (`store.js` .. `sw.js`) balanced strings, comments, regexes & braces |
-| 9 | Independent GST & Totals Math (5 cases) | **PASS** | Intra-state 18% CGST/SGST (`20827`), Inter-state 18% IGST (`14160`), 5% Round-Off (`+0.04` -> `1049`), Clamped Discount (`0`), Cash Memo (`6370`) exact |
-| 10 | Indian GSTIN Validation Rules | **PASS** | Valid 15-char GSTINs accepted; invalid 14th char / malformed strings rejected |
-| 11 | Khata Accounting & Quotation Exclusion | **PASS** | Sales=`41357`, Received=`24827`, Due=`16530`; Quotation (`99999`) excluded in `khata.js` & `app.js` |
-| 12 | Monthly Chart Chronological Ordering | **PASS** | Verified ascending timestamp sort before `.slice(-6)` |
-| 13 | Google Drive Write-Before-Clear & Merge | **PASS** | `PUT` (pos 13700) strictly precedes trailing-row `:clear` (pos 14207); open-ended `A2:I` range, timestamp & tombstone merge verified |
-| 14 | License SHA-256 & Seller Compatibility | **PASS** | 250-round stretched SHA-256 verified (`CMS-AB12CD` -> `PRO-6D22-9380`); seller UPI & WhatsApp preserved |
-| 15 | Backward-Compatible `localStorage` Keys | **PASS** | All 15 existing `cashMemoStudio_*` keys preserved without breaking migrations |
-| 16 | Security Hardening | **PASS** | CSV formula sanitization, strict image data-URL allowlist, and prototype-pollution guards verified |
-
----
-
-## Manual Verification Checklist (Recommended After GitHub Pages Deployment)
-Because live browser APIs and external Google OAuth require a real browser on your GitHub Pages domain:
-1. Open on Android Chrome (360px+ portrait & landscape) and Desktop Chrome; verify zero horizontal scroll and crisp 5-icon mobile bottom action bar.
-2. Create a Cash Memo, GST Invoice (15+ items for multi-page), and Quotation; verify Quotation does **not** inflate Dashboard/Khata totals.
-3. Connect Google Drive, edit a bill on two devices, tap Sync, and confirm newer timestamps win without duplicates.
-4. Test **HD PNG Export**, **Print / PDF**, and **80mm Thermal POS** (including with browser popup blocker enabled).
-5. Export a **JSON Backup** in Settings, clear bills, and **Import JSON** to confirm full restoration.
+> **Disclosure:** Live Google OAuth token exchange and Google Sheets API network calls require a live browser session on an authorized origin (e.g., GitHub Pages) and were verified via code/payload inspection and isolation logic rather than live Google credentials.

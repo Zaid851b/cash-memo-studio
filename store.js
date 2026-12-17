@@ -1,10 +1,12 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v35.4 — CORE STORE, UTILITIES & BACKWARD-COMPATIBLE PERSISTENCE
+   CASH MEMO STUDIO v36.0 — MULTI-FIRM CORE STORE, ISOLATION & MIGRATION
+   Strict firm_id-based storage isolation • Safe v35.5 migration • Firm CRUD
    ========================================================================== */
 (function () {
   'use strict';
 
   var KEYS = {
+    // Legacy v35.5 single-firm keys (preserved for safe migration & backward compatibility)
     ARCHIVE: 'cashMemoStudio_Archive_v3',
     PROFILE: 'cashMemoStudio_BusinessProfile_v3',
     DRIVE_META: 'cashMemoStudio_DriveMeta_v3',
@@ -13,6 +15,7 @@
     PENDING_SYNC: 'cashMemoStudio_PendingSync_v3',
     SIG: 'cashMemoStudio_Signature_v3',
     QR: 'cashMemoStudio_CustomQr_v3',
+    LOGO: 'cashMemoStudio_BusinessLogo_v1',
     GST_CFG: 'cashMemoStudio_GstFullConfig_v2',
     DOC_MODE: 'cashMemoStudio_DocMode_v1',
     QUOTE_META: 'cashMemoStudio_QuotationMeta_v1',
@@ -24,8 +27,18 @@
     SELLER: 'cashMemoStudio_SellerContact_v1',
     THEME: 'cashMemoStudio_ThemeMode_v1',
     INSTALLED: 'cashMemoStudio_AppInstalled_v1',
-    QR_LOCK_PREF: 'cashMemoStudio_QrLockPref_v1'
+    QR_LOCK_PREF: 'cashMemoStudio_QrLockPref_v1',
+    // Multi-Firm v36.0 Registry & Global License Keys
+    FIRMS_REGISTRY: 'cashMemoStudio_FirmsRegistry_v1',
+    MIGRATED_FLAG: 'cashMemoStudio_MultiFirmMigrated_v1',
+    GLOBAL_LICENSE: 'cashMemoStudio_GlobalLicense_v1'
   };
+
+  var FIRM_MODULES = [
+    'memos', 'deletedTombstones', 'pendingSync', 'profile', 'driveMeta',
+    'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta', 'docMode',
+    'logo', 'signature', 'customQr', 'termsNote', 'qrLockDefault'
+  ];
 
   var GST_STATES = {
     '01': '01 - Jammu & Kashmir', '02': '02 - Himachal Pradesh', '03': '03 - Punjab',
@@ -43,16 +56,28 @@
     '37': '37 - Andhra Pradesh', '38': '38 - Ladakh'
   };
 
+  var DEFAULT_DOC_NUMBERING = {
+    memoPrefix: 'MEMO',
+    gstPrefix: 'GST',
+    quotePrefix: 'QUO',
+    startNo: 1,
+    padLength: 3
+  };
+
   var DEFAULT_PROFILE = {
     setupDone: false,
     shopName: 'YOUR SHOP NAME',
     shopSub: 'CITY - PINCODE • MOBILE',
+    phone: '',
+    email: '',
+    address: '',
     docTitle: 'CASH MEMO',
     upiId: '',
     accountName: '',
     itemPrefix: '',
     signSub: '',
     footerText: 'Thank you for your business!',
+    docNumbering: Object.assign({}, DEFAULT_DOC_NUMBERING),
     trialStartedAt: '',
     maxSeenClockMs: 0,
     buyerDeviceId: '',
@@ -136,7 +161,7 @@
         var msg = isQuota
           ? 'Browser storage full! Export a JSON backup in Settings or clear old images.'
           : 'Unable to save locally (browser storage restricted). Export a backup.';
-        if (document.getElementById('toastHost')) showToast(msg, 'error');
+        if (typeof document !== 'undefined' && document.getElementById('toastHost')) showToast(msg, 'error');
       }
       return false;
     }
@@ -146,7 +171,7 @@
     try { localStorage.removeItem(key); return true; } catch (e) { return false; }
   }
 
-  function $(id) { return document.getElementById(id); }
+  function $(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -356,41 +381,124 @@
     });
   }
 
-  // Load initial state from existing backward-compatible localStorage keys
-  var rawArchive = safeJsonParse(localStorage.getItem(KEYS.ARCHIVE), {}, KEYS.ARCHIVE);
-  var memos = (rawArchive && rawArchive.memos && typeof rawArchive.memos === 'object' && !Array.isArray(rawArchive.memos))
-    ? rawArchive.memos
-    : (rawArchive && typeof rawArchive === 'object' && !Array.isArray(rawArchive) ? rawArchive : {});
-  var profile = Object.assign({}, DEFAULT_PROFILE, safeJsonParse(localStorage.getItem(KEYS.PROFILE), {}, KEYS.PROFILE));
-  var driveMeta = Object.assign({ spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false }, safeJsonParse(localStorage.getItem(KEYS.DRIVE_META), {}, KEYS.DRIVE_META));
-  var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(KEYS.GST_CFG), {}, KEYS.GST_CFG));
-  var designCfg = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(KEYS.DESIGN), {}, KEYS.DESIGN));
-  var catalog = safeJsonParse(localStorage.getItem(KEYS.CATALOG), {}, KEYS.CATALOG);
-  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
-  var parties = safeJsonParse(localStorage.getItem(KEYS.PARTIES), {}, KEYS.PARTIES);
-  if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
-  var deletedTombstones = safeJsonParse(localStorage.getItem(KEYS.DELETED), {}, KEYS.DELETED);
-  if (!deletedTombstones || typeof deletedTombstones !== 'object' || Array.isArray(deletedTombstones)) deletedTombstones = {};
-  var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(KEYS.QUOTE_META), {}, KEYS.QUOTE_META));
-  var docMode = localStorage.getItem(KEYS.DOC_MODE) || 'cash_memo';
-  if (['cash_memo', 'gst', 'quotation'].indexOf(docMode) === -1) docMode = 'cash_memo';
-
-  if (!profile.setupDone && (Object.keys(memos).length > 0 || driveMeta.spreadsheetId)) {
-    profile.setupDone = true;
-    safeSetItem(KEYS.PROFILE, JSON.stringify(profile));
+  /* ==========================================================================
+     MULTI-FIRM STORAGE ISOLATION ENGINE (firm_id namespaced data access layer)
+     ========================================================================== */
+  function firmKey(firmId, mod) {
+    return 'cms_firm_' + String(firmId || 'firm_default_01') + '__' + mod;
   }
 
-  var rawQr = localStorage.getItem(KEYS.QR) || '';
-  var rawSig = localStorage.getItem(KEYS.SIG) || '';
+  function generateFirmId(name) {
+    var slug = String(name || 'firm').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 14) || 'firm';
+    var rand = Math.random().toString(36).slice(2, 7);
+    return 'firm_' + slug + '_' + Date.now().toString(36).slice(-4) + rand;
+  }
 
-  window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.17.08-V35.5',
-    KEYS: KEYS,
-    GST_STATES: GST_STATES,
-    DEFAULT_PROFILE: DEFAULT_PROFILE,
-    DEFAULT_GST: DEFAULT_GST,
-    DEFAULT_DESIGN: DEFAULT_DESIGN,
-    state: {
+  function makeSafeSheetName(firmName, firmId, isLegacyDefault) {
+    if (isLegacyDefault) return 'Cash_Memo_Studio_Database';
+    var clean = String(firmName || 'Business').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'Business';
+    var shortId = String(firmId || '').slice(-6);
+    return 'Cash_Memo_Studio_Firm_' + clean + '_' + shortId;
+  }
+
+  function loadGlobalLicense(fallbackProfile) {
+    var saved = safeJsonParse(localStorage.getItem(KEYS.GLOBAL_LICENSE), null, KEYS.GLOBAL_LICENSE);
+    if (saved && typeof saved === 'object') return saved;
+    var fp = fallbackProfile || {};
+    var lic = {
+      trialStartedAt: fp.trialStartedAt || '',
+      maxSeenClockMs: Number(fp.maxSeenClockMs || 0),
+      buyerDeviceId: fp.buyerDeviceId || '',
+      licenseActivated: Boolean(fp.licenseActivated),
+      activatedCode: fp.activatedCode || ''
+    };
+    safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
+    return lic;
+  }
+
+  function saveGlobalLicenseFromProfile(prof) {
+    if (!prof) return;
+    var lic = {
+      trialStartedAt: prof.trialStartedAt || '',
+      maxSeenClockMs: Number(prof.maxSeenClockMs || 0),
+      buyerDeviceId: prof.buyerDeviceId || '',
+      licenseActivated: Boolean(prof.licenseActivated),
+      activatedCode: prof.activatedCode || ''
+    };
+    safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
+  }
+
+  function applyGlobalLicenseToProfile(prof) {
+    var lic = loadGlobalLicense(prof);
+    if (lic.licenseActivated) {
+      prof.licenseActivated = true;
+      prof.activatedCode = lic.activatedCode || prof.activatedCode || '';
+    }
+    if (lic.buyerDeviceId) prof.buyerDeviceId = lic.buyerDeviceId;
+    if (lic.trialStartedAt) prof.trialStartedAt = lic.trialStartedAt;
+    prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
+    return prof;
+  }
+
+  function writeFirmBundle(firmId, bundle) {
+    var ok = true;
+    ok = safeSetItem(firmKey(firmId, 'memos'), JSON.stringify(bundle.memos || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'deletedTombstones'), JSON.stringify(bundle.deletedTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'pendingSync'), bundle.pendingSync ? '1' : '0') && ok;
+    ok = safeSetItem(firmKey(firmId, 'profile'), JSON.stringify(bundle.profile || Object.assign({}, DEFAULT_PROFILE))) && ok;
+    ok = safeSetItem(firmKey(firmId, 'driveMeta'), JSON.stringify(bundle.driveMeta || { spreadsheetId: '', spreadsheetName: makeSafeSheetName((bundle.profile && bundle.profile.shopName) || 'Firm', firmId, false), connectedEmail: '', permanentlyBound: false })) && ok;
+    ok = safeSetItem(firmKey(firmId, 'gstCfg'), JSON.stringify(bundle.gstCfg || Object.assign({}, DEFAULT_GST))) && ok;
+    ok = safeSetItem(firmKey(firmId, 'designCfg'), JSON.stringify(bundle.designCfg || Object.assign({}, DEFAULT_DESIGN))) && ok;
+    ok = safeSetItem(firmKey(firmId, 'catalog'), JSON.stringify(bundle.catalog || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'parties'), JSON.stringify(bundle.parties || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'quoteMeta'), JSON.stringify(bundle.quoteMeta || { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' })) && ok;
+    ok = safeSetItem(firmKey(firmId, 'docMode'), bundle.docMode || 'cash_memo') && ok;
+    if (bundle.logo && isSafeImageDataUrl(bundle.logo)) ok = safeSetItem(firmKey(firmId, 'logo'), bundle.logo) && ok;
+    else safeRemoveItem(firmKey(firmId, 'logo'));
+    if (bundle.signature && isSafeImageDataUrl(bundle.signature)) ok = safeSetItem(firmKey(firmId, 'signature'), bundle.signature) && ok;
+    else safeRemoveItem(firmKey(firmId, 'signature'));
+    if (bundle.customQr && isSafeImageDataUrl(bundle.customQr)) ok = safeSetItem(firmKey(firmId, 'customQr'), bundle.customQr) && ok;
+    else safeRemoveItem(firmKey(firmId, 'customQr'));
+    ok = safeSetItem(firmKey(firmId, 'termsNote'), bundle.termsNote || '') && ok;
+    ok = safeSetItem(firmKey(firmId, 'qrLockDefault'), bundle.qrLockDefault ? '1' : '0') && ok;
+    return ok;
+  }
+
+  function readFirmBundle(firmId) {
+    var memos = safeJsonParse(localStorage.getItem(firmKey(firmId, 'memos')), {}, firmKey(firmId, 'memos'));
+    if (!memos || typeof memos !== 'object' || Array.isArray(memos)) memos = {};
+    // Enforce strict firm_id stamp on every loaded memo
+    Object.keys(memos).forEach(function (k) {
+      if (memos[k] && typeof memos[k] === 'object') {
+        if (!memos[k].firmId) memos[k].firmId = firmId;
+      }
+    });
+    var rawProfile = safeJsonParse(localStorage.getItem(firmKey(firmId, 'profile')), {}, firmKey(firmId, 'profile'));
+    var profile = Object.assign({}, DEFAULT_PROFILE, rawProfile);
+    profile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, (rawProfile && rawProfile.docNumbering) || {});
+    applyGlobalLicenseToProfile(profile);
+
+    var driveMeta = Object.assign(
+      { spreadsheetId: '', spreadsheetName: makeSafeSheetName(profile.shopName, firmId, firmId === 'firm_default_01'), connectedEmail: '', permanentlyBound: false },
+      safeJsonParse(localStorage.getItem(firmKey(firmId, 'driveMeta')), {}, firmKey(firmId, 'driveMeta'))
+    );
+    var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(firmKey(firmId, 'gstCfg')), {}, firmKey(firmId, 'gstCfg')));
+    var designCfg = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(firmKey(firmId, 'designCfg')), {}, firmKey(firmId, 'designCfg')));
+    var catalog = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalog')), {}, firmKey(firmId, 'catalog'));
+    if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
+    var parties = safeJsonParse(localStorage.getItem(firmKey(firmId, 'parties')), {}, firmKey(firmId, 'parties'));
+    if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
+    var deletedTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'deletedTombstones')), {}, firmKey(firmId, 'deletedTombstones'));
+    if (!deletedTombstones || typeof deletedTombstones !== 'object' || Array.isArray(deletedTombstones)) deletedTombstones = {};
+    var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(firmKey(firmId, 'quoteMeta')), {}, firmKey(firmId, 'quoteMeta')));
+    var docMode = localStorage.getItem(firmKey(firmId, 'docMode')) || 'cash_memo';
+    if (['cash_memo', 'gst', 'quotation'].indexOf(docMode) === -1) docMode = 'cash_memo';
+    var rawLogo = localStorage.getItem(firmKey(firmId, 'logo')) || '';
+    var rawQr = localStorage.getItem(firmKey(firmId, 'customQr')) || '';
+    var rawSig = localStorage.getItem(firmKey(firmId, 'signature')) || '';
+
+    return {
+      firmId: firmId,
       memos: memos,
       profile: profile,
       driveMeta: driveMeta,
@@ -401,20 +509,204 @@
       deletedTombstones: deletedTombstones,
       quoteMeta: quoteMeta,
       docMode: docMode,
+      logo: isSafeImageDataUrl(rawLogo) ? rawLogo : '',
       customQr: isSafeImageDataUrl(rawQr) ? rawQr : '',
       signature: isSafeImageDataUrl(rawSig) ? rawSig : '',
-      termsNote: localStorage.getItem(KEYS.TERMS_NOTE) || '',
-      qrLockDefault: localStorage.getItem(KEYS.QR_LOCK_PREF) === '1',
+      termsNote: localStorage.getItem(firmKey(firmId, 'termsNote')) || '',
+      qrLockDefault: localStorage.getItem(firmKey(firmId, 'qrLockDefault')) === '1',
+      pendingSync: localStorage.getItem(firmKey(firmId, 'pendingSync')) === '1'
+    };
+  }
+
+  /* ==========================================================================
+     SAFE, REPEATABLE v35.5 -> v36.0 SINGLE-FIRM TO MULTI-FIRM MIGRATION
+     Never deletes original legacy keys; verifies counts before committing.
+     ========================================================================== */
+  function initOrMigrateRegistry() {
+    var reg = safeJsonParse(localStorage.getItem(KEYS.FIRMS_REGISTRY), null, KEYS.FIRMS_REGISTRY);
+    if (reg && Array.isArray(reg.firms) && reg.firms.length > 0) {
+      // Ensure activeFirmId and defaultFirmId point to valid firms
+      var ids = reg.firms.map(function (f) { return f.firmId; });
+      if (ids.indexOf(reg.defaultFirmId) === -1) reg.defaultFirmId = reg.firms[0].firmId;
+      if (ids.indexOf(reg.activeFirmId) === -1) reg.activeFirmId = reg.defaultFirmId;
+      return reg;
+    }
+
+    // Detect legacy v35.5 single-firm data
+    var rawArchive = safeJsonParse(localStorage.getItem(KEYS.ARCHIVE), {}, KEYS.ARCHIVE);
+    var legacyMemos = (rawArchive && rawArchive.memos && typeof rawArchive.memos === 'object' && !Array.isArray(rawArchive.memos))
+      ? rawArchive.memos
+      : (rawArchive && typeof rawArchive === 'object' && !Array.isArray(rawArchive) ? rawArchive : {});
+    var legacyProfile = Object.assign({}, DEFAULT_PROFILE, safeJsonParse(localStorage.getItem(KEYS.PROFILE), {}, KEYS.PROFILE));
+    legacyProfile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, legacyProfile.docNumbering || {});
+    var legacyDrive = Object.assign({ spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false }, safeJsonParse(localStorage.getItem(KEYS.DRIVE_META), {}, KEYS.DRIVE_META));
+    var legacyGst = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(KEYS.GST_CFG), {}, KEYS.GST_CFG));
+    var legacyDesign = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(KEYS.DESIGN), {}, KEYS.DESIGN));
+    var legacyCatalog = safeJsonParse(localStorage.getItem(KEYS.CATALOG), {}, KEYS.CATALOG);
+    if (!legacyCatalog || typeof legacyCatalog !== 'object' || Array.isArray(legacyCatalog)) legacyCatalog = {};
+    var legacyParties = safeJsonParse(localStorage.getItem(KEYS.PARTIES), {}, KEYS.PARTIES);
+    if (!legacyParties || typeof legacyParties !== 'object' || Array.isArray(legacyParties)) legacyParties = {};
+    var legacyDeleted = safeJsonParse(localStorage.getItem(KEYS.DELETED), {}, KEYS.DELETED);
+    if (!legacyDeleted || typeof legacyDeleted !== 'object' || Array.isArray(legacyDeleted)) legacyDeleted = {};
+    var legacyQuote = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(KEYS.QUOTE_META), {}, KEYS.QUOTE_META));
+    var legacyDocMode = localStorage.getItem(KEYS.DOC_MODE) || 'cash_memo';
+    if (['cash_memo', 'gst', 'quotation'].indexOf(legacyDocMode) === -1) legacyDocMode = 'cash_memo';
+
+    if (!legacyProfile.setupDone && (Object.keys(legacyMemos).length > 0 || legacyDrive.spreadsheetId)) {
+      legacyProfile.setupDone = true;
+    }
+    saveGlobalLicenseFromProfile(legacyProfile);
+
+    var initialFirmId = 'firm_default_01';
+    var stampedMemos = {};
+    Object.keys(legacyMemos).forEach(function (k) {
+      if (legacyMemos[k] && typeof legacyMemos[k] === 'object') {
+        stampedMemos[k] = Object.assign({}, legacyMemos[k], { firmId: initialFirmId });
+      }
+    });
+
+    var initialBundle = {
+      memos: stampedMemos,
+      deletedTombstones: legacyDeleted,
       pendingSync: localStorage.getItem(KEYS.PENDING_SYNC) === '1',
+      profile: legacyProfile,
+      driveMeta: legacyDrive,
+      gstCfg: legacyGst,
+      designCfg: legacyDesign,
+      catalog: legacyCatalog,
+      parties: legacyParties,
+      quoteMeta: legacyQuote,
+      docMode: legacyDocMode,
+      logo: isSafeImageDataUrl(localStorage.getItem(KEYS.LOGO) || '') ? localStorage.getItem(KEYS.LOGO) : '',
+      signature: isSafeImageDataUrl(localStorage.getItem(KEYS.SIG) || '') ? localStorage.getItem(KEYS.SIG) : '',
+      customQr: isSafeImageDataUrl(localStorage.getItem(KEYS.QR) || '') ? localStorage.getItem(KEYS.QR) : '',
+      termsNote: localStorage.getItem(KEYS.TERMS_NOTE) || '',
+      qrLockDefault: localStorage.getItem(KEYS.QR_LOCK_PREF) === '1'
+    };
+
+    writeFirmBundle(initialFirmId, initialBundle);
+
+    // Verify migrated record counts before finalizing registry
+    var verifyMemos = safeJsonParse(localStorage.getItem(firmKey(initialFirmId, 'memos')), {}, null);
+    var migratedOk = Object.keys(verifyMemos).length === Object.keys(stampedMemos).length;
+
+    var now = new Date().toISOString();
+    var firmName = (legacyProfile.shopName && legacyProfile.shopName !== 'YOUR SHOP NAME')
+      ? legacyProfile.shopName
+      : (legacyGst.supplierName || 'Primary Business');
+
+    var newReg = {
+      version: 1,
+      activeFirmId: initialFirmId,
+      defaultFirmId: initialFirmId,
+      migratedAt: now,
+      migrationVerified: migratedOk,
+      firms: [{
+        firmId: initialFirmId,
+        name: firmName,
+        gstin: legacyGst.supplierGstin || '',
+        state: legacyGst.supplierState || '24 - Gujarat',
+        isLegacyDefault: true,
+        createdAt: now,
+        updatedAt: now
+      }]
+    };
+    safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(newReg));
+    if (migratedOk) safeSetItem(KEYS.MIGRATED_FLAG, '1');
+    return newReg;
+  }
+
+  var registry = initOrMigrateRegistry();
+  // On startup, always open defaultFirmId if valid
+  var startupFirmId = registry.defaultFirmId || registry.activeFirmId || registry.firms[0].firmId;
+  registry.activeFirmId = startupFirmId;
+  safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(registry));
+
+  var initialData = readFirmBundle(startupFirmId);
+
+  function saveRegistry() {
+    return safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(registry));
+  }
+
+  function syncFirmMetaInRegistry(firmId) {
+    var f = registry.firms.find(function (x) { return x.firmId === firmId; });
+    if (!f) return;
+    if (window.CMS && window.CMS.state && window.CMS.state.activeFirmId === firmId) {
+      f.name = (window.CMS.state.profile.shopName || f.name || 'Business').trim();
+      f.gstin = (window.CMS.state.gstCfg.supplierGstin || '').trim();
+      f.state = (window.CMS.state.gstCfg.supplierState || '').trim();
+      f.updatedAt = new Date().toISOString();
+      saveRegistry();
+    }
+  }
+
+  function hydrateStateForFirm(firmId) {
+    var data = readFirmBundle(firmId);
+    var st = window.CMS.state;
+    st.activeFirmId = firmId;
+    st.memos = data.memos;
+    st.profile = data.profile;
+    st.driveMeta = data.driveMeta;
+    st.gstCfg = data.gstCfg;
+    st.designCfg = data.designCfg;
+    st.catalog = data.catalog;
+    st.parties = data.parties;
+    st.deletedTombstones = data.deletedTombstones;
+    st.quoteMeta = data.quoteMeta;
+    st.docMode = data.docMode;
+    st.logo = data.logo;
+    st.customQr = data.customQr;
+    st.signature = data.signature;
+    st.termsNote = data.termsNote;
+    st.qrLockDefault = data.qrLockDefault;
+    st.pendingSync = data.pendingSync;
+    st.activeSavedKey = '';
+    st.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
+    st.gstBillMeta = {
+      buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',
+      transporter: '', brokerName: '', ewayBillNo: '',
+      copyLabel: data.gstCfg.copyLabel || 'Original For Recipient',
+      taxMode: data.gstCfg.taxMode || 'cgst_sgst',
+      gstRate: data.gstCfg.gstRate || '18'
+    };
+    return data;
+  }
+
+  window.CMS = {
+    BUILD_VERSION: 'CMS-BUILD-2026.12.17.10-V36.0-MULTIFIRM',
+    KEYS: KEYS,
+    GST_STATES: GST_STATES,
+    DEFAULT_PROFILE: DEFAULT_PROFILE,
+    DEFAULT_GST: DEFAULT_GST,
+    DEFAULT_DESIGN: DEFAULT_DESIGN,
+    DEFAULT_DOC_NUMBERING: DEFAULT_DOC_NUMBERING,
+    state: {
+      activeFirmId: startupFirmId,
+      memos: initialData.memos,
+      profile: initialData.profile,
+      driveMeta: initialData.driveMeta,
+      gstCfg: initialData.gstCfg,
+      designCfg: initialData.designCfg,
+      catalog: initialData.catalog,
+      parties: initialData.parties,
+      deletedTombstones: initialData.deletedTombstones,
+      quoteMeta: initialData.quoteMeta,
+      docMode: initialData.docMode,
+      logo: initialData.logo,
+      customQr: initialData.customQr,
+      signature: initialData.signature,
+      termsNote: initialData.termsNote,
+      qrLockDefault: initialData.qrLockDefault,
+      pendingSync: initialData.pendingSync,
       corruptedKeys: corruptedKeys,
       activeSavedKey: '',
       items: [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }],
       gstBillMeta: {
         buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',
         transporter: '', brokerName: '', ewayBillNo: '',
-        copyLabel: gstCfg.copyLabel || 'Original For Recipient',
-        taxMode: gstCfg.taxMode || 'cgst_sgst',
-        gstRate: gstCfg.gstRate || '18'
+        copyLabel: initialData.gstCfg.copyLabel || 'Original For Recipient',
+        taxMode: initialData.gstCfg.taxMode || 'cgst_sgst',
+        gstRate: initialData.gstCfg.gstRate || '18'
       }
     },
     $: $, esc: esc, round2: round2, money: money, today: today, amountWords: amountWords,
@@ -424,32 +716,404 @@
     safeSetItem: safeSetItem, safeRemoveItem: safeRemoveItem,
     showToast: showToast, openGenericModal: openGenericModal, closeModal: closeModal,
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
+    firmKey: firmKey,
     saveProfile: function () {
+      var fid = this.state.activeFirmId;
       this.state.profile.updatedAt = new Date().toISOString();
-      var ok1 = safeSetItem(KEYS.PROFILE, JSON.stringify(this.state.profile));
-      var ok2 = safeSetItem(KEYS.DRIVE_META, JSON.stringify(this.state.driveMeta));
+      saveGlobalLicenseFromProfile(this.state.profile);
+      var ok1 = safeSetItem(firmKey(fid, 'profile'), JSON.stringify(this.state.profile));
+      var ok2 = safeSetItem(firmKey(fid, 'driveMeta'), JSON.stringify(this.state.driveMeta));
+      syncFirmMetaInRegistry(fid);
       return ok1 && ok2;
     },
     saveMemos: function () {
-      var ok1 = safeSetItem(KEYS.ARCHIVE, JSON.stringify(this.state.memos));
-      var ok2 = safeSetItem(KEYS.DELETED, JSON.stringify(this.state.deletedTombstones));
-      var ok3 = safeSetItem(KEYS.PENDING_SYNC, this.state.pendingSync ? '1' : '0');
+      var fid = this.state.activeFirmId;
+      // Enforce firmId stamp on every memo before saving
+      Object.keys(this.state.memos).forEach(function (k) {
+        if (window.CMS.state.memos[k] && typeof window.CMS.state.memos[k] === 'object') {
+          window.CMS.state.memos[k].firmId = fid;
+        }
+      });
+      var ok1 = safeSetItem(firmKey(fid, 'memos'), JSON.stringify(this.state.memos));
+      var ok2 = safeSetItem(firmKey(fid, 'deletedTombstones'), JSON.stringify(this.state.deletedTombstones));
+      var ok3 = safeSetItem(firmKey(fid, 'pendingSync'), this.state.pendingSync ? '1' : '0');
       return ok1 && ok2 && ok3;
     },
     saveGstCfg: function () {
-      var ok1 = safeSetItem(KEYS.GST_CFG, JSON.stringify(this.state.gstCfg));
-      var ok2 = safeSetItem(KEYS.DOC_MODE, this.state.docMode);
-      var ok3 = safeSetItem(KEYS.QUOTE_META, JSON.stringify(this.state.quoteMeta));
+      var fid = this.state.activeFirmId;
+      var ok1 = safeSetItem(firmKey(fid, 'gstCfg'), JSON.stringify(this.state.gstCfg));
+      var ok2 = safeSetItem(firmKey(fid, 'docMode'), this.state.docMode);
+      var ok3 = safeSetItem(firmKey(fid, 'quoteMeta'), JSON.stringify(this.state.quoteMeta));
+      syncFirmMetaInRegistry(fid);
       return ok1 && ok2 && ok3;
     },
     saveDesign: function () {
-      return safeSetItem(KEYS.DESIGN, JSON.stringify(this.state.designCfg));
+      return safeSetItem(firmKey(this.state.activeFirmId, 'designCfg'), JSON.stringify(this.state.designCfg));
     },
     saveCatalog: function () {
-      return safeSetItem(KEYS.CATALOG, JSON.stringify(this.state.catalog));
+      return safeSetItem(firmKey(this.state.activeFirmId, 'catalog'), JSON.stringify(this.state.catalog));
     },
     saveParties: function () {
-      return safeSetItem(KEYS.PARTIES, JSON.stringify(this.state.parties));
+      return safeSetItem(firmKey(this.state.activeFirmId, 'parties'), JSON.stringify(this.state.parties));
+    },
+    saveLogo: function (dataUrl) {
+      var fid = this.state.activeFirmId;
+      this.state.logo = isSafeImageDataUrl(dataUrl) ? dataUrl : '';
+      return this.state.logo ? safeSetItem(firmKey(fid, 'logo'), this.state.logo) : safeRemoveItem(firmKey(fid, 'logo'));
+    },
+    saveSignature: function (dataUrl) {
+      var fid = this.state.activeFirmId;
+      this.state.signature = isSafeImageDataUrl(dataUrl) ? dataUrl : '';
+      return this.state.signature ? safeSetItem(firmKey(fid, 'signature'), this.state.signature) : safeRemoveItem(firmKey(fid, 'signature'));
+    },
+    saveCustomQr: function (dataUrl) {
+      var fid = this.state.activeFirmId;
+      this.state.customQr = isSafeImageDataUrl(dataUrl) ? dataUrl : '';
+      return this.state.customQr ? safeSetItem(firmKey(fid, 'customQr'), this.state.customQr) : safeRemoveItem(firmKey(fid, 'customQr'));
+    },
+    saveTermsNote: function (txt) {
+      var fid = this.state.activeFirmId;
+      this.state.termsNote = String(txt || '');
+      return this.state.termsNote ? safeSetItem(firmKey(fid, 'termsNote'), this.state.termsNote) : safeRemoveItem(firmKey(fid, 'termsNote'));
+    },
+    saveQrLockPref: function (locked) {
+      var fid = this.state.activeFirmId;
+      this.state.qrLockDefault = Boolean(locked);
+      return safeSetItem(firmKey(fid, 'qrLockDefault'), this.state.qrLockDefault ? '1' : '0');
+    },
+    firms: {
+      list: function () {
+        return registry.firms.map(function (f) {
+          var memos = safeJsonParse(localStorage.getItem(firmKey(f.firmId, 'memos')), {}, null);
+          var parties = safeJsonParse(localStorage.getItem(firmKey(f.firmId, 'parties')), {}, null);
+          return Object.assign({}, f, {
+            isActive: f.firmId === window.CMS.state.activeFirmId,
+            isDefault: f.firmId === registry.defaultFirmId,
+            billCount: Object.keys(memos || {}).length,
+            partyCount: Object.keys(parties || {}).length
+          });
+        });
+      },
+      getActive: function () {
+        var fid = window.CMS.state.activeFirmId;
+        return registry.firms.find(function (f) { return f.firmId === fid; }) || registry.firms[0];
+      },
+      getById: function (firmId) {
+        return registry.firms.find(function (f) { return f.firmId === firmId; }) || null;
+      },
+      getDefaultId: function () { return registry.defaultFirmId; },
+      createFirm: function (opts) {
+        var o = opts || {};
+        var name = String(o.name || o.shopName || '').trim();
+        if (!name) throw new Error('Firm name is required');
+        var firmId = o.firmId || generateFirmId(name);
+        if (registry.firms.some(function (f) { return f.firmId === firmId; })) {
+          firmId = generateFirmId(name);
+        }
+        var now = new Date().toISOString();
+        var gstin = String(o.gstin || '').trim().toUpperCase();
+        var state = String(o.state || extractStateFromGstin(gstin) || '24 - Gujarat').trim();
+        var phone = String(o.phone || '').trim();
+        var email = String(o.email || '').trim();
+        var address = String(o.address || '').trim();
+        var shopSub = [address, phone].filter(Boolean).join(' • ') || 'CITY - PINCODE • MOBILE';
+
+        var newProfile = Object.assign({}, DEFAULT_PROFILE, {
+          setupDone: true,
+          shopName: name,
+          shopSub: shopSub,
+          phone: phone,
+          email: email,
+          address: address,
+          signSub: 'For, ' + name,
+          docNumbering: Object.assign({}, DEFAULT_DOC_NUMBERING, o.docNumbering || {}),
+          updatedAt: now
+        });
+        applyGlobalLicenseToProfile(newProfile);
+
+        var newGst = Object.assign({}, DEFAULT_GST, {
+          supplierName: name,
+          supplierAddr: [address, phone ? 'Ph: ' + phone : '', email ? 'Email: ' + email : ''].filter(Boolean).join('\n'),
+          supplierGstin: gstin,
+          supplierState: state,
+          supplierPan: extractPanFromGstin(gstin),
+          bankName: String(o.bankName || '').trim(),
+          bankBranch: String(o.bankBranch || '').trim(),
+          bankAcNo: String(o.bankAcNo || '').trim(),
+          bankIfsc: String(o.bankIfsc || '').trim().toUpperCase(),
+          gstRate: String(o.gstRate || '18')
+        });
+
+        var bundle = {
+          memos: {},
+          deletedTombstones: {},
+          pendingSync: false,
+          profile: newProfile,
+          driveMeta: {
+            spreadsheetId: '',
+            spreadsheetName: makeSafeSheetName(name, firmId, false),
+            connectedEmail: '',
+            permanentlyBound: false
+          },
+          gstCfg: newGst,
+          designCfg: Object.assign({}, DEFAULT_DESIGN),
+          catalog: {},
+          parties: {},
+          quoteMeta: { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' },
+          docMode: 'cash_memo',
+          logo: isSafeImageDataUrl(o.logo || '') ? o.logo : '',
+          signature: isSafeImageDataUrl(o.signature || '') ? o.signature : '',
+          customQr: '',
+          termsNote: '',
+          qrLockDefault: false
+        };
+
+        writeFirmBundle(firmId, bundle);
+        var meta = {
+          firmId: firmId,
+          name: name,
+          gstin: gstin,
+          state: state,
+          isLegacyDefault: false,
+          createdAt: now,
+          updatedAt: now
+        };
+        registry.firms.push(meta);
+        if (o.setAsDefault) registry.defaultFirmId = firmId;
+        saveRegistry();
+        return meta;
+      },
+      updateFirmMeta: function (firmId, updates) {
+        var f = registry.firms.find(function (x) { return x.firmId === firmId; });
+        if (!f) return false;
+        var u = updates || {};
+        var bundle = readFirmBundle(firmId);
+        if (u.name && String(u.name).trim()) {
+          f.name = String(u.name).trim();
+          bundle.profile.shopName = f.name;
+          bundle.gstCfg.supplierName = f.name;
+        }
+        if (u.address != null) {
+          bundle.profile.address = String(u.address).trim();
+          bundle.gstCfg.supplierAddr = String(u.address).trim();
+        }
+        if (u.phone != null) bundle.profile.phone = String(u.phone).trim();
+        if (u.email != null) bundle.profile.email = String(u.email).trim();
+        if (u.address != null || u.phone != null) {
+          bundle.profile.shopSub = [bundle.profile.address, bundle.profile.phone].filter(Boolean).join(' • ') || bundle.profile.shopSub;
+        }
+        if (u.gstin != null) {
+          f.gstin = String(u.gstin).trim().toUpperCase();
+          bundle.gstCfg.supplierGstin = f.gstin;
+          if (f.gstin) bundle.gstCfg.supplierPan = extractPanFromGstin(f.gstin);
+        }
+        if (u.state != null) {
+          f.state = String(u.state).trim();
+          bundle.gstCfg.supplierState = f.state;
+        }
+        if (u.docNumbering && typeof u.docNumbering === 'object') {
+          bundle.profile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, bundle.profile.docNumbering || {}, u.docNumbering);
+        }
+        f.updatedAt = new Date().toISOString();
+        bundle.profile.updatedAt = f.updatedAt;
+        writeFirmBundle(firmId, bundle);
+        saveRegistry();
+        if (window.CMS.state.activeFirmId === firmId) {
+          hydrateStateForFirm(firmId);
+        }
+        return true;
+      },
+      setDefaultFirm: function (firmId) {
+        if (!registry.firms.some(function (f) { return f.firmId === firmId; })) return false;
+        registry.defaultFirmId = firmId;
+        saveRegistry();
+        return true;
+      },
+      deleteFirm: function (firmId) {
+        if (registry.firms.length <= 1) {
+          throw new Error('Cannot delete the only remaining firm. Create another firm first.');
+        }
+        var idx = registry.firms.findIndex(function (f) { return f.firmId === firmId; });
+        if (idx === -1) return false;
+        // Remove all firm-scoped keys
+        FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(firmId, mod)); });
+        registry.firms.splice(idx, 1);
+        if (registry.defaultFirmId === firmId) registry.defaultFirmId = registry.firms[0].firmId;
+        var needSwitch = window.CMS.state.activeFirmId === firmId;
+        if (needSwitch) registry.activeFirmId = registry.defaultFirmId;
+        saveRegistry();
+        if (needSwitch) {
+          this.switchFirm(registry.activeFirmId, { skipFlush: true });
+        }
+        return true;
+      },
+      switchFirm: function (firmId, opts) {
+        var o = opts || {};
+        var target = registry.firms.find(function (f) { return f.firmId === firmId; });
+        if (!target) throw new Error('Firm not found: ' + firmId);
+        if (!o.skipFlush && window.CMS.editor && window.CMS.editor.flushSave) {
+          window.CMS.editor.flushSave();
+        }
+        registry.activeFirmId = firmId;
+        saveRegistry();
+        hydrateStateForFirm(firmId);
+        if (window.CMS.drive && window.CMS.drive.onFirmSwitch) window.CMS.drive.onFirmSwitch();
+        if (window.CMS.applyProfileToUI) window.CMS.applyProfileToUI();
+        if (window.CMS.settings && window.CMS.settings.syncForms) window.CMS.settings.syncForms();
+        if (window.CMS.designer && window.CMS.designer.applyToSheets) window.CMS.designer.applyToSheets();
+        if (window.CMS.catalog && window.CMS.catalog.render) window.CMS.catalog.render();
+        if (window.CMS.khata && window.CMS.khata.render) window.CMS.khata.render();
+        if (window.CMS.refreshDashboard) window.CMS.refreshDashboard();
+        if (window.CMS.editor && window.CMS.editor.onFirmSwitch) window.CMS.editor.onFirmSwitch();
+        return target;
+      },
+      exportFirmBackup: function (firmId) {
+        var fid = firmId || window.CMS.state.activeFirmId;
+        var meta = registry.firms.find(function (f) { return f.firmId === fid; });
+        var bundle = (fid === window.CMS.state.activeFirmId) ? {
+          profile: window.CMS.state.profile,
+          gstCfg: window.CMS.state.gstCfg,
+          designCfg: window.CMS.state.designCfg,
+          quoteMeta: window.CMS.state.quoteMeta,
+          docMode: window.CMS.state.docMode,
+          termsNote: window.CMS.state.termsNote,
+          qrLockDefault: window.CMS.state.qrLockDefault,
+          catalog: window.CMS.state.catalog,
+          parties: window.CMS.state.parties,
+          logo: window.CMS.state.logo,
+          customQr: window.CMS.state.customQr,
+          signature: window.CMS.state.signature,
+          memos: window.CMS.state.memos
+        } : readFirmBundle(fid);
+
+        return {
+          app: 'Cash Memo Studio',
+          backupType: 'cash_memo_studio_firm_backup',
+          schemaVersion: 2,
+          version: window.CMS.BUILD_VERSION,
+          firmId: fid,
+          firmName: (meta && meta.name) || (bundle.profile && bundle.profile.shopName) || 'Business',
+          exportedAt: new Date().toISOString(),
+          recordCounts: {
+            memos: Object.keys(bundle.memos || {}).length,
+            parties: Object.keys(bundle.parties || {}).length,
+            catalog: Object.keys(bundle.catalog || {}).length
+          },
+          profile: bundle.profile,
+          gstCfg: bundle.gstCfg,
+          designCfg: bundle.designCfg,
+          quoteMeta: bundle.quoteMeta,
+          docMode: bundle.docMode,
+          termsNote: bundle.termsNote,
+          qrLockDefault: bundle.qrLockDefault,
+          catalog: bundle.catalog,
+          parties: bundle.parties,
+          logo: bundle.logo,
+          customQr: bundle.customQr,
+          signature: bundle.signature,
+          memos: bundle.memos
+        };
+      },
+      validateFirmBackup: function (parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { valid: false, error: 'Invalid JSON structure.' };
+        }
+        var incomingMemos = parsed.memos && typeof parsed.memos === 'object' && !Array.isArray(parsed.memos) ? parsed.memos : null;
+        if (!incomingMemos && !parsed.profile && !parsed.gstCfg) {
+          return { valid: false, error: 'File does not look like a Cash Memo Studio backup.' };
+        }
+        var isMultiFirmBackup = parsed.backupType === 'cash_memo_studio_firm_backup' && Boolean(parsed.firmId);
+        var memoCount = incomingMemos ? Object.keys(incomingMemos).length : 0;
+        return {
+          valid: true,
+          isMultiFirmBackup: isMultiFirmBackup,
+          firmId: parsed.firmId || '',
+          firmName: parsed.firmName || (parsed.profile && parsed.profile.shopName) || 'Legacy Backup',
+          exportedAt: parsed.exportedAt || '',
+          memoCount: memoCount,
+          partyCount: parsed.parties ? Object.keys(parsed.parties).length : 0,
+          catalogCount: parsed.catalog ? Object.keys(parsed.catalog).length : 0
+        };
+      },
+      importFirmBackup: function (parsed, options) {
+        var opts = options || {};
+        var check = this.validateFirmBackup(parsed);
+        if (!check.valid) throw new Error(check.error);
+
+        var targetFirmId = opts.targetFirmId || window.CMS.state.activeFirmId;
+        if (opts.createNewFirm) {
+          var created = this.createFirm({
+            name: opts.newFirmName || check.firmName || 'Restored Firm',
+            gstin: (parsed.gstCfg && parsed.gstCfg.supplierGstin) || '',
+            state: (parsed.gstCfg && parsed.gstCfg.supplierState) || '24 - Gujarat'
+          });
+          targetFirmId = created.firmId;
+        } else if (check.isMultiFirmBackup && check.firmId !== targetFirmId && !opts.allowCrossFirm) {
+          var err = new Error('Backup belongs to "' + check.firmName + '" (' + check.firmId + '), not the active firm.');
+          err.code = 'FIRM_MISMATCH';
+          err.backupInfo = check;
+          throw err;
+        }
+
+        var existing = readFirmBundle(targetFirmId);
+        var incoming = parsed.memos && typeof parsed.memos === 'object' ? parsed.memos : {};
+        var count = 0;
+        var memosOut = opts.replaceExisting ? {} : Object.assign({}, existing.memos);
+        var tombsOut = opts.replaceExisting ? {} : Object.assign({}, existing.deletedTombstones);
+
+        Object.keys(incoming).forEach(function (k) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+          var v = incoming[k];
+          if (v && typeof v === 'object' && !Array.isArray(v) && (v.memoNo || v.items || v.netTotal != null)) {
+            var key = String(v.memoNo || k).trim();
+            if (!key) return;
+            memosOut[key] = Object.assign({}, v, { memoNo: key, firmId: targetFirmId });
+            delete tombsOut[key];
+            count++;
+          }
+        });
+
+        var mergedProfile = parsed.profile && typeof parsed.profile === 'object'
+          ? Object.assign({}, existing.profile, parsed.profile)
+          : existing.profile;
+        applyGlobalLicenseToProfile(mergedProfile);
+        mergedProfile.setupDone = true;
+
+        var bundle = {
+          memos: memosOut,
+          deletedTombstones: tombsOut,
+          pendingSync: true,
+          profile: mergedProfile,
+          driveMeta: existing.driveMeta,
+          gstCfg: parsed.gstCfg && typeof parsed.gstCfg === 'object' ? Object.assign({}, existing.gstCfg, parsed.gstCfg) : existing.gstCfg,
+          designCfg: parsed.designCfg && typeof parsed.designCfg === 'object' ? Object.assign({}, existing.designCfg, parsed.designCfg) : existing.designCfg,
+          catalog: parsed.catalog && typeof parsed.catalog === 'object' && !Array.isArray(parsed.catalog)
+            ? Object.assign(opts.replaceExisting ? {} : existing.catalog, parsed.catalog)
+            : existing.catalog,
+          parties: parsed.parties && typeof parsed.parties === 'object' && !Array.isArray(parsed.parties)
+            ? Object.assign(opts.replaceExisting ? {} : existing.parties, parsed.parties)
+            : existing.parties,
+          quoteMeta: parsed.quoteMeta && typeof parsed.quoteMeta === 'object' ? Object.assign({}, existing.quoteMeta, parsed.quoteMeta) : existing.quoteMeta,
+          docMode: parsed.docMode || existing.docMode,
+          logo: (parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo,
+          customQr: (parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : existing.customQr,
+          signature: (parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : existing.signature,
+          termsNote: typeof parsed.termsNote === 'string' ? parsed.termsNote : existing.termsNote,
+          qrLockDefault: typeof parsed.qrLockDefault === 'boolean' ? parsed.qrLockDefault : existing.qrLockDefault
+        };
+
+        writeFirmBundle(targetFirmId, bundle);
+        if (targetFirmId === window.CMS.state.activeFirmId || opts.switchToTarget) {
+          this.switchFirm(targetFirmId, { skipFlush: true });
+        }
+        return { firmId: targetFirmId, count: count };
+      },
+      wipeAllFirmsData: function () {
+        registry.firms.forEach(function (f) {
+          FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(f.firmId, mod)); });
+        });
+        Object.values(KEYS).forEach(function (k) { safeRemoveItem(k); });
+      }
     }
   };
 })();

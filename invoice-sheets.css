@@ -440,3 +440,29 @@ table.gst-items-table tr.gst-total-bar td { border-top: 1.5px solid #1e293b; bor
   .sheet-scaler:last-child { page-break-after: auto; break-after: auto; }
   .invoice-sheet { box-shadow: none !important; transform: none !important; margin: 0 !important; }
 }
+
+
+/* Per-Firm Business Logo on Cash Memo, GST Invoice & Quotation */
+.firm-logo-wrap {
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: center;
+}
+.memo-align-left .firm-logo-wrap {
+  justify-content: flex-start;
+}
+.firm-logo-img {
+  max-height: 54px;
+  max-width: 180px;
+  object-fit: contain;
+}
+.gst-logo-wrap {
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: center;
+}
+.gst-logo-img {
+  max-height: 46px;
+  max-width: 160px;
+  object-fit: contain;
+}

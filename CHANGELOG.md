@@ -1,3 +1,18 @@
+# Changelog — Cash Memo Studio
+
+## v36.0 — Multi-Firm Management System (2026-12-17)
+### Added
+- **Multi-Firm Core Engine (`store.js`):** Strict `firm_id`-namespaced storage (`cms_firm_<firmId>__*`), firm registry (`cashMemoStudio_FirmsRegistry_v1`), global license persistence (`cashMemoStudio_GlobalLicense_v1`), and full firm CRUD (`createFirm`, `updateFirmMeta`, `deleteFirm`, `setDefaultFirm`, `switchFirm`).
+- **Safe v35.5 Migration (`store.js`, `MIGRATION.md`):** Non-destructive, count-verified automatic migration of existing single-firm data into `firm_default_01` preserving document numbers and Google Drive spreadsheet link.
+- **Firm Switcher & My Firms UI (`index.html`, `app.js`, `settings.js`, `app-shell.css`):** Clickable Sidebar Brand Header, compact Topbar Active Firm Pill, Switcher Modal, Command Palette (`Ctrl+K`) firm switcher, and **Settings -> My Firms** manager—preserving the exact existing visual design.
+- **Per-Firm Business Logo (`settings.js`, `editor.js`, `thermal.js`, `invoice-sheets.css`):** Upload, preview, and remove firm logos rendered on Cash Memo, GST Tax Invoice, Quotation, and 80mm Thermal POS receipts.
+- **Independent Document Numbering (`editor.js`, `settings.js`):** Per-firm configurable Cash Memo, GST, and Quotation prefixes and independent sequence generation.
+- **Firm-Wise Google Drive Sync (`drive-sync.js`):** Dedicated Google Sheet per new firm, backward-compatible `Cash_Memo_Studio_Database` for migrated primary firm, and `firmId` merge guard.
+- **Firm-Wise Backup & Restore (`store.js`, `settings.js`):** Schema-validated firm backups with cross-firm mismatch protection (restore into matching firm or import as new firm).
+- **PWA Cache Bump (`sw.js`):** Updated cache version to `cms-studio-v36.0`.
+
+---
+
 # CHANGELOG.md — Cash Memo Studio
 
 ## v35.5 (2026-12-17) — Editor QR Lock, Cloud/Backup Layout Fix & GST Designer Styles

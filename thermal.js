@@ -67,6 +67,7 @@
 
     var paperHtml = '<div class="thermal-paper" id="thermalPaperEl">' +
       '<div style="text-align:center">' +
+        (CMS.isSafeImageDataUrl(CMS.state.logo) ? '<div style="margin-bottom:4px"><img src="' + CMS.state.logo + '" alt="Logo" style="max-height:36px;max-width:120px;object-fit:contain"></div>' : '') +
         '<div style="font-size:15px;font-weight:800">' + CMS.esc(shopHeading.toUpperCase()) + '</div>' +
         (shopSub ? '<div style="font-size:10.5px">' + CMS.esc(shopSub) + '</div>' : '') +
         (isGst && g.supplierGstin ? '<div style="font-size:10.5px">GSTIN: ' + CMS.esc(g.supplierGstin) + '</div>' : '') +

@@ -863,3 +863,105 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   .cloud-status-actions .btn { flex: 1; }
   .cloud-backup-grid { grid-template-columns: 1fr; }
 }
+
+
+/* ==========================================================================
+   MULTI-FIRM SWITCHER & MANAGER (v36.0 — Preserving Existing Design System)
+   ========================================================================== */
+.firm-brand-trigger {
+  cursor: pointer;
+  border-radius: var(--r-md, 10px);
+  transition: background 0.16s ease;
+}
+.firm-brand-trigger:hover {
+  background: rgba(148, 163, 184, 0.12);
+}
+.firm-switch-caret {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+.firm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 10px;
+  max-width: 210px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.firm-pill:hover {
+  border-color: var(--primary);
+}
+.firm-pill #topFirmLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.firm-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  flex-shrink: 0;
+}
+.firm-pill-caret {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.firms-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.firm-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface-2, var(--surface));
+}
+.firm-card.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.firm-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.firm-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.firm-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.firm-pick-row.is-active {
+  border-color: var(--primary);
+  background: rgba(37, 99, 235, 0.06);
+}
+@media (max-width: 640px) {
+  .firm-pill {
+    margin-left: 6px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    max-width: 135px;
+  }
+}
