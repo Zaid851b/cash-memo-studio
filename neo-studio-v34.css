@@ -1,0 +1,883 @@
+/* ==========================================================================
+   CASH MEMO STUDIO NEO v34 — GROUND-UP MOBILE-FIRST RECONSTRUCTION
+   Fresh Emerald-Teal & Slate Fintech Aesthetic • Bento Grid • Native Bottom Dock
+   Mobile Split Editor/Preview Switcher • Zero-Zoom Touch Inputs • Print Isolated
+   ========================================================================== */
+
+:root {
+  --neo-bg: #f4f7f9;
+  --neo-surface: #ffffff;
+  --neo-surface-2: #f8fafc;
+  --neo-ink: #0f172a;
+  --neo-muted: #64748b;
+  --neo-border: rgba(15, 23, 42, 0.09);
+  --neo-primary: #0f766e;
+  --neo-primary-2: #0d9488;
+  --neo-primary-dark: #115e59;
+  --neo-accent: #10b981;
+  --neo-indigo: #4f46e5;
+  --neo-amber: #d97706;
+  --neo-danger: #dc2626;
+  --neo-glow: rgba(15, 118, 110, 0.24);
+  --neo-radius-xl: 22px;
+  --neo-radius-lg: 16px;
+  --neo-radius-md: 12px;
+  --neo-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --neo-shadow-md: 0 12px 30px -10px rgba(15, 23, 42, 0.10), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+  --neo-shadow-lg: 0 22px 48px -16px rgba(15, 23, 42, 0.18);
+  --neo-dock-h: 68px;
+}
+
+body.theme-dark {
+  --neo-bg: #0b1220;
+  --neo-surface: #111a2e;
+  --neo-surface-2: #17233b;
+  --neo-ink: #f1f5f9;
+  --neo-muted: #94a3b8;
+  --neo-border: rgba(148, 163, 184, 0.16);
+  --neo-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --neo-shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.48);
+}
+
+body.theme-contrast {
+  --neo-bg: #ffffff;
+  --neo-surface: #ffffff;
+  --neo-surface-2: #f1f5f9;
+  --neo-ink: #020617;
+  --neo-muted: #334155;
+  --neo-border: rgba(2, 6, 23, 0.22);
+}
+
+/* Global Canvas Reset */
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  background: var(--neo-bg) !important;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(13, 148, 136, 0.09) 0%, transparent 38%),
+    radial-gradient(circle at 100% 0%, rgba(79, 70, 229, 0.07) 0%, transparent 36%) !important;
+  background-attachment: fixed !important;
+  color: var(--neo-ink) !important;
+  font-variant-numeric: tabular-nums;
+  overflow-x: hidden;
+}
+
+/* Hide legacy noisy swipe hint bar */
+.swipe-hint-bar {
+  display: none !important;
+}
+
+/* ==========================================================================
+   1. MODERN COMPACT TOP APP BAR
+   ========================================================================== */
+.workspace-nav {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 120 !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-bottom: 1px solid var(--neo-border) !important;
+  box-shadow: 0 4px 20px -10px rgba(15, 23, 42, 0.12) !important;
+  padding: 0 !important;
+}
+
+body.theme-dark .workspace-nav {
+  background: rgba(11, 18, 32, 0.88) !important;
+}
+
+.workspace-nav::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #0f766e, #10b981, #4f46e5);
+  opacity: 0.85;
+}
+
+.workspace-nav-inner {
+  min-height: 58px !important;
+  padding: 8px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  max-width: 1520px;
+  margin: 0 auto;
+}
+
+.ws-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto;
+}
+
+.ws-logo-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #0f766e 0%, #064e3b 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(94, 234, 212, 0.35) !important;
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.28) !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.ws-brand-title {
+  color: var(--neo-ink) !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+
+.ws-brand-sub {
+  color: var(--neo-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ws-live-dot {
+  background: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Header Action Pills (u33-top-actions & theme button) */
+.u33-top-actions,
+.neo-header-tools {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.u33-top-btn,
+#themeCycleBtn {
+  height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 11px !important;
+  border: 1px solid var(--neo-border) !important;
+  background: var(--neo-surface-2) !important;
+  color: var(--neo-ink) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease !important;
+  white-space: nowrap !important;
+}
+
+.u33-top-btn:hover,
+#themeCycleBtn:hover {
+  background: var(--neo-surface) !important;
+  box-shadow: var(--neo-shadow-sm) !important;
+  transform: translateY(-1px);
+}
+
+.u33-top-btn.gold,
+.u33-top-btn.demo-btn {
+  background: linear-gradient(135deg, #0f766e 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.28) !important;
+}
+
+/* ==========================================================================
+   2. DESKTOP FLOATING SIDEBAR RAIL (Clean Modern Slate)
+   ========================================================================== */
+.left-sidebar-drawer {
+  background: var(--neo-surface) !important;
+  border-right: 1px solid var(--neo-border) !important;
+  box-shadow: 8px 0 32px -12px rgba(15, 23, 42, 0.12) !important;
+  color: var(--neo-ink) !important;
+}
+
+.left-drawer-head {
+  border-bottom: 1px solid var(--neo-border) !important;
+  background: transparent !important;
+}
+
+#drawerBusinessTitle {
+  color: var(--neo-ink) !important;
+}
+
+.left-nav-list {
+  padding: 10px 8px !important;
+  gap: 6px !important;
+}
+
+.ws-tab-btn {
+  color: var(--neo-muted) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 13px !important;
+  font-weight: 700 !important;
+  transition: all 0.18s ease !important;
+}
+
+.ws-tab-btn:hover {
+  background: var(--neo-surface-2) !important;
+  color: var(--neo-ink) !important;
+}
+
+.ws-tab-btn.active {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px -6px rgba(15, 118, 110, 0.45) !important;
+}
+
+.ws-tab-btn.active svg {
+  stroke: #ffffff !important;
+}
+
+.left-drawer-foot {
+  border-top: 1px solid var(--neo-border) !important;
+  background: var(--neo-surface-2) !important;
+}
+
+.trial-banner-pill {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%) !important;
+  color: #92400e !important;
+  border: 1px solid rgba(217, 119, 6, 0.25) !important;
+  border-radius: 12px !important;
+  font-weight: 800 !important;
+}
+
+/* ==========================================================================
+   3. WORKSPACE CARDS, BENTO FORMS & TOUCH-FRIENDLY CONTROLS
+   ========================================================================== */
+.app#editorWorkspace {
+  max-width: 1520px !important;
+  margin: 0 auto !important;
+  padding: 18px 18px 96px !important;
+  gap: 20px !important;
+}
+
+aside.controls#editorControlsPanel {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Every form group becomes a crisp Bento Card */
+.editor-card-group,
+.sw-card,
+.settings-card,
+.pro-card,
+.gst-panel-card,
+.setup-wizard-card {
+  background: var(--neo-surface) !important;
+  border: 1px solid var(--neo-border) !important;
+  border-radius: var(--neo-radius-xl) !important;
+  box-shadow: var(--neo-shadow-md) !important;
+  padding: 18px !important;
+  color: var(--neo-ink) !important;
+}
+
+.editor-card-group h2,
+.sw-card h2,
+.sw-card h3,
+.section-title {
+  color: var(--neo-ink) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+
+/* Modern Inputs & Selects */
+.field label {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--neo-muted) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 5px !important;
+  display: block;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="tel"],
+input[type="date"],
+input[type="email"],
+select,
+textarea {
+  background: var(--neo-surface-2) !important;
+  color: var(--neo-ink) !important;
+  border: 1.5px solid var(--neo-border) !important;
+  border-radius: var(--neo-radius-md) !important;
+  padding: 11px 13px !important;
+  font-family: inherit !important;
+  font-weight: 600 !important;
+  min-height: 44px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  background: var(--neo-surface) !important;
+  border-color: var(--neo-primary-2) !important;
+  box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.15) !important;
+}
+
+/* Tactile Modern Buttons */
+.btn {
+  border-radius: 13px !important;
+  font-family: inherit !important;
+  font-weight: 700 !important;
+  min-height: 44px;
+  padding: 10px 16px !important;
+  transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.15s ease !important;
+  cursor: pointer;
+}
+
+.btn:active {
+  transform: scale(0.97) !important;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 8px 20px -6px rgba(15, 118, 110, 0.45) !important;
+}
+
+.btn-secondary {
+  background: var(--neo-surface-2) !important;
+  color: var(--neo-ink) !important;
+  border: 1px solid var(--neo-border) !important;
+}
+
+.btn-whatsapp {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.42) !important;
+}
+
+.btn-outline {
+  background: transparent !important;
+  color: var(--neo-primary) !important;
+  border: 1.5px solid var(--neo-primary) !important;
+}
+
+.btn-sheet-sync {
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.4) !important;
+}
+
+.mini-btn {
+  border-radius: 10px !important;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  background: rgba(15, 118, 110, 0.12) !important;
+  color: var(--neo-primary) !important;
+  border: 1px solid rgba(15, 118, 110, 0.24) !important;
+  font-weight: 800 !important;
+}
+
+/* Item Editor Rows — Clean Mobile-Friendly Cards */
+#itemEditors .item-row,
+#itemEditors .item-editor-card,
+#itemEditors > div {
+  background: var(--neo-surface-2) !important;
+  border: 1px solid var(--neo-border) !important;
+  border-radius: 14px !important;
+  padding: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+/* Collapsible Bulk Paste Drawer */
+.neo-collapse-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--neo-surface-2);
+  border: 1px dashed var(--neo-border);
+  color: var(--neo-ink);
+  border-radius: 13px;
+  padding: 11px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.neo-collapse-toggle span.neo-chev {
+  transition: transform 0.2s ease;
+  font-size: 14px;
+  color: var(--neo-muted);
+}
+
+.neo-collapse-toggle.open span.neo-chev {
+  transform: rotate(180deg);
+}
+
+/* ==========================================================================
+   4. KHATA SUMMARY, BENTO KPIs & SETTINGS TABS
+   ========================================================================== */
+.summary-workspace,
+.settings-workspace {
+  max-width: 1340px !important;
+  margin: 0 auto !important;
+  padding: 18px 18px 104px !important;
+}
+
+.kpi-strip {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin: 14px 0 !important;
+}
+
+.kpi-strip > div,
+.kpi-card {
+  background: var(--neo-surface) !important;
+  border: 1px solid var(--neo-border) !important;
+  border-radius: 18px !important;
+  padding: 16px !important;
+  box-shadow: var(--neo-shadow-sm) !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-strip > div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #0f766e, #10b981);
+}
+
+.kpi-strip > div:nth-child(2)::before {
+  background: linear-gradient(90deg, #16a34a, #34d399);
+}
+
+.kpi-strip > div:nth-child(3)::before {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.kpi-strip > div:nth-child(4)::before {
+  background: linear-gradient(90deg, #4f46e5, #818cf8);
+}
+
+/* Horizontal Snap Pills for Filter & Settings Subtabs */
+.sw-quick-pills,
+.settings-subtabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 8px !important;
+  padding: 4px 2px 8px !important;
+}
+
+.sw-quick-pills::-webkit-scrollbar,
+.settings-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sw-quick-pills button,
+.set-subtab-btn {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+  padding: 9px 15px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--neo-border) !important;
+  background: var(--neo-surface) !important;
+  color: var(--neo-muted) !important;
+}
+
+.sw-quick-pills button.active,
+.set-subtab-btn.active {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 16px -4px rgba(15, 118, 110, 0.42) !important;
+}
+
+.ledger-table-wrap {
+  border-radius: 16px !important;
+  border: 1px solid var(--neo-border) !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  background: var(--neo-surface) !important;
+}
+
+.ledger-tbl thead th {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  padding: 13px 12px !important;
+}
+
+.ledger-tbl tbody td {
+  padding: 12px !important;
+  border-bottom: 1px solid var(--neo-border) !important;
+  color: var(--neo-ink) !important;
+}
+
+/* ==========================================================================
+   5. MOBILE SPLIT EDITOR/PREVIEW BAR + NATIVE BOTTOM DOCK
+   ========================================================================== */
+#neoMobileSplitBar {
+  display: none;
+}
+
+#neoBottomDock {
+  display: none;
+}
+
+/* Desktop Split Workspace Optimization */
+@media (min-width: 961px) {
+  .app#editorWorkspace {
+    display: grid !important;
+    grid-template-columns: minmax(400px, 460px) minmax(0, 1fr) !important;
+    align-items: start !important;
+  }
+
+  main.preview-wrap#pagesContainer {
+    position: sticky;
+    top: 74px;
+    background: var(--neo-surface-2);
+    border: 1px solid var(--neo-border);
+    border-radius: var(--neo-radius-xl);
+    padding: 20px !important;
+    min-height: 78vh;
+  }
+}
+
+/* ==========================================================================
+   6. MOBILE-FIRST BREAKPOINT (<= 960px) — NATIVE APP EXPERIENCE
+   ========================================================================== */
+@media (max-width: 960px) {
+  /* Hide desktop sidebar rail by default; still accessible if opened manually */
+  .left-sidebar-drawer:not(.open) {
+    transform: translateX(-110%) !important;
+    pointer-events: none !important;
+  }
+
+  body,
+  .app#editorWorkspace,
+  .summary-workspace,
+  .settings-workspace {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    margin-left: 0 !important;
+  }
+
+  /* Prevent iOS/Android auto-zoom on form focus */
+  input[type="text"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="email"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .two {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .workspace-nav-inner {
+    padding: 8px 12px !important;
+    min-height: 54px !important;
+  }
+
+  .ws-brand-title {
+    font-size: 14px !important;
+    max-width: 135px !important;
+  }
+
+  .ws-brand-sub {
+    font-size: 10px !important;
+  }
+
+  /* Compact header buttons on mobile */
+  .u33-top-btn span.u33-btn-lbl {
+    display: none;
+  }
+
+  .u33-top-btn,
+  #themeCycleBtn {
+    padding: 0 9px !important;
+    height: 34px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* Sticky Mobile Split Switcher (Edit Bill <-> Live Preview) */
+  #neoMobileSplitBar {
+    display: flex;
+    position: sticky;
+    top: 55px;
+    z-index: 105;
+    margin: 10px 12px 2px;
+    padding: 5px;
+    background: var(--neo-surface);
+    border: 1px solid var(--neo-border);
+    border-radius: 16px;
+    box-shadow: var(--neo-shadow-md);
+    gap: 6px;
+  }
+
+  #neoMobileSplitBar[hidden] {
+    display: none !important;
+  }
+
+  .neo-split-btn {
+    flex: 1 1 50%;
+    border: none;
+    background: transparent;
+    color: var(--neo-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 10px 12px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .neo-split-btn.active {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px -4px rgba(15, 118, 110, 0.45);
+  }
+
+  .neo-split-pill {
+    background: rgba(255, 255, 255, 0.22);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .neo-split-btn:not(.active) .neo-split-pill {
+    background: var(--neo-surface-2);
+    color: var(--neo-primary);
+  }
+
+  /* Mobile Editor Mode Switching */
+  .app#editorWorkspace {
+    display: block !important;
+    padding-top: 10px !important;
+    padding-bottom: 148px !important;
+  }
+
+  body.neo-mob-mode-edit #editorWorkspace #pagesContainer {
+    display: none !important;
+  }
+
+  body.neo-mob-mode-preview #editorWorkspace #editorControlsPanel {
+    display: none !important;
+  }
+
+  body.neo-mob-mode-preview #editorWorkspace #pagesContainer {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 4px 120px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Mobile Quick Action Bar inside Preview Mode */
+  #neoPreviewQuickBar {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 10px;
+    background: var(--neo-surface);
+    border: 1px solid var(--neo-border);
+    border-radius: 16px;
+    box-shadow: var(--neo-shadow-sm);
+    flex-wrap: wrap;
+  }
+
+  #neoPreviewQuickBar button {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 40px;
+    font-size: 12px !important;
+    padding: 8px 10px !important;
+  }
+
+  /* 2x2 Bento KPI Grid on Mobile */
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .kpi-strip > div {
+    padding: 13px !important;
+  }
+
+  /* Native Frosted Bottom Dock Navigation */
+  #neoBottomDock {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 160;
+    height: var(--neo-dock-h);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--neo-border);
+    border-radius: 22px;
+    box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.22);
+    padding: 6px;
+    gap: 4px;
+    transition: transform 0.22s ease, opacity 0.2s ease;
+  }
+
+  body.theme-dark #neoBottomDock {
+    background: rgba(15, 23, 42, 0.92);
+    border-color: rgba(148, 163, 184, 0.2);
+  }
+
+  body.neo-kb-open #neoBottomDock,
+  body.neo-kb-open #u33FloatingHud {
+    transform: translateY(140%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .neo-dock-btn {
+    border: none;
+    background: transparent;
+    color: var(--neo-muted);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    padding: 4px 2px;
+  }
+
+  .neo-dock-btn svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+  }
+
+  .neo-dock-btn.active {
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(16, 185, 129, 0.14));
+    color: var(--neo-primary);
+  }
+
+  body.theme-dark .neo-dock-btn.active {
+    background: rgba(16, 185, 129, 0.18);
+    color: #5eead4;
+  }
+
+  /* Reposition v33 Floating Bill HUD cleanly ABOVE the bottom dock */
+  #u33FloatingHud {
+    bottom: calc(var(--neo-dock-h) + 18px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 8px 12px !important;
+    border-radius: 16px !important;
+    background: rgba(15, 23, 42, 0.93) !important;
+    border: 1px solid rgba(94, 234, 212, 0.26) !important;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28) !important;
+  }
+}
+
+/* Desktop preview quick bar hidden */
+@media (min-width: 961px) {
+  #neoPreviewQuickBar {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   7. PURE-WHITE PRINT & 3x HD PNG EXPORT ISOLATION (CRITICAL)
+   ========================================================================== */
+.page,
+.memo-sheet,
+.gst-invoice-sheet {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+@media print {
+  #neoBottomDock,
+  #neoMobileSplitBar,
+  #neoPreviewQuickBar,
+  #u33FloatingHud,
+  .workspace-nav,
+  .left-sidebar-drawer,
+  #editorControlsPanel {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+  #editorWorkspace #pagesContainer {
+    display: block !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+}

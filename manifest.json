@@ -1,21 +1,16 @@
 {
-  "name": "Cash Memo Studio",
-  "short_name": "CashMemo",
-  "start_url": "./",
-  "scope": "./",
+  "name": "Cash Memo Studio NEO",
+  "short_name": "MemoStudio",
+  "description": "Mobile-First Commercial Cash Memo, GST Tax Invoice & Khata Billing Studio",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#eef2f7",
-  "theme_color": "#081b33",
+  "background_color": "#0f172a",
+  "theme_color": "#0f766e",
+  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27192%27%20height=%27192%27%20viewBox=%270%200%20192%20192%27%3E%3Crect%20width=%27192%27%20height=%27192%27%20rx=%2736%27%20fill=%27%23081b33%27/%3E%3Crect%20x=%2724%27%20y=%2724%27%20width=%27144%27%20height=%27144%27%20rx=%2726%27%20fill=%27%23c59b27%27/%3E%3Ctext%20x=%2796%27%20y=%27118%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%2766%27%20font-weight=%27bold%27%20fill=%27%23081b33%27%3ECM%3C/text%3E%3C/svg%3E",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27512%27%20height=%27512%27%20viewBox=%270%200%20512%27%20viewBox=%270%200%20512%20512%27%3E%3Crect%20width=%27512%27%20height=%27512%27%20rx=%2796%27%20fill=%27%23081b33%27/%3E%3Crect%20x=%2764%27%20y=%2764%27%20width=%27384%27%20height=%27384%27%20rx=%2772%27%20fill=%27%23c59b27%27/%3E%3Ctext%20x=%27256%27%20y=%27312%27%20text-anchor=%27middle%27%20font-family=%27Arial,sans-serif%27%20font-size=%27176%27%20font-weight=%27bold%27%20fill=%27%23081b33%27%3ECM%3C/text%3E%3C/svg%3E",
-      "sizes": "512x512",
+      "src": "./logo.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
