@@ -46,14 +46,25 @@
 
   function getNextDocNo(mode) {
     var m = mode || CMS.state.docMode;
-    var list = Object.values(CMS.state.memos).filter(function (rec) {
-      if (!rec || !rec.memoNo) return false;
-      var rm = rec.docType || (/^GST[-_]/i.test(rec.memoNo) ? 'gst' : (/^QUO[-_]/i.test(rec.memoNo) ? 'quotation' : 'cash_memo'));
-      return rm === m;
-    }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
-    var cand = list.length ? incrementNo(String(list[0].memoNo).trim()) : defaultDocNo(m);
+    var bestNo = '', bestNum = -1;
+    Object.values(CMS.state.memos).forEach(function (rec) {
+      if (!rec || !rec.memoNo) return;
+      if (CMS.getDocType(rec) !== m) return;
+      var no = String(rec.memoNo).trim();
+      var match = no.match(/(\d+)$/);
+      var num = match ? Number(match[1]) : 0;
+      if (num > bestNum || (num === bestNum && no > bestNo)) { bestNum = num; bestNo = no; }
+    });
+    Object.keys(CMS.state.deletedTombstones || {}).forEach(function (no) {
+      var rm = /^GST[-_]/i.test(no) ? 'gst' : (/^QUO[-_]/i.test(no) ? 'quotation' : 'cash_memo');
+      if (rm !== m) return;
+      var match = no.match(/(\d+)$/);
+      var num = match ? Number(match[1]) : 0;
+      if (num > bestNum) { bestNum = num; bestNo = no; }
+    });
+    var cand = bestNo ? incrementNo(bestNo) : defaultDocNo(m);
     var guard = 0;
-    while (CMS.state.memos[cand] && guard++ < 500) cand = incrementNo(cand);
+    while ((CMS.state.memos[cand] || CMS.state.deletedTombstones[cand]) && guard++ < 500) cand = incrementNo(cand);
     return cand;
   }
 
@@ -73,14 +84,15 @@
     var isGst = CMS.state.docMode === 'gst';
     var gstRatePct = isGst ? Math.max(0, Number(CMS.state.gstBillMeta.gstRate) || 0) : 0;
     var gstTaxType = CMS.state.gstBillMeta.taxMode || 'cgst_sgst';
-    var totalGstAmount = isGst ? (taxableAmount * gstRatePct / 100) : 0;
-    var cgstAmount = (isGst && gstTaxType !== 'igst') ? totalGstAmount / 2 : 0;
-    var sgstAmount = (isGst && gstTaxType !== 'igst') ? totalGstAmount / 2 : 0;
-    var igstAmount = (isGst && gstTaxType === 'igst') ? totalGstAmount : 0;
+    var cgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
+    var sgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
+    var igstAmount = (isGst && gstTaxType === 'igst') ? CMS.round2(taxableAmount * gstRatePct / 100) : 0;
+    var totalGstAmount = isGst ? CMS.round2(gstTaxType === 'igst' ? igstAmount : (cgstAmount + sgstAmount)) : 0;
 
-    var rawNet = Math.max(0, taxableAmount + totalGstAmount);
+    var rawNet = CMS.round2(Math.max(0, taxableAmount + totalGstAmount));
     var netTotal = isGst ? Math.round(rawNet) : rawNet;
-    var roundOff = isGst ? (netTotal - rawNet) : 0;
+    var roundOff = isGst ? CMS.round2(netTotal - rawNet) : 0;
+    if (Math.abs(roundOff) < 0.005) roundOff = 0;
 
     var status = $('paymentStatus').value;
     var advanceVal = Math.max(0, Number($('advanceAmount').value) || 0);
@@ -122,7 +134,7 @@
       }
       return CMS.generateQrDataUrl('upi://pay?' + gParts.join('&'));
     }
-    if (CMS.state.customQr) return CMS.state.customQr;
+    if (CMS.state.customQr && CMS.isSafeImageDataUrl(CMS.state.customQr)) return CMS.state.customQr;
     var upi = (CMS.state.profile.upiId || '').trim();
     if (!upi) return '';
     var cleanNo = ($('memoNo').value.trim() || 'MEMO').replace(/[^a-zA-Z0-9-]/g, '');
@@ -183,6 +195,8 @@
               if (rEl) rEl.value = CMS.state.items[i].rate;
               var hEl = card.querySelector('input[data-f="hsn"]');
               if (hEl && catHit.hsn) hEl.value = catHit.hsn;
+              var uEl = card.querySelector('input[data-f="unit"]');
+              if (uEl && catHit.unit) uEl.value = catHit.unit;
             }
           }
           else if (f === 'hsn') CMS.state.items[i].hsn = inp.value.trim();
@@ -329,10 +343,27 @@
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
           '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
           termsHtml + payHtml + sealHtml +
-          '<div class="signature"><div class="signature-image">' + (CMS.state.signature ? '<img src="' + CMS.state.signature + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' +
+          '<div class="signature"><div class="signature-image">' + (CMS.isSafeImageDataUrl(CMS.state.signature) ? '<img src="' + CMS.state.signature + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' +
           '<div class="footer">' + CMS.esc(p.footerText || 'Thank you for your business!') + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
     }).join('');
+  }
+
+  function paginateSimpleItems(items, perPage) {
+    if (!items.length) return [{ items: [], slotsUsed: 0 }];
+    var pages = [], cur = [], used = 0;
+    items.forEach(function (it) {
+      var len = String(it.description || '').length;
+      var slots = len > 72 ? 3 : (len > 36 ? 2 : 1);
+      if (used + slots > perPage && cur.length) {
+        pages.push({ items: cur, slotsUsed: used });
+        cur = []; used = 0;
+      }
+      cur.push({ item: it, slots: slots });
+      used += slots;
+    });
+    if (cur.length) pages.push({ items: cur, slotsUsed: used });
+    return pages;
   }
 
   function renderGstSheet(calc) {
@@ -342,85 +373,137 @@
     var supPan = g.supplierPan || CMS.extractPanFromGstin(g.supplierGstin);
     var buyPan = m.buyerPan || CMS.extractPanFromGstin(m.buyerGstin);
     var buyState = m.buyerState || CMS.extractStateFromGstin(m.buyerGstin) || g.supplierState;
-    var totalQty = 0;
+    var qrSrc = calc.status !== 'paid' ? getUpiQrUrl(calc.balanceDue, true) : '';
+    var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
+    var safeSig = CMS.isSafeImageDataUrl(CMS.state.signature) ? CMS.state.signature : '';
 
-    var rowsHtml = calc.activeItems.map(function (it, idx) {
-      var q = Number(it.qty) || 0, r = Number(it.rate) || 0;
-      totalQty += q;
-      return '<tr class="gst-item-row"><td style="text-align:center">' + (idx + 1) + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td>' +
-        '<td style="text-align:center">' + CMS.esc(it.unit || g.defaultUnit || 'PCS') + '</td>' +
-        '<td style="text-align:center">' + CMS.esc(it.hsn || g.defaultHsn || '') + '</td>' +
-        '<td style="text-align:right">' + CMS.money(q, 2) + '</td>' +
-        '<td style="text-align:right">' + CMS.money(r) + '</td>' +
-        '<td style="text-align:right">' + CMS.money(q * r) + '</td></tr>';
-    }).join('');
-    for (var f = 0; f < Math.max(0, 12 - calc.activeItems.length); f++) rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    var pages = paginateSimpleItems(calc.activeItems, 12);
+    var totalPages = pages.length;
+    var runningSr = 0, totalQtyAll = 0;
+    calc.activeItems.forEach(function (it) { totalQtyAll += Math.max(0, Number(it.qty) || 0); });
+
+    $('itemCountBadge').textContent = calc.activeItems.length + ' items • GST' + (totalPages > 1 ? ' • ' + totalPages + 'p' : '');
 
     var taxHtml = calc.gstTaxType === 'igst'
       ? '<div class="gst-tax-row"><span>IGST ' + calc.gstRatePct + '%</span><span>' + CMS.money(calc.igstAmount) + '</span></div>'
       : '<div class="gst-tax-row"><span>CGST ' + (calc.gstRatePct / 2) + '%</span><span>' + CMS.money(calc.cgstAmount) + '</span></div>' +
         '<div class="gst-tax-row"><span>SGST ' + (calc.gstRatePct / 2) + '%</span><span>' + CMS.money(calc.sgstAmount) + '</span></div>';
-    var qrSrc = calc.status !== 'paid' ? getUpiQrUrl(calc.balanceDue, true) : '';
-    var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
 
-    $('itemCountBadge').textContent = calc.activeItems.length + ' items • GST';
+    var partialRows = calc.isPartial
+      ? '<div class="gst-tax-row"><span>Received</span><span>- ' + CMS.money(calc.advanceVal) + '</span></div>' +
+        '<div class="gst-tax-row" style="font-weight:800"><span>' + (calc.isOverpaid ? 'Jama Credit' : 'Balance Due') + '</span><span>₹ ' + CMS.money(calc.isOverpaid ? calc.jamaCredit : calc.balanceDue) + '</span></div>'
+      : '';
 
-    return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet">' +
-      '<div>' +
-        '<div class="gst-top-header"><div class="gst-co-name">' + CMS.esc(supName) + '</div><div class="gst-co-addr">' + CMS.esc(supAddr) + '</div>' +
-          (g.supplierGstin ? '<div class="gst-co-gst-line">GSTIN : ' + CMS.esc(g.supplierGstin) + '</div>' : '') + '</div>' +
-        '<div class="gst-title-bar"><span>' + CMS.esc(g.jurisdiction || '') + '</span><span class="gst-title-main">Tax Invoice</span><span style="text-align:right">' + CMS.esc(m.copyLabel) + '</span></div>' +
-        '<div class="gst-party-meta-grid">' +
-          '<div class="gst-receiver-cell"><div><div class="gst-receiver-head">Details of Receiver (Billed To)</div>' +
-            '<div style="font-weight:800;font-size:11.5px">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div>' +
-            '<div style="font-size:10px;white-space:pre-line">' + CMS.esc([$('location').value.trim(), $('clientMobile').value.trim() ? 'Mobile: ' + $('clientMobile').value.trim() : ''].filter(Boolean).join('\n')) + '</div></div>' +
-            '<div style="margin-top:5px"><div><strong>GSTIN:</strong> ' + CMS.esc(m.buyerGstin) + '</div><div><strong>STATE:</strong> ' + CMS.esc(buyState) + '</div>' + (buyPan ? '<div><strong>PAN:</strong> ' + CMS.esc(buyPan) + '</div>' : '') + '</div></div>' +
-          '<div class="gst-invoice-meta-cell">' +
-            '<div class="gst-meta-line"><span>Invoice No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div>' +
-            '<div class="gst-meta-line"><span>Invoice Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div>' +
-            '<div class="gst-meta-line"><span>Vehicle No</span><span>: ' + CMS.esc(m.vehicleNo) + '</span></div>' +
-            '<div class="gst-meta-line"><span>Transporter</span><span>: ' + CMS.esc(m.transporter) + '</span></div>' +
-            '<div class="gst-meta-line"><span>Broker</span><span>: ' + CMS.esc(m.brokerName) + '</span></div>' +
-            '<div class="gst-meta-line"><span>e-Way Bill</span><span>: ' + CMS.esc(m.ewayBillNo) + '</span></div>' +
-          '</div></div>' +
-      '</div>' +
-      '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:42px">Sr.</th><th>Description of Goods &amp; Services</th><th style="width:50px">Unit</th><th style="width:76px">HSN/SAC</th><th style="width:70px">Qty</th><th style="width:82px">Rate</th><th style="width:94px">Amount</th></tr></thead><tbody>' +
-        rowsHtml + '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Total</td><td style="text-align:right">' + CMS.money(totalQty, 2) + '</td><td></td><td style="text-align:right">' + CMS.money(calc.itemsSubtotal) + '</td></tr></tbody></table></div>' +
-      '<div>' +
-        '<div class="gst-bottom-grid"><div class="gst-bottom-left">' +
-          '<div class="gst-sub-block"><div class="gst-block-head">Supplier Details</div><div class="gst-kv-row"><span>GSTIN</span><span>: ' + CMS.esc(g.supplierGstin) + '</span></div><div class="gst-kv-row"><span>State</span><span>: ' + CMS.esc(g.supplierState) + '</span></div>' + (supPan ? '<div class="gst-kv-row"><span>PAN</span><span>: ' + CMS.esc(supPan) + '</span></div>' : '') + '</div>' +
-          '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div>' + (g.gstUpiId ? '<div class="gst-kv-row"><span>UPI ID</span><span>: ' + CMS.esc(g.gstUpiId) + '</span></div>' : '') + '</div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>' : '') + '</div></div>' +
-          '<div class="gst-sub-block" style="font-weight:800">In Words: ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' +
-          '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700"><span>Credit Days: ' + CMS.esc(g.creditDays || '0') + '</span><span>Terms: ' + CMS.esc(g.paymentTerms || '') + '</span></div>' +
-        '</div><div class="gst-bottom-right"><div>' +
-          '<div class="gst-tax-row"><span>Amount</span><span>' + CMS.money(calc.itemsSubtotal) + '</span></div>' +
-          '<div class="gst-tax-row"><span>Freight</span><span>' + CMS.money(calc.freightVal) + '</span></div>' +
-          (calc.appliedDiscount > 0 ? '<div class="gst-tax-row"><span>Discount</span><span>-' + CMS.money(calc.appliedDiscount) + '</span></div>' : '') +
-          '<div class="gst-tax-row"><span>Taxable</span><span>' + CMS.money(calc.taxableAmount) + '</span></div>' +
-          taxHtml +
-          '<div class="gst-tax-row"><span>Round Off</span><span>' + CMS.money(calc.roundOff) + '</span></div>' +
-        '</div><div class="gst-bill-final-row"><span>Bill Amount</span><span>₹ ' + CMS.money(calc.netTotal) + '</span></div></div></div>' +
-        '<div class="gst-terms-sign-row"><div class="gst-terms-box">' + termsLines + '</div><div class="gst-auth-box"><div style="font-weight:800">For ' + CMS.esc(supName) + '</div>' + (CMS.state.signature ? '<img class="gst-auth-sig-img" src="' + CMS.state.signature + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div></div>' +
-        '<div class="gst-cert-bar">Certified that the particulars given above are true and correct.</div>' +
-      '</div></section></div>';
+    return pages.map(function (pg, pIdx) {
+      var isLast = pIdx === totalPages - 1;
+      var pNum = pIdx + 1;
+      var pageQty = 0, pageSub = 0;
+      var rowsHtml = pg.items.map(function (entry) {
+        runningSr++;
+        var it = entry.item;
+        var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
+        pageQty += q; pageSub += (q * r);
+        return '<tr class="gst-item-row"><td style="text-align:center">' + runningSr + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td>' +
+          '<td style="text-align:center">' + CMS.esc(it.unit || g.defaultUnit || 'PCS') + '</td>' +
+          '<td style="text-align:center">' + CMS.esc(it.hsn || g.defaultHsn || '') + '</td>' +
+          '<td style="text-align:right">' + CMS.money(q, 2) + '</td>' +
+          '<td style="text-align:right">' + CMS.money(r) + '</td>' +
+          '<td style="text-align:right">' + CMS.money(q * r) + '</td></tr>';
+      }).join('');
+      for (var f = 0; f < Math.max(0, 12 - pg.slotsUsed); f++) rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+
+      var footerBlock = isLast
+        ? '<div>' +
+            '<div class="gst-bottom-grid"><div class="gst-bottom-left">' +
+              '<div class="gst-sub-block"><div class="gst-block-head">Supplier Details</div><div class="gst-kv-row"><span>GSTIN</span><span>: ' + CMS.esc(g.supplierGstin) + '</span></div><div class="gst-kv-row"><span>State</span><span>: ' + CMS.esc(g.supplierState) + '</span></div>' + (supPan ? '<div class="gst-kv-row"><span>PAN</span><span>: ' + CMS.esc(supPan) + '</span></div>' : '') + '</div>' +
+              '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div>' + (g.gstUpiId ? '<div class="gst-kv-row"><span>UPI ID</span><span>: ' + CMS.esc(g.gstUpiId) + '</span></div>' : '') + '</div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>' : '') + '</div></div>' +
+              '<div class="gst-sub-block" style="font-weight:800">In Words: ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' +
+              '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700"><span>Credit Days: ' + CMS.esc(g.creditDays || '0') + '</span><span>Terms: ' + CMS.esc(g.paymentTerms || '') + '</span></div>' +
+            '</div><div class="gst-bottom-right"><div>' +
+              '<div class="gst-tax-row"><span>Amount</span><span>' + CMS.money(calc.itemsSubtotal) + '</span></div>' +
+              '<div class="gst-tax-row"><span>Freight</span><span>' + CMS.money(calc.freightVal) + '</span></div>' +
+              (calc.appliedDiscount > 0 ? '<div class="gst-tax-row"><span>Discount</span><span>-' + CMS.money(calc.appliedDiscount) + '</span></div>' : '') +
+              '<div class="gst-tax-row"><span>Taxable</span><span>' + CMS.money(calc.taxableAmount) + '</span></div>' +
+              taxHtml +
+              '<div class="gst-tax-row"><span>Round Off</span><span>' + (calc.roundOff > 0 ? '+' : '') + CMS.money(calc.roundOff) + '</span></div>' +
+              partialRows +
+            '</div><div class="gst-bill-final-row"><span>Bill Amount</span><span>₹ ' + CMS.money(calc.netTotal) + '</span></div></div></div>' +
+            '<div class="gst-terms-sign-row"><div class="gst-terms-box">' + termsLines + '</div><div class="gst-auth-box"><div style="font-weight:800">For ' + CMS.esc(supName) + '</div>' + (safeSig ? '<img class="gst-auth-sig-img" src="' + safeSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div></div>' +
+            '<div class="gst-cert-bar">Certified that the particulars given above are true and correct.</div>' +
+          '</div>'
+        : '<div class="gst-cert-bar" style="border:1.5px solid #1e293b;border-top:0;padding:8px">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — Page ' + pNum + ' Subtotal: ₹ ' + CMS.money(pageSub) + '</div>';
+
+      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
+        '<div>' +
+          '<div class="gst-top-header"><div class="gst-co-name">' + CMS.esc(supName) + '</div><div class="gst-co-addr">' + CMS.esc(supAddr) + '</div>' +
+            (g.supplierGstin ? '<div class="gst-co-gst-line">GSTIN : ' + CMS.esc(g.supplierGstin) + '</div>' : '') + '</div>' +
+          '<div class="gst-title-bar"><span>' + CMS.esc(g.jurisdiction || '') + '</span><span class="gst-title-main">Tax Invoice</span><span style="text-align:right">' + CMS.esc(m.copyLabel) + (totalPages > 1 ? ' (P' + pNum + '/' + totalPages + ')' : '') + '</span></div>' +
+          '<div class="gst-party-meta-grid">' +
+            '<div class="gst-receiver-cell"><div><div class="gst-receiver-head">Details of Receiver (Billed To)</div>' +
+              '<div style="font-weight:800;font-size:11.5px">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div>' +
+              '<div style="font-size:10px;white-space:pre-line">' + CMS.esc([$('location').value.trim(), $('clientMobile').value.trim() ? 'Mobile: ' + $('clientMobile').value.trim() : ''].filter(Boolean).join('\n')) + '</div></div>' +
+              '<div style="margin-top:5px"><div><strong>GSTIN:</strong> ' + CMS.esc(m.buyerGstin) + '</div><div><strong>STATE:</strong> ' + CMS.esc(buyState) + '</div>' + (buyPan ? '<div><strong>PAN:</strong> ' + CMS.esc(buyPan) + '</div>' : '') + '</div></div>' +
+            '<div class="gst-invoice-meta-cell">' +
+              '<div class="gst-meta-line"><span>Invoice No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span>Invoice Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span>Vehicle No</span><span>: ' + CMS.esc(m.vehicleNo) + '</span></div>' +
+              '<div class="gst-meta-line"><span>Transporter</span><span>: ' + CMS.esc(m.transporter) + '</span></div>' +
+              '<div class="gst-meta-line"><span>Broker</span><span>: ' + CMS.esc(m.brokerName) + '</span></div>' +
+              '<div class="gst-meta-line"><span>e-Way Bill</span><span>: ' + CMS.esc(m.ewayBillNo) + '</span></div>' +
+            '</div></div>' +
+        '</div>' +
+        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:42px">Sr.</th><th>Description of Goods &amp; Services</th><th style="width:50px">Unit</th><th style="width:76px">HSN/SAC</th><th style="width:70px">Qty</th><th style="width:82px">Rate</th><th style="width:94px">Amount</th></tr></thead><tbody>' +
+          rowsHtml + '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">' + (isLast ? 'Total' : 'Page ' + pNum + ' Total') + '</td><td style="text-align:right">' + CMS.money(isLast ? totalQtyAll : pageQty, 2) + '</td><td></td><td style="text-align:right">' + CMS.money(isLast ? calc.itemsSubtotal : pageSub) + '</td></tr></tbody></table></div>' +
+        footerBlock + '</section></div>';
+    }).join('');
   }
 
   function renderQuotationSheet(calc) {
     var p = CMS.state.profile, qm = CMS.state.quoteMeta;
-    var rows = calc.activeItems.map(function (it, idx) {
-      var q = Number(it.qty) || 0, r = Number(it.rate) || 0;
-      return '<tr class="gst-item-row"><td style="text-align:center">' + (idx + 1) + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td><td style="text-align:right">' + CMS.money(q, 2) + '</td><td style="text-align:right">₹ ' + CMS.money(r) + '</td><td style="text-align:right">₹ ' + CMS.money(q * r) + '</td></tr>';
+    var pages = paginateSimpleItems(calc.activeItems, 14);
+    var totalPages = pages.length;
+    var runningSr = 0;
+    $('itemCountBadge').textContent = calc.activeItems.length + ' items • Quote' + (totalPages > 1 ? ' • ' + totalPages + 'p' : '');
+
+    return pages.map(function (pg, pIdx) {
+      var isLast = pIdx === totalPages - 1;
+      var pNum = pIdx + 1;
+      var pageSub = 0;
+      var rows = pg.items.map(function (entry) {
+        runningSr++;
+        var it = entry.item;
+        var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
+        pageSub += (q * r);
+        return '<tr class="gst-item-row"><td style="text-align:center">' + runningSr + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td><td style="text-align:right">' + CMS.money(q, 2) + '</td><td style="text-align:right">₹ ' + CMS.money(r) + '</td><td style="text-align:right">₹ ' + CMS.money(q * r) + '</td></tr>';
+      }).join('');
+      for (var f = 0; f < Math.max(0, 12 - pg.slotsUsed); f++) rows += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
+
+      var summaryRows = '';
+      if (isLast) {
+        if (calc.freightVal > 0 || calc.appliedDiscount > 0) {
+          summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Subtotal</td><td style="text-align:right">₹ ' + CMS.money(calc.itemsSubtotal) + '</td></tr>';
+          if (calc.freightVal > 0) summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Freight &amp; Packing (+)</td><td style="text-align:right">₹ ' + CMS.money(calc.freightVal) + '</td></tr>';
+          if (calc.appliedDiscount > 0) summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Discount (-)</td><td style="text-align:right">- ₹ ' + CMS.money(calc.appliedDiscount) + '</td></tr>';
+        }
+        summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Estimated Total</td><td style="text-align:right">₹ ' + CMS.money(calc.netTotal) + '</td></tr>';
+      } else {
+        summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Page ' + pNum + ' Subtotal (Continued on Page ' + (pNum + 1) + ')</td><td style="text-align:right">₹ ' + CMS.money(pageSub) + '</td></tr>';
+      }
+
+      var bottomHtml = isLast
+        ? '<div style="border:1.5px solid #1e293b;padding:8px;font-size:10.5px"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>'
+        : '<div class="gst-cert-bar">Page ' + pNum + ' of ' + totalPages + ' — Continued on next page</div>';
+
+      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
+        '<div><div class="gst-top-header"><div class="gst-co-name">' + CMS.esc(p.shopName) + '</div><div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div></div>' +
+        '<div class="gst-title-bar"><span>Validity: ' + CMS.esc(qm.validityDays) + '</span><span class="gst-title-main">QUOTATION / ESTIMATE</span><span style="text-align:right">' + (totalPages > 1 ? 'Page ' + pNum + ' of ' + totalPages : 'Valid Offer') + '</span></div>' +
+        '<div class="gst-party-meta-grid"><div class="gst-receiver-cell"><div class="gst-receiver-head">Prepared For</div><div style="font-weight:800">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div><div style="font-size:10px">' + CMS.esc($('location').value) + ' ' + CMS.esc($('clientMobile').value) + '</div></div>' +
+        '<div class="gst-invoice-meta-cell"><div class="gst-meta-line"><span>Quote No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div><div class="gst-meta-line"><span>Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div><div class="gst-meta-line"><span>Validity</span><span>: ' + CMS.esc(qm.validityDays) + '</span></div></div></div></div>' +
+        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px">Sr.</th><th>Item / Description</th><th style="width:80px">Qty</th><th style="width:105px">Rate</th><th style="width:115px">Amount</th></tr></thead><tbody>' +
+          rows + summaryRows + '</tbody></table></div>' +
+        bottomHtml +
+      '</section></div>';
     }).join('');
-    $('itemCountBadge').textContent = calc.activeItems.length + ' items • Quote';
-    return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet">' +
-      '<div><div class="gst-top-header"><div class="gst-co-name">' + CMS.esc(p.shopName) + '</div><div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div></div>' +
-      '<div class="gst-title-bar"><span>Validity: ' + CMS.esc(qm.validityDays) + '</span><span class="gst-title-main">QUOTATION / ESTIMATE</span><span style="text-align:right">Valid Offer</span></div>' +
-      '<div class="gst-party-meta-grid"><div class="gst-receiver-cell"><div class="gst-receiver-head">Prepared For</div><div style="font-weight:800">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div><div style="font-size:10px">' + CMS.esc($('location').value) + ' ' + CMS.esc($('clientMobile').value) + '</div></div>' +
-      '<div class="gst-invoice-meta-cell"><div class="gst-meta-line"><span>Quote No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div><div class="gst-meta-line"><span>Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div><div class="gst-meta-line"><span>Validity</span><span>: ' + CMS.esc(qm.validityDays) + '</span></div></div></div></div>' +
-      '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px">Sr.</th><th>Item / Description</th><th style="width:80px">Qty</th><th style="width:105px">Rate</th><th style="width:115px">Amount</th></tr></thead><tbody>' +
-        rows + '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Estimated Total</td><td style="text-align:right">₹ ' + CMS.money(calc.netTotal) + '</td></tr></tbody></table></div>' +
-      '<div style="border:1.5px solid #1e293b;padding:8px;font-size:10.5px"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div>' +
-    '</section></div>';
   }
 
   function fitPreviewSheets() {
@@ -445,7 +528,13 @@
     if (!meaningful && !CMS.state.memos[memoNo] && !CMS.state.activeSavedKey) return;
 
     var prevKey = CMS.state.activeSavedKey;
-    if (prevKey && prevKey !== memoNo && CMS.state.memos[prevKey] && !CMS.state.memos[memoNo]) {
+    if (memoNo !== prevKey && CMS.state.memos[memoNo]) {
+      hasUnsaved = false;
+      CMS.showToast('Bill number "' + memoNo + '" already exists! Use a unique number or edit it from Khata.', 'error');
+      return;
+    }
+    if (prevKey && prevKey !== memoNo && CMS.state.memos[prevKey]) {
+      CMS.state.deletedTombstones[prevKey] = new Date().toISOString();
       delete CMS.state.memos[prevKey];
     }
 
@@ -562,8 +651,15 @@
     flushSave();
     var recMode = rec.docType || (/^GST[-_]/i.test(memoNo) ? 'gst' : (/^QUO[-_]/i.test(memoNo) ? 'quotation' : 'cash_memo'));
     CMS.state.docMode = recMode;
+    CMS.state.gstBillMeta = {
+      buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',
+      transporter: '', brokerName: '', ewayBillNo: '',
+      copyLabel: CMS.state.gstCfg.copyLabel || 'Original For Recipient',
+      taxMode: CMS.state.gstCfg.taxMode || 'cgst_sgst',
+      gstRate: CMS.state.gstCfg.gstRate || '18'
+    };
     if (rec.gstDetails && rec.gstDetails.gstBillMeta) {
-      CMS.state.gstBillMeta = Object.assign({}, CMS.state.gstBillMeta, rec.gstDetails.gstBillMeta);
+      CMS.state.gstBillMeta = Object.assign(CMS.state.gstBillMeta, rec.gstDetails.gstBillMeta);
     }
     CMS.state.activeSavedKey = cloneAsNew ? '' : rec.memoNo;
     $('memoNo').value = cloneAsNew ? getNextDocNo(recMode) : rec.memoNo;
@@ -591,6 +687,11 @@
     $('gstBrokerName').value = gm.brokerName || '';
     $('gstEwayBillNo').value = gm.ewayBillNo || '';
     $('gstCopyLabel').value = gm.copyLabel || 'Original For Recipient';
+    if ($('lockQrAmount')) $('lockQrAmount').checked = Boolean(rec.lockQrAmount);
+    if ($('qrAmountOverride')) {
+      qrOverrideEdited = Boolean(rec.qrAmountOverride);
+      $('qrAmountOverride').value = rec.qrAmountOverride || '';
+    }
 
     updateEditBanner();
     syncModeUI();
@@ -619,9 +720,11 @@
           .then(function (canvas) {
             sheet.style.transform = prev;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';
-            return new Promise(function (res) {
+            return new Promise(function (res, rej) {
               canvas.toBlob(function (blob) {
-                files.push({ file: new File([blob], name, { type: 'image/png' }), dataUrl: canvas.toDataURL('image/png'), fileName: name });
+                var dataUrl = canvas.toDataURL('image/png');
+                if (!blob) { rej(new Error('Browser failed to encode PNG image')); return; }
+                files.push({ file: new File([blob], name, { type: 'image/png' }), dataUrl: dataUrl, fileName: name });
                 res();
               }, 'image/png');
             });
@@ -693,12 +796,20 @@
         CMS.state.gstBillMeta[pair[1]] = pair[2] ? v.toUpperCase() : v;
         if (pair[1] === 'buyerGstin') {
           var st = CMS.extractStateFromGstin(v);
+          var pan = CMS.extractPanFromGstin(v);
           if (st) {
             CMS.state.gstBillMeta.buyerState = st;
             $('gstBuyerState').value = st;
             var supCode = String(CMS.state.gstCfg.supplierState || '24').slice(0, 2);
             CMS.state.gstBillMeta.taxMode = (supCode === st.slice(0, 2)) ? 'cgst_sgst' : 'igst';
             $('gstTaxMode').value = CMS.state.gstBillMeta.taxMode;
+          }
+          if (pan) {
+            CMS.state.gstBillMeta.buyerPan = pan;
+            $('gstBuyerPan').value = pan;
+          }
+          if (v.length === 15 && !CMS.isValidGstin(v)) {
+            CMS.showToast('Buyer GSTIN format appears invalid (check 15 characters)', 'error');
           }
         }
         renderPreview(true);
@@ -835,6 +946,7 @@
     loadBill: loadBill,
     flushSave: flushSave,
     fitPreviewSheets: fitPreviewSheets,
+    getNextDocNo: getNextDocNo,
     setQrOverrideEdited: function (v) { qrOverrideEdited = Boolean(v); }
   };
 })();

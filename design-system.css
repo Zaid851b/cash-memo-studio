@@ -549,3 +549,5 @@ body.theme-dark .btn-primary { color: #042f2e; font-weight: 700; }
   .modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   #toastHost { top: auto; bottom: 84px; right: 12px; left: 12px; align-items: center; }
 }
+
+.badge-quote { background: var(--surface-3); color: var(--ink-2); }

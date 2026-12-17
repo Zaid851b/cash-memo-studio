@@ -278,6 +278,7 @@ table.gst-items-table tr.gst-total-bar td { border-top: 1.5px solid #1e293b; bor
 /* ================= PRINT ISOLATION ================= */
 @page { size: 794px 1058px; margin: 0; }
 @media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body.mob-editor-edit .preview-col, body.mob-editor-preview .preview-col { display: block !important; }
   html, body { margin: 0; padding: 0; background: #ffffff !important; width: 794px; }
   .sidebar, .topbar, .mobile-bottom-nav, .mobile-sticky-total, .mobile-editor-switch,

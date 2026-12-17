@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v35 — CORE STORE, UTILITIES & BACKWARD-COMPATIBLE PERSISTENCE
+   CASH MEMO STUDIO v35.4 — CORE STORE, UTILITIES & BACKWARD-COMPATIBLE PERSISTENCE
    ========================================================================== */
 (function () {
   'use strict';
@@ -56,7 +56,8 @@
     maxSeenClockMs: 0,
     buyerDeviceId: '',
     licenseActivated: false,
-    activatedCode: ''
+    activatedCode: '',
+    updatedAt: ''
   };
 
   var DEFAULT_GST = {
@@ -101,8 +102,47 @@
     showSub: true
   };
 
-  function safeJsonParse(raw, fallback) {
-    try { return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+  var corruptedKeys = [];
+  var lastStorageWarningAt = 0;
+
+  function safeJsonParse(raw, fallback, storageKey) {
+    if (!raw) return fallback;
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed == null ? fallback : parsed;
+    } catch (e) {
+      if (storageKey) {
+        corruptedKeys.push(storageKey);
+        try {
+          if (!localStorage.getItem(storageKey + '_corrupt_backup')) {
+            localStorage.setItem(storageKey + '_corrupt_backup', raw);
+          }
+        } catch (err) {}
+      }
+      return fallback;
+    }
+  }
+
+  function safeSetItem(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (e) {
+      var isQuota = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
+      var now = Date.now();
+      if (now - lastStorageWarningAt > 3500) {
+        lastStorageWarningAt = now;
+        var msg = isQuota
+          ? 'Browser storage full! Export a JSON backup in Settings or clear old images.'
+          : 'Unable to save locally (browser storage restricted). Export a backup.';
+        if (document.getElementById('toastHost')) showToast(msg, 'error');
+      }
+      return false;
+    }
+  }
+
+  function safeRemoveItem(key) {
+    try { localStorage.removeItem(key); return true; } catch (e) { return false; }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -113,9 +153,17 @@
     });
   }
 
+  function round2(n) {
+    var v = Number(n) || 0;
+    return Math.round((v + Number.EPSILON) * 100) / 100;
+  }
+
   function money(n, dec) {
     var d = dec == null ? 2 : dec;
-    return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    var val = Number(n || 0);
+    if (!Number.isFinite(val)) val = 0;
+    if (Math.abs(val) < 0.0005) val = 0;
+    return val.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
   function today() {
@@ -140,7 +188,9 @@
       var a = [], units = [[10000000, 'Crore'], [100000, 'Lakh'], [1000, 'Thousand'], [1, '']];
       for (var i = 0; i < units.length; i++) {
         if (n >= units[i][0]) {
-          a.push(under(Math.floor(n / units[i][0])) + (units[i][1] ? ' ' + units[i][1] : ''));
+          var chunk = Math.floor(n / units[i][0]);
+          if (i === 0 && chunk >= 100) a.push(words(chunk) + ' ' + units[i][1]);
+          else a.push(under(chunk) + (units[i][1] ? ' ' + units[i][1] : ''));
           n %= units[i][0];
         }
       }
@@ -169,7 +219,10 @@
   function extractMonthKey(dateStr) {
     var s = String(dateStr || '').trim();
     var m = s.match(/([A-Za-z]{3})\s+(\d{4})$/);
-    if (m) return m[1] + ' ' + m[2];
+    if (m) {
+      var mon = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+      return mon + ' ' + m[2];
+    }
     var dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
     if (dmy) {
       var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -177,6 +230,12 @@
       if (idx >= 0 && idx < 12) return names[idx] + ' ' + dmy[3];
     }
     return '';
+  }
+
+  function isValidGstin(gstin) {
+    var c = String(gstin || '').trim().toUpperCase();
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(c)) return false;
+    return Boolean(GST_STATES[c.slice(0, 2)]);
   }
 
   function extractPanFromGstin(gstin) {
@@ -187,6 +246,26 @@
   function extractStateFromGstin(gstin) {
     var c = String(gstin || '').trim().toUpperCase();
     return (c.length >= 2 && GST_STATES[c.slice(0, 2)]) ? GST_STATES[c.slice(0, 2)] : '';
+  }
+
+  function isSafeImageDataUrl(url) {
+    var s = String(url || '').trim();
+    return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s);
+  }
+
+  function sanitizeCsvCell(val) {
+    var s = String(val == null ? '' : val);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function getDocType(m) {
+    if (!m) return 'cash_memo';
+    if (m.docType === 'gst' || m.docType === 'quotation' || m.docType === 'cash_memo') return m.docType;
+    var no = String(m.memoNo || '');
+    if (/^GST[-_]/i.test(no)) return 'gst';
+    if (/^QUO[-_]/i.test(no)) return 'quotation';
+    return 'cash_memo';
   }
 
   function showToast(msg, type) {
@@ -200,7 +279,7 @@
     setTimeout(function () {
       el.classList.remove('show');
       setTimeout(function () { el.remove(); }, 250);
-    }, 2600);
+    }, type === 'error' ? 3800 : 2600);
   }
 
   function openGenericModal(title, bodyHtml, footHtml, sizeClass) {
@@ -254,7 +333,7 @@
       img.onload = function () {
         try {
           var ratio = Math.min(1, maxW / img.width, maxH / img.height);
-          var w = Math.round(img.width * ratio), h = Math.round(img.height * ratio);
+          var w = Math.max(1, Math.round(img.width * ratio)), h = Math.max(1, Math.round(img.height * ratio));
           var cvs = document.createElement('canvas');
           cvs.width = w; cvs.height = h;
           var ctx = cvs.getContext('2d');
@@ -277,28 +356,38 @@
   }
 
   // Load initial state from existing backward-compatible localStorage keys
-  var rawArchive = safeJsonParse(localStorage.getItem(KEYS.ARCHIVE), {});
-  var memos = (rawArchive && rawArchive.memos && typeof rawArchive.memos === 'object') ? rawArchive.memos : (rawArchive || {});
-  var profile = Object.assign({}, DEFAULT_PROFILE, safeJsonParse(localStorage.getItem(KEYS.PROFILE), {}));
-  var driveMeta = Object.assign({ spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false }, safeJsonParse(localStorage.getItem(KEYS.DRIVE_META), {}));
-  var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(KEYS.GST_CFG), {}));
-  var designCfg = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(KEYS.DESIGN), {}));
-  var catalog = safeJsonParse(localStorage.getItem(KEYS.CATALOG), {});
-  var parties = safeJsonParse(localStorage.getItem(KEYS.PARTIES), {});
-  var deletedTombstones = safeJsonParse(localStorage.getItem(KEYS.DELETED), {});
-  var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(KEYS.QUOTE_META), {}));
+  var rawArchive = safeJsonParse(localStorage.getItem(KEYS.ARCHIVE), {}, KEYS.ARCHIVE);
+  var memos = (rawArchive && rawArchive.memos && typeof rawArchive.memos === 'object' && !Array.isArray(rawArchive.memos))
+    ? rawArchive.memos
+    : (rawArchive && typeof rawArchive === 'object' && !Array.isArray(rawArchive) ? rawArchive : {});
+  var profile = Object.assign({}, DEFAULT_PROFILE, safeJsonParse(localStorage.getItem(KEYS.PROFILE), {}, KEYS.PROFILE));
+  var driveMeta = Object.assign({ spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false }, safeJsonParse(localStorage.getItem(KEYS.DRIVE_META), {}, KEYS.DRIVE_META));
+  var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(KEYS.GST_CFG), {}, KEYS.GST_CFG));
+  var designCfg = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(KEYS.DESIGN), {}, KEYS.DESIGN));
+  var catalog = safeJsonParse(localStorage.getItem(KEYS.CATALOG), {}, KEYS.CATALOG);
+  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
+  var parties = safeJsonParse(localStorage.getItem(KEYS.PARTIES), {}, KEYS.PARTIES);
+  if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
+  var deletedTombstones = safeJsonParse(localStorage.getItem(KEYS.DELETED), {}, KEYS.DELETED);
+  if (!deletedTombstones || typeof deletedTombstones !== 'object' || Array.isArray(deletedTombstones)) deletedTombstones = {};
+  var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(KEYS.QUOTE_META), {}, KEYS.QUOTE_META));
   var docMode = localStorage.getItem(KEYS.DOC_MODE) || 'cash_memo';
   if (['cash_memo', 'gst', 'quotation'].indexOf(docMode) === -1) docMode = 'cash_memo';
 
   if (!profile.setupDone && (Object.keys(memos).length > 0 || driveMeta.spreadsheetId)) {
     profile.setupDone = true;
-    try { localStorage.setItem(KEYS.PROFILE, JSON.stringify(profile)); } catch (e) {}
+    safeSetItem(KEYS.PROFILE, JSON.stringify(profile));
   }
 
+  var rawQr = localStorage.getItem(KEYS.QR) || '';
+  var rawSig = localStorage.getItem(KEYS.SIG) || '';
+
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.17.06-V35',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.17.07-V35.4',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
+    DEFAULT_PROFILE: DEFAULT_PROFILE,
+    DEFAULT_GST: DEFAULT_GST,
     DEFAULT_DESIGN: DEFAULT_DESIGN,
     state: {
       memos: memos,
@@ -311,10 +400,11 @@
       deletedTombstones: deletedTombstones,
       quoteMeta: quoteMeta,
       docMode: docMode,
-      customQr: localStorage.getItem(KEYS.QR) || '',
-      signature: localStorage.getItem(KEYS.SIG) || '',
+      customQr: isSafeImageDataUrl(rawQr) ? rawQr : '',
+      signature: isSafeImageDataUrl(rawSig) ? rawSig : '',
       termsNote: localStorage.getItem(KEYS.TERMS_NOTE) || '',
       pendingSync: localStorage.getItem(KEYS.PENDING_SYNC) === '1',
+      corruptedKeys: corruptedKeys,
       activeSavedKey: '',
       items: [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }],
       gstBillMeta: {
@@ -325,39 +415,39 @@
         gstRate: gstCfg.gstRate || '18'
       }
     },
-    $: $, esc: esc, money: money, today: today, amountWords: amountWords,
+    $: $, esc: esc, round2: round2, money: money, today: today, amountWords: amountWords,
     parseMemoDate: parseMemoDate, extractMonthKey: extractMonthKey,
-    extractPanFromGstin: extractPanFromGstin, extractStateFromGstin: extractStateFromGstin,
+    isValidGstin: isValidGstin, extractPanFromGstin: extractPanFromGstin, extractStateFromGstin: extractStateFromGstin,
+    isSafeImageDataUrl: isSafeImageDataUrl, sanitizeCsvCell: sanitizeCsvCell, getDocType: getDocType,
+    safeSetItem: safeSetItem, safeRemoveItem: safeRemoveItem,
     showToast: showToast, openGenericModal: openGenericModal, closeModal: closeModal,
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
     saveProfile: function () {
-      try {
-        localStorage.setItem(KEYS.PROFILE, JSON.stringify(this.state.profile));
-        localStorage.setItem(KEYS.DRIVE_META, JSON.stringify(this.state.driveMeta));
-      } catch (e) {}
+      this.state.profile.updatedAt = new Date().toISOString();
+      var ok1 = safeSetItem(KEYS.PROFILE, JSON.stringify(this.state.profile));
+      var ok2 = safeSetItem(KEYS.DRIVE_META, JSON.stringify(this.state.driveMeta));
+      return ok1 && ok2;
     },
     saveMemos: function () {
-      try {
-        localStorage.setItem(KEYS.ARCHIVE, JSON.stringify(this.state.memos));
-        localStorage.setItem(KEYS.DELETED, JSON.stringify(this.state.deletedTombstones));
-        localStorage.setItem(KEYS.PENDING_SYNC, this.state.pendingSync ? '1' : '0');
-      } catch (e) {}
+      var ok1 = safeSetItem(KEYS.ARCHIVE, JSON.stringify(this.state.memos));
+      var ok2 = safeSetItem(KEYS.DELETED, JSON.stringify(this.state.deletedTombstones));
+      var ok3 = safeSetItem(KEYS.PENDING_SYNC, this.state.pendingSync ? '1' : '0');
+      return ok1 && ok2 && ok3;
     },
     saveGstCfg: function () {
-      try {
-        localStorage.setItem(KEYS.GST_CFG, JSON.stringify(this.state.gstCfg));
-        localStorage.setItem(KEYS.DOC_MODE, this.state.docMode);
-        localStorage.setItem(KEYS.QUOTE_META, JSON.stringify(this.state.quoteMeta));
-      } catch (e) {}
+      var ok1 = safeSetItem(KEYS.GST_CFG, JSON.stringify(this.state.gstCfg));
+      var ok2 = safeSetItem(KEYS.DOC_MODE, this.state.docMode);
+      var ok3 = safeSetItem(KEYS.QUOTE_META, JSON.stringify(this.state.quoteMeta));
+      return ok1 && ok2 && ok3;
     },
     saveDesign: function () {
-      try { localStorage.setItem(KEYS.DESIGN, JSON.stringify(this.state.designCfg)); } catch (e) {}
+      return safeSetItem(KEYS.DESIGN, JSON.stringify(this.state.designCfg));
     },
     saveCatalog: function () {
-      try { localStorage.setItem(KEYS.CATALOG, JSON.stringify(this.state.catalog)); } catch (e) {}
+      return safeSetItem(KEYS.CATALOG, JSON.stringify(this.state.catalog));
     },
     saveParties: function () {
-      try { localStorage.setItem(KEYS.PARTIES, JSON.stringify(this.state.parties)); } catch (e) {}
+      return safeSetItem(KEYS.PARTIES, JSON.stringify(this.state.parties));
     }
   };
 })();

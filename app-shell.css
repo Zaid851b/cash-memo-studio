@@ -758,3 +758,12 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
 .mob-act-icon.is-wa { background: #16a34a; border-color: #16a34a; color: #ffffff; }
 .mob-act-icon.is-primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
 body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
+
+/* v35.4 Sync Status Dot States & 360px Mobile Sticky Bar Safety */
+.sync-dot.warn { background: #f59e0b; }
+.sync-dot.err { background: #ef4444; }
+@media (max-width: 390px) {
+  .mobile-sticky-total { padding: 8px 10px; gap: 6px; }
+  .mob-icon-actions { gap: 4px; }
+  .mob-act-icon { width: 34px; height: 34px; }
+}

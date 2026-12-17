@@ -1,5 +1,6 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v35 — SMART CATALOG & PARTY DIRECTORY (catalog.js)
+   CASH MEMO STUDIO v35.4 — SMART CATALOG & PARTY DIRECTORY (catalog.js)
+   Edit & Delete Support • Party History Shortcut • Clean Memo Enrichment
    ========================================================================== */
 (function () {
   'use strict';
@@ -41,11 +42,12 @@
 
   function syncDatalists() {
     var pd = $('partyNameDatalist'), idl = $('itemDescDatalist');
-    if (pd) pd.innerHTML = Object.values(CMS.state.parties).slice(0, 80).map(function (p) { return '<option value="' + CMS.esc(p.name) + '"></option>'; }).join('');
-    if (idl) idl.innerHTML = Object.values(CMS.state.catalog).slice(0, 100).map(function (c) { return '<option value="' + CMS.esc(c.name) + '"></option>'; }).join('');
+    if (pd) pd.innerHTML = Object.values(CMS.state.parties).slice(0, 120).map(function (p) { return '<option value="' + CMS.esc(p.name) + '"></option>'; }).join('');
+    if (idl) idl.innerHTML = Object.values(CMS.state.catalog).slice(0, 150).map(function (c) { return '<option value="' + CMS.esc(c.name) + '"></option>'; }).join('');
   }
 
   function addItemToEditor(item) {
+    if (!item) return;
     var list = CMS.state.items;
     var last = list[list.length - 1];
     if (last && !String(last.description || '').trim() && !last.rate) {
@@ -59,18 +61,90 @@
   }
 
   function applyPartyToEditor(party) {
+    if (!party) return;
     $('clientName').value = party.name || '';
     $('location').value = party.location || '';
     $('clientMobile').value = party.mobile || '';
-    if (party.gstin) {
-      CMS.state.gstBillMeta.buyerGstin = party.gstin;
-      $('gstBuyerGstin').value = party.gstin;
-      var st = party.state || CMS.extractStateFromGstin(party.gstin);
-      if (st) { CMS.state.gstBillMeta.buyerState = st; $('gstBuyerState').value = st; }
+    var gstin = (party.gstin || '').trim().toUpperCase();
+    var st = party.state || CMS.extractStateFromGstin(gstin) || '';
+    var pan = party.pan || CMS.extractPanFromGstin(gstin) || '';
+    CMS.state.gstBillMeta.buyerGstin = gstin;
+    CMS.state.gstBillMeta.buyerState = st;
+    CMS.state.gstBillMeta.buyerPan = pan;
+    if ($('gstBuyerGstin')) $('gstBuyerGstin').value = gstin;
+    if ($('gstBuyerState')) $('gstBuyerState').value = st;
+    if ($('gstBuyerPan')) $('gstBuyerPan').value = pan;
+    if (st) {
+      var supCode = String(CMS.state.gstCfg.supplierState || '24').slice(0, 2);
+      CMS.state.gstBillMeta.taxMode = (supCode === st.slice(0, 2)) ? 'cgst_sgst' : 'igst';
+      if ($('gstTaxMode')) $('gstTaxMode').value = CMS.state.gstBillMeta.taxMode;
     }
-    if (party.pan) { CMS.state.gstBillMeta.buyerPan = party.pan; $('gstBuyerPan').value = party.pan; }
     CMS.editor.renderPreview(true);
     CMS.showToast('Selected party: ' + party.name);
+  }
+
+  function openEditCatalogModal(key) {
+    var it = CMS.state.catalog[key];
+    if (!it) return;
+    var body = '<div class="field" style="margin-bottom:10px"><label>Item Name</label><input id="edCatName" type="text" value="' + CMS.esc(it.name) + '"></div>' +
+      '<div class="grid-3">' +
+        '<div class="field"><label>Rate ₹</label><input id="edCatRate" type="number" min="0" step="0.01" value="' + CMS.esc(it.rate) + '"></div>' +
+        '<div class="field"><label>HSN/SAC</label><input id="edCatHsn" type="text" value="' + CMS.esc(it.hsn || '') + '"></div>' +
+        '<div class="field"><label>Unit</label><input id="edCatUnit" type="text" value="' + CMS.esc(it.unit || 'PCS') + '" style="text-transform:uppercase"></div>' +
+      '</div>';
+    var foot = '<button type="button" class="btn btn-primary" id="edCatSaveBtn">Save Changes</button>';
+    CMS.openGenericModal('Edit Catalog Item', body, foot, 'modal-sm');
+    $('edCatSaveBtn').addEventListener('click', function () {
+      var newName = $('edCatName').value.trim();
+      if (!newName) { CMS.showToast('Item name required', 'error'); return; }
+      var newKey = newName.toUpperCase();
+      if (newKey !== key) delete CMS.state.catalog[key];
+      CMS.state.catalog[newKey] = {
+        name: newName,
+        rate: Math.max(0, Number($('edCatRate').value) || 0),
+        hsn: $('edCatHsn').value.trim(),
+        unit: ($('edCatUnit').value.trim() || 'PCS').toUpperCase()
+      };
+      CMS.saveCatalog();
+      CMS.closeModal('genericModal');
+      render();
+      CMS.showToast('Catalog item updated');
+    });
+  }
+
+  function openEditPartyModal(key) {
+    var p = CMS.state.parties[key];
+    if (!p) return;
+    var body = '<div class="grid-2">' +
+      '<div class="field"><label>Party Name</label><input id="edPartyName" type="text" value="' + CMS.esc(p.name) + '"></div>' +
+      '<div class="field"><label>Mobile</label><input id="edPartyMobile" type="tel" value="' + CMS.esc(p.mobile || '') + '"></div>' +
+      '<div class="field"><label>Location</label><input id="edPartyLocation" type="text" value="' + CMS.esc(p.location || '') + '"></div>' +
+      '<div class="field"><label>GSTIN</label><input id="edPartyGstin" type="text" value="' + CMS.esc(p.gstin || '') + '" style="text-transform:uppercase"></div>' +
+    '</div>';
+    var foot = '<button type="button" class="btn btn-primary" id="edPartySaveBtn">Save Changes</button>';
+    CMS.openGenericModal('Edit Party', body, foot);
+    $('edPartySaveBtn').addEventListener('click', function () {
+      var newName = $('edPartyName').value.trim();
+      if (!newName) { CMS.showToast('Party name required', 'error'); return; }
+      var gstin = $('edPartyGstin').value.trim().toUpperCase();
+      if (gstin && !CMS.isValidGstin(gstin)) {
+        CMS.showToast('GSTIN format looks invalid (15 characters expected)', 'error');
+      }
+      var newKey = newName.toUpperCase();
+      if (newKey !== key) delete CMS.state.parties[key];
+      CMS.state.parties[newKey] = {
+        name: newName,
+        mobile: $('edPartyMobile').value.trim(),
+        location: $('edPartyLocation').value.trim(),
+        gstin: gstin,
+        state: CMS.extractStateFromGstin(gstin) || p.state || '',
+        pan: CMS.extractPanFromGstin(gstin) || p.pan || ''
+      };
+      CMS.saveParties();
+      CMS.closeModal('genericModal');
+      render();
+      CMS.showToast('Party updated');
+    });
   }
 
   function openCatalogPicker() {
@@ -116,43 +190,60 @@
   }
 
   function render() {
-    enrichFromMemos();
+    syncDatalists();
     var cq = ($('catSearchInput').value || '').trim().toLowerCase();
     var cList = Object.values(CMS.state.catalog).filter(function (i) {
-      return !cq || i.name.toLowerCase().indexOf(cq) !== -1 || (i.hsn || '').toLowerCase().indexOf(cq) !== -1;
+      return i && i.name && (!cq || i.name.toLowerCase().indexOf(cq) !== -1 || (i.hsn || '').toLowerCase().indexOf(cq) !== -1);
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 
     $('catalogTableBody').innerHTML = cList.length ? cList.map(function (it) {
       var k = it.name.toUpperCase();
       return '<tr><td><strong>' + CMS.esc(it.name) + '</strong></td><td>' + CMS.esc(it.hsn || '—') + '</td><td>' + CMS.esc(it.unit || 'PCS') + '</td><td class="text-right"><strong>₹' + CMS.money(it.rate) + '</strong></td>' +
-        '<td class="text-right"><button type="button" class="btn btn-sm btn-primary cat-add-bill" data-k="' + CMS.esc(k) + '">+ Bill</button> ' +
-        '<button type="button" class="btn btn-sm btn-danger cat-del" data-k="' + CMS.esc(k) + '">×</button></td></tr>';
+        '<td class="text-right"><div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' +
+        '<button type="button" class="btn btn-sm btn-primary cat-add-bill" data-k="' + CMS.esc(k) + '">+ Bill</button>' +
+        '<button type="button" class="btn btn-sm cat-edit" data-k="' + CMS.esc(k) + '">Edit</button>' +
+        '<button type="button" class="btn btn-sm btn-danger cat-del" data-k="' + CMS.esc(k) + '">×</button></div></td></tr>';
     }).join('') : '<tr><td colspan="5"><div class="empty-state"><h4>Catalog is empty</h4><p>Add frequent products above or load Demo Data from the Dashboard.</p></div></td></tr>';
 
     $('catalogTableBody').querySelectorAll('.cat-add-bill').forEach(function (b) {
       b.addEventListener('click', function () { addItemToEditor(CMS.state.catalog[b.dataset.k]); CMS.switchView('editor'); });
     });
+    $('catalogTableBody').querySelectorAll('.cat-edit').forEach(function (b) {
+      b.addEventListener('click', function () { openEditCatalogModal(b.dataset.k); });
+    });
     $('catalogTableBody').querySelectorAll('.cat-del').forEach(function (b) {
-      b.addEventListener('click', function () { delete CMS.state.catalog[b.dataset.k]; CMS.saveCatalog(); render(); });
+      b.addEventListener('click', function () { delete CMS.state.catalog[b.dataset.k]; CMS.saveCatalog(); render(); CMS.showToast('Item deleted'); });
     });
 
     var pq = ($('partySearchInput').value || '').trim().toLowerCase();
     var pList = Object.values(CMS.state.parties).filter(function (p) {
-      return !pq || [p.name, p.location, p.mobile, p.gstin].join(' ').toLowerCase().indexOf(pq) !== -1;
+      return p && p.name && (!pq || [p.name, p.location, p.mobile, p.gstin].join(' ').toLowerCase().indexOf(pq) !== -1);
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 
     $('partiesTableBody').innerHTML = pList.length ? pList.map(function (p) {
       var k = p.name.toUpperCase();
       return '<tr><td><strong>' + CMS.esc(p.name) + '</strong></td><td>' + CMS.esc(p.location || '—') + '</td><td>' + CMS.esc(p.mobile || '—') + '</td><td class="mono">' + CMS.esc(p.gstin || '—') + '</td>' +
-        '<td class="text-right"><button type="button" class="btn btn-sm btn-primary p-use" data-k="' + CMS.esc(k) + '">Bill</button> ' +
-        '<button type="button" class="btn btn-sm btn-danger p-del" data-k="' + CMS.esc(k) + '">×</button></td></tr>';
+        '<td class="text-right"><div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' +
+        '<button type="button" class="btn btn-sm btn-primary p-use" data-k="' + CMS.esc(k) + '">Bill</button>' +
+        '<button type="button" class="btn btn-sm p-hist" data-k="' + CMS.esc(k) + '">Ledger</button>' +
+        '<button type="button" class="btn btn-sm p-edit" data-k="' + CMS.esc(k) + '">Edit</button>' +
+        '<button type="button" class="btn btn-sm btn-danger p-del" data-k="' + CMS.esc(k) + '">×</button></div></td></tr>';
     }).join('') : '<tr><td colspan="5"><div class="empty-state"><h4>No saved parties</h4><p>Parties auto-save as you create bills, or add them above.</p></div></td></tr>';
 
     $('partiesTableBody').querySelectorAll('.p-use').forEach(function (b) {
       b.addEventListener('click', function () { applyPartyToEditor(CMS.state.parties[b.dataset.k]); CMS.switchView('editor'); });
     });
+    $('partiesTableBody').querySelectorAll('.p-hist').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = CMS.state.parties[b.dataset.k];
+        if (p && CMS.khata) CMS.khata.openPartyStatement(p.name);
+      });
+    });
+    $('partiesTableBody').querySelectorAll('.p-edit').forEach(function (b) {
+      b.addEventListener('click', function () { openEditPartyModal(b.dataset.k); });
+    });
     $('partiesTableBody').querySelectorAll('.p-del').forEach(function (b) {
-      b.addEventListener('click', function () { delete CMS.state.parties[b.dataset.k]; CMS.saveParties(); render(); });
+      b.addEventListener('click', function () { delete CMS.state.parties[b.dataset.k]; CMS.saveParties(); render(); CMS.showToast('Party deleted'); });
     });
   }
 
@@ -177,6 +268,9 @@
       var name = $('partyAddName').value.trim();
       if (!name) { CMS.showToast('Enter party name', 'error'); return; }
       var gstin = $('partyAddGstin').value.trim().toUpperCase();
+      if (gstin && !CMS.isValidGstin(gstin)) {
+        CMS.showToast('GSTIN format looks invalid (15 characters expected)', 'error');
+      }
       CMS.state.parties[name.toUpperCase()] = { name: name, mobile: $('partyAddMobile').value.trim(), location: $('partyAddLocation').value.trim(), gstin: gstin, state: CMS.extractStateFromGstin(gstin), pan: CMS.extractPanFromGstin(gstin) };
       CMS.saveParties();
       $('partyAddName').value = ''; $('partyAddMobile').value = ''; $('partyAddLocation').value = ''; $('partyAddGstin').value = '';
@@ -189,5 +283,5 @@
     enrichFromMemos();
   }
 
-  CMS.catalog = { init: init, render: render, openCatalogPicker: openCatalogPicker, openPartyPicker: openPartyPicker };
+  CMS.catalog = { init: init, render: render, enrichFromMemos: enrichFromMemos, openCatalogPicker: openCatalogPicker, openPartyPicker: openPartyPicker };
 })();

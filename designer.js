@@ -79,8 +79,8 @@
             '<span style="width:12px;height:12px;border-radius:50%;background:' + p.primary + ';border:2px solid ' + p.accent + '"></span>' + p.name + '</button>';
         }).join('') + '</div></div>' +
       '<div class="grid-2" style="margin-bottom:14px">' +
-        '<div class="field"><label>Primary Color</label><input type="color" id="desPrimary" value="' + cfg.primaryColor + '" style="height:40px;padding:4px"></div>' +
-        '<div class="field"><label>Accent Color</label><input type="color" id="desAccent" value="' + cfg.accentColor + '" style="height:40px;padding:4px"></div>' +
+        '<div class="field"><label>Primary Color</label><input type="color" id="desPrimary" value="' + CMS.esc(cfg.primaryColor) + '" style="height:40px;padding:4px"></div>' +
+        '<div class="field"><label>Accent Color</label><input type="color" id="desAccent" value="' + CMS.esc(cfg.accentColor) + '" style="height:40px;padding:4px"></div>' +
       '</div>' +
       '<div class="grid-2" style="margin-bottom:14px">' +
         '<div class="field"><label>Header Style</label><select id="desHeaderStyle">' +
@@ -113,7 +113,7 @@
         CMS.saveDesign(); applyToSheets(); renderDrawer();
       });
     });
-    $('desPrimary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.primaryColor = e.target.value; CMS.saveDesign(); applyToSheets(); });
+    $('desPrimary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.primaryColor = e.target.value; cfg.secondaryColor = e.target.value; CMS.saveDesign(); applyToSheets(); });
     $('desAccent').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.accentColor = e.target.value; CMS.saveDesign(); applyToSheets(); });
     $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
     $('desFont').addEventListener('change', function (e) { cfg.fontFamily = e.target.value; CMS.saveDesign(); applyToSheets(); });

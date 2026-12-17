@@ -24,25 +24,24 @@
   function refreshDashboard() {
     var list = Object.values(CMS.state.memos).filter(function (m) { return m && m.memoNo; })
       .sort(function (a, b) { return CMS.parseMemoDate(b.memoDate, b.updatedAt) - CMS.parseMemoDate(a.memoDate, a.updatedAt); });
-    var sales = 0, received = 0, pending = 0, gstCount = 0;
+    // Exclude Quotations from Dashboard sales, collected, and pending receivables
+    var sales = 0, received = 0, pending = 0, gstCount = 0, salesCount = 0;
     list.forEach(function (m) {
-      var net = Number(m.netTotal) || 0;
-      sales += net;
-      if (m.docType === 'gst') gstCount++;
-      if (m.paymentStatus === 'paid') received += net;
-      else if (m.paymentStatus === 'unpaid') pending += net;
-      else if (m.paymentStatus === 'partial') {
-        var adv = Math.max(0, Number(m.advanceAmount) || 0);
-        received += Math.min(net, adv);
-        if (net > adv) pending += (net - adv);
-      }
+      var dt = CMS.getDocType(m);
+      if (dt === 'quotation') return;
+      var fin = CMS.khata ? CMS.khata.computeBillFinancials(m) : { net: Number(m.netTotal) || 0, rec: 0, due: 0 };
+      salesCount++;
+      sales = CMS.round2(sales + fin.net);
+      received = CMS.round2(received + fin.rec);
+      pending = CMS.round2(pending + fin.due);
+      if (dt === 'gst') gstCount++;
     });
 
     $('dashKpiGrid').innerHTML =
-      '<div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + list.length + ' total bills</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + salesCount + ' sales bill' + (salesCount === 1 ? '' : 's') + '</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Collected</div><div class="kpi-value" style="color:var(--success)">₹' + CMS.money(received, 0) + '</div><div class="kpi-sub">Paid &amp; partial</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Pending Khata</div><div class="kpi-value" style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</div><div class="kpi-sub">Receivables</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">GST Invoices</div><div class="kpi-value">' + gstCount + '</div><div class="kpi-sub">Out of ' + list.length + ' bills</div></div>';
+      '<div class="kpi-card"><div class="kpi-label">GST Invoices</div><div class="kpi-value">' + gstCount + '</div><div class="kpi-sub">Out of ' + salesCount + ' sales bills</div></div>';
 
     var tracked = received + pending;
     var pct = tracked > 0 ? Math.round((received / tracked) * 100) : (sales > 0 ? 100 : 0);
@@ -82,6 +81,7 @@
     };
     Object.assign(CMS.state.memos, demo);
     CMS.saveMemos();
+    CMS.catalog.enrichFromMemos();
     CMS.catalog.render();
     CMS.khata.render();
     refreshDashboard();
@@ -153,7 +153,18 @@
   CMS.applyProfileToUI = applyProfileToUI;
   CMS.refreshDashboard = refreshDashboard;
   window.__onQrReady = function () { if (CMS.editor) CMS.editor.renderPreview(false); if (CMS.license) CMS.license.refreshUI(); };
-  window.addEventListener('online', function () { if (CMS.drive) CMS.drive.pushIfConnected(); });
+  window.addEventListener('online', function () {
+    if (CMS.drive) { CMS.drive.updateSyncBadge('idle'); CMS.drive.pushIfConnected(); }
+  });
+  window.addEventListener('offline', function () {
+    if (CMS.drive) CMS.drive.updateSyncBadge('idle');
+  });
+  window.addEventListener('beforeunload', function () {
+    if (CMS.editor) CMS.editor.flushSave();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && CMS.editor) CMS.editor.flushSave();
+  });
   CMS.pushModalHistory = function () {
     try { history.pushState({ cmsModal: true }, ''); } catch (e) {}
   };
@@ -239,5 +250,11 @@
     CMS.license.init();
     applyProfileToUI();
     refreshDashboard();
+    if (CMS.state.corruptedKeys && CMS.state.corruptedKeys.length) {
+      CMS.showToast('Recovered from corrupted browser storage. Export a backup in Settings.', 'error');
+    }
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
   });
 })();

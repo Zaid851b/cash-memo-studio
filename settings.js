@@ -35,7 +35,7 @@
 
     $('clearQrBtn').hidden = !CMS.state.customQr;
     $('clearSigBtn').hidden = !CMS.state.signature;
-    $('settingsSigPreview').innerHTML = CMS.state.signature
+    $('settingsSigPreview').innerHTML = CMS.isSafeImageDataUrl(CMS.state.signature)
       ? '<img src="' + CMS.state.signature + '" style="max-height:66px;max-width:100%" alt="Signature">'
       : '<span class="muted">No signature uploaded</span>';
   }
@@ -71,9 +71,13 @@
     $('saveGstConfigBtn').addEventListener('click', function () {
       var g = CMS.state.gstCfg;
       g.supplierName = $('gsSupplierName').value.trim();
-      g.supplierGstin = $('gsSupplierGstin').value.trim().toUpperCase();
-      g.supplierState = $('gsSupplierState').value.trim();
-      g.supplierPan = $('gsSupplierPan').value.trim().toUpperCase();
+      var supGstin = $('gsSupplierGstin').value.trim().toUpperCase();
+      if (supGstin && !CMS.isValidGstin(supGstin)) {
+        CMS.showToast('Supplier GSTIN format looks invalid (check 15 characters)', 'error');
+      }
+      g.supplierGstin = supGstin;
+      g.supplierState = $('gsSupplierState').value.trim() || CMS.extractStateFromGstin(supGstin) || '24 - Gujarat';
+      g.supplierPan = $('gsSupplierPan').value.trim().toUpperCase() || CMS.extractPanFromGstin(supGstin);
       g.defaultHsn = $('gsDefaultHsn').value.trim();
       g.defaultUnit = ($('gsDefaultUnit').value.trim() || 'PCS').toUpperCase();
       g.supplierAddr = $('gsSupplierAddr').value.trim();
@@ -106,14 +110,31 @@
         .catch(function (e) { CMS.showToast(e.message || 'Sync failed', 'error'); });
     });
 
-    // JSON Backup & Restore
+    // Full JSON Backup & Safe Restore (all modules + backward-compatible with old backups)
     $('exportBackupBtn').addEventListener('click', function () {
       CMS.editor.flushSave();
-      var blob = new Blob([JSON.stringify({ app: 'Cash Memo Studio', exportedAt: new Date().toISOString(), profile: CMS.state.profile, memos: CMS.state.memos }, null, 2)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      var payload = {
+        app: 'Cash Memo Studio',
+        version: CMS.BUILD_VERSION,
+        exportedAt: new Date().toISOString(),
+        profile: CMS.state.profile,
+        gstCfg: CMS.state.gstCfg,
+        designCfg: CMS.state.designCfg,
+        quoteMeta: CMS.state.quoteMeta,
+        termsNote: CMS.state.termsNote,
+        catalog: CMS.state.catalog,
+        parties: CMS.state.parties,
+        customQr: CMS.state.customQr,
+        signature: CMS.state.signature,
+        memos: CMS.state.memos
+      };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url;
       a.download = 'CashMemo_Backup_' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
-      CMS.showToast('JSON backup exported');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      CMS.showToast('Full JSON backup exported');
     });
     $('importBackupBtn').addEventListener('click', function () { $('importBackupInput').click(); });
     $('importBackupInput').addEventListener('change', function (e) {
@@ -122,17 +143,58 @@
       r.onload = function () {
         try {
           var parsed = JSON.parse(r.result);
-          var incoming = parsed && parsed.memos ? parsed.memos : parsed;
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid structure');
+          var incoming = parsed.memos && typeof parsed.memos === 'object' ? parsed.memos : parsed;
           var count = 0;
           Object.keys(incoming || {}).forEach(function (k) {
+            if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
             var v = incoming[k];
-            if (v && typeof v === 'object') { var key = String(v.memoNo || k).trim(); CMS.state.memos[key] = Object.assign({}, v, { memoNo: key }); count++; }
+            if (v && typeof v === 'object' && !Array.isArray(v) && (v.memoNo || v.items || v.netTotal != null)) {
+              var key = String(v.memoNo || k).trim();
+              if (!key) return;
+              CMS.state.memos[key] = Object.assign({}, v, { memoNo: key });
+              delete CMS.state.deletedTombstones[key];
+              count++;
+            }
           });
+          if (parsed.gstCfg && typeof parsed.gstCfg === 'object') {
+            CMS.state.gstCfg = Object.assign({}, CMS.state.gstCfg, parsed.gstCfg);
+            CMS.saveGstCfg();
+          }
+          if (parsed.designCfg && typeof parsed.designCfg === 'object') {
+            CMS.state.designCfg = Object.assign({}, CMS.state.designCfg, parsed.designCfg);
+            CMS.saveDesign();
+          }
+          if (parsed.catalog && typeof parsed.catalog === 'object' && !Array.isArray(parsed.catalog)) {
+            Object.assign(CMS.state.catalog, parsed.catalog);
+            CMS.saveCatalog();
+          }
+          if (parsed.parties && typeof parsed.parties === 'object' && !Array.isArray(parsed.parties)) {
+            Object.assign(CMS.state.parties, parsed.parties);
+            CMS.saveParties();
+          }
+          if (typeof parsed.termsNote === 'string') {
+            CMS.state.termsNote = parsed.termsNote;
+            CMS.safeSetItem(CMS.KEYS.TERMS_NOTE, parsed.termsNote);
+          }
+          if (parsed.customQr && CMS.isSafeImageDataUrl(parsed.customQr)) {
+            CMS.state.customQr = parsed.customQr;
+            CMS.safeSetItem(CMS.KEYS.QR, parsed.customQr);
+          }
+          if (parsed.signature && CMS.isSafeImageDataUrl(parsed.signature)) {
+            CMS.state.signature = parsed.signature;
+            CMS.safeSetItem(CMS.KEYS.SIG, parsed.signature);
+          }
+          CMS.state.pendingSync = true;
           CMS.saveMemos();
-          CMS.khata.render();
-          CMS.refreshDashboard();
-          CMS.showToast('Imported ' + count + ' bills');
-        } catch (err) { CMS.showToast('Invalid JSON backup file', 'error'); }
+          syncForms();
+          if (CMS.catalog) CMS.catalog.render();
+          if (CMS.designer) CMS.designer.applyToSheets();
+          if (CMS.khata) CMS.khata.render();
+          if (CMS.refreshDashboard) CMS.refreshDashboard();
+          if (CMS.editor) CMS.editor.renderPreview(false);
+          CMS.showToast('Restored ' + count + ' bills & settings');
+        } catch (err) { CMS.showToast('Invalid JSON backup file (existing data preserved)', 'error'); }
         finally { $('importBackupInput').value = ''; }
       };
       r.readAsText(f);
@@ -145,7 +207,7 @@
       r.onload = function () {
         CMS.compressImageDataUrl(r.result, 360, 360, false).then(function (opt) {
           CMS.state.customQr = opt;
-          try { localStorage.setItem(CMS.KEYS.QR, opt); } catch (err) {}
+          CMS.safeSetItem(CMS.KEYS.QR, opt);
           syncForms(); CMS.editor.renderPreview(false);
           CMS.showToast('Custom QR saved');
         });
@@ -167,7 +229,7 @@
       r.onload = function () {
         CMS.compressImageDataUrl(r.result, 520, 210, true).then(function (opt) {
           CMS.state.signature = opt;
-          try { localStorage.setItem(CMS.KEYS.SIG, opt); } catch (err) {}
+          CMS.safeSetItem(CMS.KEYS.SIG, opt);
           syncForms(); CMS.editor.renderPreview(false);
           CMS.showToast('Signature saved');
         });
