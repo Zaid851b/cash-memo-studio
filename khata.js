@@ -1,320 +1,256 @@
 /* ==========================================================================
-   CASH MEMO STUDIO — DASHBOARD, KHATA LEDGER & ANALYTICS (khata.js)
+   CASH MEMO STUDIO v35 — KHATA LEDGER, ANALYTICS & PARTY STATEMENT (khata.js)
    ========================================================================== */
 (function () {
   'use strict';
-
-  var docFilter = 'all';
-  var statusFilter = 'all';
-
-  function $(id) { return document.getElementById(id); }
-
-  function getAllMemos() {
-    return Object.values(CMS.state.memos).filter(function (m) { return m && m.memoNo; });
-  }
-
-  function calcStats(list) {
-    var sales = 0, received = 0, due = 0, qty = 0, monthTotals = {}, parties = {};
-    list.forEach(function (m) {
-      var net = Number(m.netTotal) || 0;
-      sales += net;
-      var rec = 0;
-      if (m.paymentStatus === 'paid') rec = net;
-      else if (m.paymentStatus === 'partial') rec = Math.min(net, Math.max(0, Number(m.advanceAmount) || 0));
-      received += rec;
-      if (m.paymentStatus === 'unpaid') due += net;
-      else if (m.paymentStatus === 'partial' && net > rec) due += (net - rec);
-
-      var mk = CMS.extractMonthKey(m.memoDate) || 'Recent';
-      monthTotals[mk] = (monthTotals[mk] || 0) + net;
-
-      var pn = (m.clientName || '').trim() || 'Walk-in Client';
-      if (!parties[pn]) parties[pn] = { name: pn, total: 0, paid: 0, due: 0, count: 0, bills: [] };
-      parties[pn].total += net;
-      parties[pn].paid += rec;
-      if (m.paymentStatus === 'unpaid') parties[pn].due += net;
-      else if (m.paymentStatus === 'partial' && net > rec) parties[pn].due += (net - rec);
-      parties[pn].count += 1;
-      parties[pn].bills.push(m);
-
-      if (Array.isArray(m.items)) {
-        m.items.forEach(function (it) { qty += Math.max(0, Number(it.qty) || 0); });
-      }
-    });
-    return { sales: sales, received: received, due: due, qty: qty, monthTotals: monthTotals, parties: parties };
-  }
-
-  function renderDashboard() {
-    var all = getAllMemos().sort(function (a, b) {
-      return CMS.parseMemoDateToTs(b.memoDate, b.updatedAt) - CMS.parseMemoDateToTs(a.memoDate, a.updatedAt);
-    });
-    var st = calcStats(all);
-
-    $('dashKpiSales').textContent = '₹' + CMS.money(st.sales, 0);
-    $('dashKpiSalesMeta').textContent = all.length + ' total bill' + (all.length === 1 ? '' : 's');
-    $('dashKpiReceived').textContent = '₹' + CMS.money(st.received, 0);
-    $('dashKpiDue').textContent = '₹' + CMS.money(st.due, 0);
-    $('dashKpiQty').textContent = st.qty + ' pcs';
-
-    // Monthly bar chart
-    var mKeys = Object.keys(st.monthTotals).slice(-6);
-    var maxV = mKeys.reduce(function (mx, k) { return Math.max(mx, st.monthTotals[k]); }, 1);
-    $('dashBarChart').innerHTML = mKeys.length
-      ? mKeys.map(function (mk) {
-          var v = st.monthTotals[mk], h = Math.max(10, Math.round((v / maxV) * 86));
-          var shortV = v >= 1000 ? '₹' + (v / 1000).toFixed(1) + 'k' : '₹' + Math.round(v);
-          return '<div class="bar-col" title="' + CMS.esc(mk) + ': ₹' + CMS.money(v) + '"><div class="bar-val">' + shortV + '</div><div class="bar-fill" style="height:' + h + '%"></div><div class="bar-lbl">' + CMS.esc(mk.slice(0, 6)) + '</div></div>';
-        }).join('')
-      : '<div class="empty-state" style="width:100%;padding:20px"><p>Create a bill or load demo data to view sales trends.</p></div>';
-
-    // Collection Donut
-    var tracked = st.received + st.due;
-    var pct = tracked > 0 ? Math.min(100, Math.round((st.received / tracked) * 100)) : (st.sales > 0 ? 100 : 0);
-    var r = 44, circ = 2 * Math.PI * r, offset = circ - (pct / 100) * circ;
-    $('dashDonutMount').innerHTML =
-      '<div class="donut-wrap">' +
-        '<div class="donut-svg-box"><svg width="112" height="112" viewBox="0 0 112 112" style="transform:rotate(-90deg)">' +
-          '<circle cx="56" cy="56" r="' + r + '" fill="none" stroke="var(--danger-soft)" stroke-width="11"/>' +
-          '<circle cx="56" cy="56" r="' + r + '" fill="none" stroke="var(--success)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
-        '</svg><div class="donut-center"><div class="donut-pct">' + pct + '%</div><div class="donut-sub">Collected</div></div></div>' +
-        '<div class="donut-legend">' +
-          '<div class="donut-legend-row"><span><span class="legend-dot" style="background:var(--success)"></span>Received</span><strong>₹' + CMS.money(st.received, 0) + '</strong></div>' +
-          '<div class="donut-legend-row"><span><span class="legend-dot" style="background:var(--danger)"></span>Pending</span><strong>₹' + CMS.money(st.due, 0) + '</strong></div>' +
-          '<div class="donut-legend-row"><span><span class="legend-dot" style="background:var(--accent)"></span>Parties</span><strong>' + Object.keys(st.parties).length + '</strong></div>' +
-        '</div>' +
-      '</div>';
-
-    // Top Pending Parties
-    var topParties = Object.values(st.parties).sort(function (a, b) { return b.due - a.due || b.total - a.total; }).slice(0, 5);
-    $('dashPartyList').innerHTML = topParties.length
-      ? topParties.map(function (p) {
-          return '<div class="donut-legend-row" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" data-p="' + CMS.esc(p.name) + '">' +
-            '<div><strong>' + CMS.esc(p.name) + '</strong><div class="muted" style="font-size:11px">' + p.count + ' bills</div></div>' +
-            '<div style="font-weight:700;color:' + (p.due > 0 ? 'var(--danger)' : 'var(--success)') + '">' + (p.due > 0 ? 'Due ₹' + CMS.money(p.due, 0) : 'Clear') + '</div></div>';
-        }).join('')
-      : '<div class="muted" style="font-size:12.5px;padding:10px 0">No parties yet.</div>';
-
-    $('dashPartyList').querySelectorAll('[data-p]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        $('khSearch').value = el.dataset.p;
-        if (window.CMSApp) CMSApp.navigate('khata');
-      });
-    });
-
-    // Recent Bills
-    var recent = all.slice(0, 6);
-    $('dashRecentTbody').innerHTML = recent.length
-      ? recent.map(function (m) {
-          var badgeCls = m.paymentStatus === 'paid' ? 'badge-success' : (m.paymentStatus === 'unpaid' ? 'badge-danger' : (m.paymentStatus === 'partial' ? 'badge-warning' : ''));
-          return '<tr>' +
-            '<td data-label="Bill No"><strong>' + CMS.esc(m.memoNo) + '</strong></td>' +
-            '<td data-label="Date">' + CMS.esc(m.memoDate || '') + '</td>' +
-            '<td data-label="Customer">' + CMS.esc((m.clientName || '').trim() || 'Walk-in') + '</td>' +
-            '<td data-label="Status"><span class="badge ' + badgeCls + '">' + CMS.esc((m.paymentStatus || 'standard').toUpperCase()) + '</span></td>' +
-            '<td data-label="Amount" class="text-right"><strong>₹' + CMS.money(m.netTotal) + '</strong></td>' +
-            '<td class="text-right no-label"><button type="button" class="btn btn-sm dash-open-btn" data-no="' + CMS.esc(m.memoNo) + '">Edit</button></td>' +
-          '</tr>';
-        }).join('')
-      : '<tr><td colspan="6"><div class="empty-state"><h3>No bills yet</h3><p>Create your first Cash Memo or GST Tax Invoice, or load sample data to explore.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" id="dashEmptyNewBtn">+ New Bill</button><button type="button" class="btn btn-sm" id="dashEmptyDemoBtn">Load Demo Data</button></div></div></td></tr>';
-
-    $('dashRecentTbody').querySelectorAll('.dash-open-btn').forEach(function (b) {
-      b.addEventListener('click', function () { CMSEditor.loadMemo(b.dataset.no, false); });
-    });
-    if ($('dashEmptyNewBtn')) $('dashEmptyNewBtn').addEventListener('click', function () { CMSEditor.startNewBill(); });
-    if ($('dashEmptyDemoBtn')) $('dashEmptyDemoBtn').addEventListener('click', function () { CMS.loadDemoShowcase(); CMSApp.refreshAllViews(); CMSApp.toast('Demo showcase data loaded', 'success'); });
-  }
+  var CMS = window.CMS;
+  var $ = CMS.$;
+  var docTypeFilter = 'all';
 
   function populateMonths() {
-    var sel = $('khMonthFilter'), prev = sel.value || 'all', map = {};
-    getAllMemos().forEach(function (m) {
+    var sel = $('ledgerMonthFilter');
+    if (!sel) return;
+    var prev = sel.value || 'all', map = {};
+    Object.values(CMS.state.memos).forEach(function (m) {
       var mk = CMS.extractMonthKey(m.memoDate);
-      if (mk) map[mk] = CMS.parseMemoDateToTs('01 ' + mk, m.updatedAt);
+      if (mk) map[mk] = CMS.parseMemoDate('01 ' + mk, m.updatedAt);
     });
     var sorted = Object.keys(map).sort(function (a, b) { return map[b] - map[a]; });
     sel.innerHTML = '<option value="all">All Months</option>' + sorted.map(function (mk) { return '<option value="' + CMS.esc(mk) + '">' + CMS.esc(mk) + '</option>'; }).join('');
     if (prev === 'all' || map[prev]) sel.value = prev;
   }
 
-  function renderKhata() {
-    populateMonths();
-    var q = ($('khSearch').value || '').trim().toLowerCase();
-    var month = $('khMonthFilter').value || 'all';
-    var sort = $('khSort').value || 'date_desc';
+  function openQuickReader(memoNo) {
+    var m = CMS.state.memos[memoNo];
+    if (!m) return;
+    var items = (m.items || []).filter(function (i) { return String(i.description || '').trim(); });
+    var rows = items.map(function (it, idx) {
+      var q = Number(it.qty) || 0, r = Number(it.rate) || 0;
+      return '<tr><td>' + (idx + 1) + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td><td>' + q + '</td><td class="text-right">₹' + CMS.money(r) + '</td><td class="text-right">₹' + CMS.money(q * r) + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="text-center muted">No items</td></tr>';
 
-    var list = getAllMemos().filter(function (m) {
-      var recType = m.docType || (/^GST[-_]/i.test(m.memoNo) ? 'gst' : 'cash_memo');
-      if (docFilter !== 'all' && recType !== docFilter) return false;
-      var st = m.paymentStatus || 'none';
-      if (statusFilter !== 'all' && st !== statusFilter) return false;
-      if (month !== 'all' && CMS.extractMonthKey(m.memoDate) !== month) return false;
-      if (q) {
-        var hit = String(m.memoNo).toLowerCase().indexOf(q) !== -1 ||
-          String(m.clientName || '').toLowerCase().indexOf(q) !== -1 ||
-          String(m.location || '').toLowerCase().indexOf(q) !== -1 ||
-          String(m.clientMobile || '').toLowerCase().indexOf(q) !== -1 ||
-          (Array.isArray(m.items) && m.items.some(function (it) { return String(it.description || '').toLowerCase().indexOf(q) !== -1; }));
-        if (!hit) return false;
-      }
-      return true;
-    });
+    var body = '<div class="totals-summary-box" style="margin-bottom:12px">' +
+      '<div class="totals-row"><span>Party</span><strong>' + CMS.esc(m.clientName || 'Walk-in') + '</strong></div>' +
+      (m.location ? '<div class="totals-row"><span>Location</span><span>' + CMS.esc(m.location) + '</span></div>' : '') +
+      (m.clientMobile ? '<div class="totals-row"><span>Mobile</span><span>' + CMS.esc(m.clientMobile) + '</span></div>' : '') +
+      '<div class="totals-row"><span>Date</span><span>' + CMS.esc(m.memoDate || '') + '</span></div>' +
+      '<div class="totals-row grand"><span>Net Total</span><span>₹' + CMS.money(m.netTotal) + '</span></div></div>' +
+      '<div class="table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Item</th><th>Qty</th><th class="text-right">Rate</th><th class="text-right">Amt</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 
-    list.sort(function (a, b) {
-      if (sort === 'date_asc') return CMS.parseMemoDateToTs(a.memoDate, a.updatedAt) - CMS.parseMemoDateToTs(b.memoDate, b.updatedAt);
-      if (sort === 'amt_desc') return (Number(b.netTotal) || 0) - (Number(a.netTotal) || 0);
-      if (sort === 'amt_asc') return (Number(a.netTotal) || 0) - (Number(b.netTotal) || 0);
-      return CMS.parseMemoDateToTs(b.memoDate, b.updatedAt) - CMS.parseMemoDateToTs(a.memoDate, a.updatedAt);
-    });
-
-    var st = calcStats(list);
-    $('khKpiSales').textContent = '₹' + CMS.money(st.sales, 0);
-    $('khKpiRec').textContent = '₹' + CMS.money(st.received, 0);
-    $('khKpiDue').textContent = '₹' + CMS.money(st.due, 0);
-    $('khCountBadge').textContent = list.length + ' Bills';
-
-    $('khTbody').innerHTML = list.length
-      ? list.map(function (m) {
-          var s = m.paymentStatus || 'none';
-          var badgeCls = s === 'paid' ? 'badge-success' : (s === 'unpaid' ? 'badge-danger' : (s === 'partial' ? 'badge-warning' : ''));
-          var isGst = (m.docType === 'gst' || /^GST[-_]/i.test(m.memoNo));
-          return '<tr>' +
-            '<td data-label="Bill No"><strong>' + CMS.esc(m.memoNo) + '</strong> <span class="badge ' + (isGst ? 'badge-accent' : '') + '">' + (isGst ? 'GST' : 'MEMO') + '</span></td>' +
-            '<td data-label="Date">' + CMS.esc(m.memoDate || '') + '</td>' +
-            '<td data-label="Customer"><strong>' + CMS.esc((m.clientName || '').trim() || 'Walk-in') + '</strong>' + (m.location ? '<div class="muted" style="font-size:11.5px">' + CMS.esc(m.location) + '</div>' : '') + '</td>' +
-            '<td data-label="Status"><span class="badge ' + badgeCls + '">' + CMS.esc(s === 'none' ? 'STANDARD' : s.toUpperCase()) + '</span></td>' +
-            '<td data-label="Total" class="text-right"><strong>₹' + CMS.money(m.netTotal) + '</strong></td>' +
-            '<td class="text-right no-label"><div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap">' +
-              ((s === 'unpaid' || s === 'partial') ? '<button type="button" class="btn btn-sm btn-whatsapp kh-remind" data-no="' + CMS.esc(m.memoNo) + '">Remind</button>' : '') +
-              ((s !== 'paid') ? '<button type="button" class="btn btn-sm kh-paid" data-no="' + CMS.esc(m.memoNo) + '">Mark Paid</button>' : '') +
-              '<button type="button" class="btn btn-sm kh-clone" data-no="' + CMS.esc(m.memoNo) + '">Repeat</button>' +
-              '<button type="button" class="btn btn-sm btn-primary kh-edit" data-no="' + CMS.esc(m.memoNo) + '">Edit</button>' +
-              '<button type="button" class="btn btn-sm btn-danger kh-del" data-no="' + CMS.esc(m.memoNo) + '">×</button>' +
-            '</div></td>' +
-          '</tr>';
-        }).join('')
-      : '<tr><td colspan="6"><div class="empty-state"><h3>No matching records</h3><p>Adjust your search or filters, or create a new bill.</p></div></td></tr>';
-
-    $('khTbody').querySelectorAll('.kh-edit').forEach(function (b) { b.addEventListener('click', function () { CMSEditor.loadMemo(b.dataset.no, false); }); });
-    $('khTbody').querySelectorAll('.kh-clone').forEach(function (b) { b.addEventListener('click', function () { CMSEditor.loadMemo(b.dataset.no, true); }); });
-    $('khTbody').querySelectorAll('.kh-paid').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var rec = CMS.state.memos[b.dataset.no];
-        if (!rec) return;
-        rec.paymentStatus = 'paid';
-        rec.updatedAt = new Date().toISOString();
-        CMS.saveMemos();
-        CMS.state.pendingSync = true; CMS.saveSyncState();
-        if (CMSDrive.isConnected()) CMSDrive.pushAll().catch(function () {});
-        CMSApp.refreshAllViews();
-        CMSApp.toast(b.dataset.no + ' marked PAID', 'success');
+    var foot = (m.paymentStatus !== 'paid' ? '<button type="button" class="btn btn-wa" id="readerMarkPaidBtn">Mark Paid</button>' : '') +
+      '<button type="button" class="btn" id="readerCloneBtn">Repeat Bill</button>' +
+      '<button type="button" class="btn btn-primary" id="readerEditBtn">Edit Bill</button>';
+    CMS.openGenericModal('Bill ' + m.memoNo, body, foot);
+    if ($('readerMarkPaidBtn')) {
+      $('readerMarkPaidBtn').addEventListener('click', function () {
+        m.paymentStatus = 'paid'; m.updatedAt = new Date().toISOString();
+        CMS.state.pendingSync = true; CMS.saveMemos();
+        CMS.closeModal('genericModal'); render(); CMS.refreshDashboard();
+        CMS.drive.pushIfConnected(); CMS.showToast(m.memoNo + ' marked Paid');
       });
+    }
+    $('readerEditBtn').addEventListener('click', function () { CMS.closeModal('genericModal'); CMS.editor.loadBill(memoNo, false); });
+    $('readerCloneBtn').addEventListener('click', function () { CMS.closeModal('genericModal'); CMS.editor.loadBill(memoNo, true); });
+  }
+
+  function openPartyStatement(initialParty) {
+    var memos = Object.values(CMS.state.memos).filter(function (m) { return m && m.memoNo; });
+    var map = {};
+    memos.forEach(function (m) {
+      var name = String(m.clientName || '').trim() || 'Walk-in Customer';
+      var key = name.toUpperCase();
+      if (!map[key]) map[key] = { name: name, bills: [], billed: 0, paid: 0, due: 0 };
+      var net = Number(m.netTotal) || 0;
+      var rec = m.paymentStatus === 'paid' ? net : (m.paymentStatus === 'partial' ? Math.max(0, Number(m.advanceAmount) || 0) : 0);
+      map[key].bills.push(m); map[key].billed += net; map[key].paid += Math.min(net, rec); map[key].due += Math.max(0, net - rec);
     });
-    $('khTbody').querySelectorAll('.kh-remind').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var m = CMS.state.memos[b.dataset.no]; if (!m) return;
-        var net = Number(m.netTotal) || 0;
-        var adv = m.paymentStatus === 'partial' ? Math.max(0, Number(m.advanceAmount) || 0) : 0;
-        var due = Math.max(0, net - adv);
-        var dig = String(m.clientMobile || '').replace(/\D+/g, '');
-        if (dig.length === 10) dig = '91' + dig;
-        var msg = 'Namaste ' + ((m.clientName || '').trim() || 'Sir/Madam') + ',\nReminder from *' + (CMS.state.profile.shopName || 'Cash Memo Studio') + '* for Bill *' + m.memoNo + '* (' + (m.memoDate || '') + ').\nPending Balance: *₹' + CMS.money(due) + '*.\nThank you!';
-        window.open((dig ? 'https://wa.me/' + dig : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    var keys = Object.keys(map).sort();
+    if (!keys.length) { CMS.showToast('No bills yet to generate a statement', 'error'); return; }
+    var selKey = initialParty && map[initialParty.toUpperCase()] ? initialParty.toUpperCase() : keys[0];
+
+    function renderStmt(k) {
+      var p = map[k];
+      var opts = keys.map(function (pk) { return '<option value="' + CMS.esc(pk) + '"' + (pk === k ? ' selected' : '') + '>' + CMS.esc(map[pk].name) + '</option>'; }).join('');
+      var rows = p.bills.map(function (b) {
+        return '<tr><td><strong>' + CMS.esc(b.memoNo) + '</strong></td><td>' + CMS.esc(b.memoDate || '') + '</td><td><span class="badge badge-' + (b.paymentStatus || 'none') + '">' + CMS.esc((b.paymentStatus || 'standard').toUpperCase()) + '</span></td><td class="text-right">₹' + CMS.money(b.netTotal) + '</td></tr>';
+      }).join('');
+      var body = '<div class="field" style="margin-bottom:12px"><label>Select Party</label><select id="stmtPartySel">' + opts + '</select></div>' +
+        '<div class="grid-3" style="margin-bottom:12px">' +
+          '<div class="kpi-card"><div class="kpi-label">Billed</div><div style="font-weight:800">₹' + CMS.money(p.billed) + '</div></div>' +
+          '<div class="kpi-card"><div class="kpi-label">Received</div><div style="font-weight:800;color:var(--success)">₹' + CMS.money(p.paid) + '</div></div>' +
+          '<div class="kpi-card"><div class="kpi-label">Pending Due</div><div style="font-weight:800;color:var(--danger)">₹' + CMS.money(p.due) + '</div></div>' +
+        '</div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bill No</th><th>Date</th><th>Status</th><th class="text-right">Amount</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      var foot = '<button type="button" class="btn btn-wa" id="stmtWaShareBtn">Share on WhatsApp</button>';
+      CMS.openGenericModal('Party Ledger Statement', body, foot, 'modal-lg');
+      $('stmtPartySel').addEventListener('change', function () { renderStmt(this.value); });
+      $('stmtWaShareBtn').addEventListener('click', function () {
+        var msg = '*Account Statement: ' + p.name + '*\nTotal Billed: ₹' + CMS.money(p.billed) + '\nReceived: ₹' + CMS.money(p.paid) + '\nPending Due: *₹' + CMS.money(p.due) + '*\nTotal Bills: ' + p.bills.length;
+        window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       });
-    });
-    $('khTbody').querySelectorAll('.kh-del').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var no = b.dataset.no;
-        if (!confirm('Delete bill ' + no + ' permanently?')) return;
-        CMS.state.deletedTombstones[no] = new Date().toISOString();
-        delete CMS.state.memos[no];
-        CMS.saveMemos();
-        CMS.state.pendingSync = true; CMS.saveSyncState();
-        if (CMSDrive.isConnected()) CMSDrive.pushAll().catch(function () {});
-        CMSApp.refreshAllViews();
-        CMSApp.toast('Deleted ' + no, 'info');
-      });
-    });
+    }
+    renderStmt(selKey);
+  }
+
+  function deleteBill(memoNo) {
+    var rec = CMS.state.memos[memoNo];
+    if (!rec) return;
+    if (!confirm('Delete bill ' + memoNo + ' (' + (rec.clientName || 'Walk-in') + ')?')) return;
+    CMS.state.deletedTombstones[memoNo] = new Date().toISOString();
+    delete CMS.state.memos[memoNo];
+    CMS.state.pendingSync = true;
+    CMS.saveMemos();
+    if (CMS.state.activeSavedKey === memoNo) CMS.editor.startNewBill();
+    render();
+    CMS.drive.pushIfConnected();
+    CMS.showToast('Deleted ' + memoNo);
   }
 
   function exportCsv() {
-    var memos = getAllMemos();
-    if (!memos.length) { CMSApp.toast('No records to export', 'error'); return; }
-    var rows = [['Memo No', 'Type', 'Date', 'Client', 'Location', 'Mobile', 'Status', 'Net Total']];
-    memos.forEach(function (m) {
-      rows.push([m.memoNo, m.docType || 'cash_memo', m.memoDate || '', m.clientName || '', m.location || '', m.clientMobile || '', (m.paymentStatus || 'none').toUpperCase(), Number(m.netTotal || 0).toFixed(2)]
-        .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }));
+    var list = Object.values(CMS.state.memos).filter(function (m) { return m && m.memoNo; });
+    if (!list.length) { CMS.showToast('No bills to export', 'error'); return; }
+    var lines = [['Bill No', 'Type', 'Date', 'Party', 'Location', 'Mobile', 'Status', 'Net Total']];
+    list.forEach(function (m) {
+      lines.push([m.memoNo, m.docType || 'cash_memo', m.memoDate || '', m.clientName || 'Walk-in', m.location || '', m.clientMobile || '', (m.paymentStatus || 'none').toUpperCase(), Number(m.netTotal || 0).toFixed(2)]
+        .map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }));
     });
-    var blob = new Blob(['\ufeff' + rows.map(function (r) { return r.join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a'); a.href = url; a.download = 'CashMemo_Khata_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    var blob = new Blob(['\ufeff' + lines.map(function (r) { return r.join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'CashMemo_Khata_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    CMS.showToast('CSV exported');
   }
 
-  function openPartyStatementModal() {
-    var modal = $('statementModal');
-    var st = calcStats(getAllMemos());
-    var keys = Object.keys(st.parties).sort();
-    var body = $('statementBody');
-    if (!keys.length) {
-      body.innerHTML = '<div class="empty-state"><h3>No party statements yet</h3><p>Bills created for customers will automatically build party statements here.</p></div>';
-      modal.hidden = false;
+  function render() {
+    populateMonths();
+    var q = ($('ledgerSearchInput').value || '').trim().toLowerCase();
+    var month = $('ledgerMonthFilter').value || 'all';
+    var status = $('ledgerStatusFilter').value || 'all';
+    var sortBy = $('ledgerSortSelect').value || 'date_desc';
+
+    var filtered = Object.values(CMS.state.memos).filter(function (m) {
+      if (!m || !m.memoNo) return false;
+      var recType = m.docType || (/^GST[-_]/i.test(m.memoNo) ? 'gst' : (/^QUO[-_]/i.test(m.memoNo) ? 'quotation' : 'cash_memo'));
+      if (docTypeFilter !== 'all' && recType !== docTypeFilter) return false;
+      if (month !== 'all' && CMS.extractMonthKey(m.memoDate) !== month) return false;
+      if (status !== 'all' && (m.paymentStatus || 'none') !== status) return false;
+      if (q) {
+        var hay = [m.memoNo, m.clientName, m.location, m.clientMobile, m.memoDate].join(' ').toLowerCase();
+        var itemHit = (m.items || []).some(function (i) { return String(i.description || '').toLowerCase().indexOf(q) !== -1; });
+        if (hay.indexOf(q) === -1 && !itemHit) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      if (sortBy === 'date_asc') return CMS.parseMemoDate(a.memoDate, a.updatedAt) - CMS.parseMemoDate(b.memoDate, b.updatedAt);
+      if (sortBy === 'amount_desc') return (Number(b.netTotal) || 0) - (Number(a.netTotal) || 0);
+      if (sortBy === 'amount_asc') return (Number(a.netTotal) || 0) - (Number(b.netTotal) || 0);
+      return CMS.parseMemoDate(b.memoDate, b.updatedAt) - CMS.parseMemoDate(a.memoDate, a.updatedAt);
+    });
+
+    var sales = 0, received = 0, pending = 0, monthsMap = {}, partyMap = {};
+    filtered.forEach(function (m) {
+      var net = Number(m.netTotal) || 0;
+      sales += net;
+      var rec = m.paymentStatus === 'paid' ? net : (m.paymentStatus === 'partial' ? Math.min(net, Math.max(0, Number(m.advanceAmount) || 0)) : 0);
+      var due = m.paymentStatus === 'unpaid' ? net : (m.paymentStatus === 'partial' ? Math.max(0, net - rec) : 0);
+      received += rec; pending += due;
+
+      var mk = CMS.extractMonthKey(m.memoDate) || 'Recent';
+      monthsMap[mk] = (monthsMap[mk] || 0) + net;
+      var pn = String(m.clientName || '').trim() || 'Walk-in';
+      if (!partyMap[pn]) partyMap[pn] = { name: pn, total: 0, due: 0, count: 0 };
+      partyMap[pn].total += net; partyMap[pn].due += due; partyMap[pn].count++;
+    });
+
+    $('khataKpiGrid').innerHTML =
+      '<div class="kpi-card"><div class="kpi-label">Total Billed</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + filtered.length + ' documents</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Received</div><div class="kpi-value" style="color:var(--success)">₹' + CMS.money(received, 0) + '</div><div class="kpi-sub">Paid + partial</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Pending Due</div><div class="kpi-value" style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</div><div class="kpi-sub">Receivables</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Collection Rate</div><div class="kpi-value">' + ((received + pending) > 0 ? Math.round((received / (received + pending)) * 100) : 100) + '%</div><div class="kpi-sub">Tracked bills</div></div>';
+
+    // Monthly bar chart
+    var mKeys = Object.keys(monthsMap).slice(-6);
+    var maxM = mKeys.reduce(function (mx, k) { return Math.max(mx, monthsMap[k]); }, 1);
+    $('khataMonthlyChart').innerHTML = mKeys.length
+      ? mKeys.map(function (k) {
+          var v = monthsMap[k], h = Math.max(10, Math.round((v / maxM) * 84));
+          return '<div class="bar-col"><span class="bar-val">₹' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) + '</span><div class="bar-fill" style="height:' + h + '%"></div><span class="bar-lbl">' + CMS.esc(k.slice(0, 6)) + '</span></div>';
+        }).join('')
+      : '<div class="muted" style="margin:auto">Create bills to see monthly trends</div>';
+
+    // Party dues
+    var topParties = Object.values(partyMap).sort(function (a, b) { return b.due - a.due || b.total - a.total; }).slice(0, 6);
+    $('khataPartyDuesList').innerHTML = topParties.length
+      ? topParties.map(function (p) {
+          return '<div class="cmd-row" data-party-filter="' + CMS.esc(p.name) + '"><span>' + CMS.esc(p.name) + ' <small class="muted">(' + p.count + ')</small></span>' +
+            '<strong style="color:' + (p.due > 0 ? 'var(--danger)' : 'var(--success)') + '">' + (p.due > 0 ? 'Due ₹' + CMS.money(p.due, 0) : '₹' + CMS.money(p.total, 0)) + '</strong></div>';
+        }).join('')
+      : '<div class="muted">No party dues yet</div>';
+
+    $('khataPartyDuesList').querySelectorAll('[data-party-filter]').forEach(function (el) {
+      el.addEventListener('click', function () { $('ledgerSearchInput').value = el.dataset.partyFilter; render(); });
+    });
+
+    $('khataCountBadge').textContent = filtered.length;
+    var tbody = $('khataTableBody');
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><h4>No matching bills</h4><p>Adjust your filters or create a new Cash Memo or GST Invoice.</p></div></td></tr>';
       return;
     }
-    function renderParty(name) {
-      var p = st.parties[name];
-      body.innerHTML =
-        '<div class="field" style="margin-bottom:12px"><label>Select Party</label><select id="stmtSel">' +
-          keys.map(function (k) { return '<option value="' + CMS.esc(k) + '"' + (k === name ? ' selected' : '') + '>' + CMS.esc(k) + '</option>'; }).join('') +
-        '</select></div>' +
-        '<div class="grid-3" style="margin-bottom:14px">' +
-          '<div class="kpi-card"><div class="kpi-label">Billed</div><div class="kpi-val" style="font-size:17px">₹' + CMS.money(p.total, 0) + '</div></div>' +
-          '<div class="kpi-card"><div class="kpi-label">Received</div><div class="kpi-val success" style="font-size:17px">₹' + CMS.money(p.paid, 0) + '</div></div>' +
-          '<div class="kpi-card"><div class="kpi-label">Pending</div><div class="kpi-val danger" style="font-size:17px">₹' + CMS.money(p.due, 0) + '</div></div>' +
-        '</div>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bill</th><th>Date</th><th>Status</th><th class="text-right">Amount</th></tr></thead><tbody>' +
-          p.bills.map(function (b) { return '<tr><td><strong>' + CMS.esc(b.memoNo) + '</strong></td><td>' + CMS.esc(b.memoDate || '') + '</td><td>' + CMS.esc((b.paymentStatus || 'none').toUpperCase()) + '</td><td class="text-right">₹' + CMS.money(b.netTotal) + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' +
-        '<button type="button" class="btn btn-whatsapp btn-block" id="stmtWaBtn" style="margin-top:14px">Share Statement on WhatsApp</button>';
-      $('stmtSel').addEventListener('change', function () { renderParty(this.value); });
-      $('stmtWaBtn').addEventListener('click', function () {
-        var txt = '*Account Statement: ' + p.name + '*\nTotal Billed: ₹' + CMS.money(p.total) + '\nReceived: ₹' + CMS.money(p.paid) + '\nPending Due: *₹' + CMS.money(p.due) + '*\nBills: ' + p.bills.length;
-        window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+
+    tbody.innerHTML = filtered.map(function (m) {
+      var st = m.paymentStatus || 'none';
+      var isGst = (m.docType === 'gst' || /^GST[-_]/i.test(m.memoNo));
+      return '<tr>' +
+        '<td><strong>' + CMS.esc(m.memoNo) + '</strong> <span class="badge ' + (isGst ? 'badge-info' : '') + '">' + (isGst ? 'GST' : 'MEMO') + '</span></td>' +
+        '<td>' + CMS.esc(m.memoDate || '') + '</td>' +
+        '<td><strong>' + CMS.esc(m.clientName || 'Walk-in') + '</strong>' + (m.location ? '<div class="muted" style="font-size:11.5px">' + CMS.esc(m.location) + '</div>' : '') + '</td>' +
+        '<td><span class="badge badge-' + st + '">' + (st === 'none' ? 'STANDARD' : st.toUpperCase()) + '</span></td>' +
+        '<td class="text-right"><strong>₹' + CMS.money(m.netTotal) + '</strong></td>' +
+        '<td class="text-right"><div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' +
+          ((st === 'unpaid' || st === 'partial') ? '<button type="button" class="btn btn-sm btn-wa k-rem" data-no="' + CMS.esc(m.memoNo) + '">Remind</button>' : '') +
+          '<button type="button" class="btn btn-sm k-view" data-no="' + CMS.esc(m.memoNo) + '">View</button>' +
+          '<button type="button" class="btn btn-sm btn-primary k-edit" data-no="' + CMS.esc(m.memoNo) + '">Edit</button>' +
+          '<button type="button" class="btn btn-sm btn-danger k-del" data-no="' + CMS.esc(m.memoNo) + '">×</button>' +
+        '</div></td></tr>';
+    }).join('');
+
+    tbody.querySelectorAll('.k-view').forEach(function (b) { b.addEventListener('click', function () { openQuickReader(b.dataset.no); }); });
+    tbody.querySelectorAll('.k-edit').forEach(function (b) { b.addEventListener('click', function () { CMS.editor.loadBill(b.dataset.no, false); }); });
+    tbody.querySelectorAll('.k-del').forEach(function (b) { b.addEventListener('click', function () { deleteBill(b.dataset.no); }); });
+    tbody.querySelectorAll('.k-rem').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = CMS.state.memos[b.dataset.no];
+        if (!m) return;
+        var net = Number(m.netTotal) || 0, adv = m.paymentStatus === 'partial' ? Math.max(0, Number(m.advanceAmount) || 0) : 0;
+        var due = Math.max(0, net - adv);
+        var digits = String(m.clientMobile || '').replace(/\D+/g, '');
+        if (digits.length === 10) digits = '91' + digits;
+        var msg = 'Namaste ' + (m.clientName || 'Sir/Madam') + ',\nReminder from *' + (CMS.state.profile.shopName || 'Cash Memo Studio') + '* for *' + m.memoNo + '*.\nPending Balance: *₹' + CMS.money(due) + '*. Thank you!';
+        window.open((digits ? 'https://wa.me/' + digits : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       });
-    }
-    renderParty(keys[0]);
-    modal.hidden = false;
-    CMSApp.pushModalState('statementModal');
+    });
   }
 
   function init() {
-    $('khSearch').addEventListener('input', renderKhata);
-    $('khMonthFilter').addEventListener('change', renderKhata);
-    $('khSort').addEventListener('change', renderKhata);
-    $('khExportCsvBtn').addEventListener('click', exportCsv);
-    $('khStatementBtn').addEventListener('click', openPartyStatementModal);
-    $('khSyncBtn').addEventListener('click', function () {
-      CMSDrive.connectAndSync(false, false).then(function () { CMSApp.toast('Synced with Google Drive', 'success'); }).catch(function (e) { CMSApp.toast(e.message || 'Sync cancelled', 'error'); });
+    $('ledgerSearchInput').addEventListener('input', render);
+    $('ledgerMonthFilter').addEventListener('change', render);
+    $('ledgerStatusFilter').addEventListener('change', render);
+    $('ledgerSortSelect').addEventListener('change', render);
+    $('exportCsvBtn').addEventListener('click', exportCsv);
+    $('openPartyStmtBtn').addEventListener('click', function () { openPartyStatement(''); });
+    $('khataSyncBtn').addEventListener('click', function () {
+      CMS.drive.connectAndSync(true).then(function () { CMS.showToast('Synced with Google Drive'); })
+        .catch(function (e) { CMS.showToast(e.message || 'Sync error', 'error'); });
     });
-    document.querySelectorAll('#khStatusPills .filter-pill').forEach(function (p) {
-      p.addEventListener('click', function () {
-        statusFilter = p.dataset.st;
-        document.querySelectorAll('#khStatusPills .filter-pill').forEach(function (x) { x.classList.toggle('active', x === p); });
-        renderKhata();
+    $('khataDocTypePills').querySelectorAll('button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        docTypeFilter = btn.dataset.dtype;
+        $('khataDocTypePills').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        render();
       });
     });
-    document.querySelectorAll('#khDocPills .filter-pill').forEach(function (p) {
-      p.addEventListener('click', function () {
-        docFilter = p.dataset.dt;
-        document.querySelectorAll('#khDocPills .filter-pill').forEach(function (x) { x.classList.toggle('active', x === p); });
-        renderKhata();
-      });
-    });
-    $('statementCloseBtn').addEventListener('click', function () { $('statementModal').hidden = true; });
   }
 
-  window.CMSKhata = {
-    init: init,
-    renderDashboard: renderDashboard,
-    renderKhata: renderKhata,
-    openPartyStatementModal: openPartyStatementModal
-  };
+  CMS.khata = { init: init, render: render, openPartyStatement: openPartyStatement };
 })();

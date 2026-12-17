@@ -1,10 +1,10 @@
 {
   "name": "Cash Memo Studio",
   "short_name": "MemoStudio",
-  "description": "Clean commercial Cash Memo, GST Tax Invoice, Khata Ledger & Thermal POS workspace",
+  "description": "Clean Commercial Cash Memo, GST Tax Invoice, Khata Ledger & Thermal POS Workspace",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
+  "background_color": "#f8fafc",
   "theme_color": "#0f172a",
   "orientation": "portrait-primary",
   "icons": [
