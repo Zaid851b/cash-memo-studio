@@ -1,0 +1,556 @@
+/* ==========================================================================
+   CASH MEMO STUDIO ULTRA ENTERPRISE v33 — NEXT-LEVEL FINTECH UI & GRAPHICS
+   Obsidian Glass Header • Vector Iconography • Live Floating HUD • Donut Gauge
+   Command Palette (Ctrl+K) • Thermal 80mm POS • Micro-Interactions
+   ========================================================================== */
+
+:root {
+  --u33-navy: #071226;
+  --u33-navy-2: #0f2140;
+  --u33-gold: #d4a017;
+  --u33-gold-bright: #fbbf24;
+  --u33-indigo: #3b82f6;
+  --u33-emerald: #10b981;
+  --u33-surface: rgba(255, 255, 255, 0.94);
+  --u33-border: rgba(148, 163, 184, 0.28);
+  --u33-shadow-elev: 0 20px 46px -14px rgba(7, 18, 38, 0.16), 0 6px 16px -6px rgba(15, 23, 42, 0.08);
+  --u33-shadow-glow: 0 12px 28px -8px rgba(37, 99, 235, 0.42);
+}
+
+/* Ambient Luxury Mesh Backdrop */
+body {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  background-color: #eef3f9;
+  background-image:
+    radial-gradient(at 8% 0%, rgba(37, 99, 235, 0.11) 0px, transparent 42%),
+    radial-gradient(at 92% 4%, rgba(212, 160, 23, 0.13) 0px, transparent 38%),
+    radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.07) 0px, transparent 45%) !important;
+  background-attachment: fixed !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.theme-dark {
+  background-color: #070d1a !important;
+  background-image:
+    radial-gradient(at 10% 0%, rgba(37, 99, 235, 0.22) 0px, transparent 44%),
+    radial-gradient(at 90% 6%, rgba(212, 160, 23, 0.15) 0px, transparent 40%),
+    radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.09) 0px, transparent 48%) !important;
+}
+
+/* ================= OBSIDIAN GLASS TOP HEADER ================= */
+.workspace-nav, #workspaceNav {
+  background: linear-gradient(135deg, rgba(7, 18, 38, 0.94) 0%, rgba(15, 33, 64, 0.92) 100%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 12px 32px -8px rgba(2, 6, 23, 0.45) !important;
+  padding: 8px 16px !important;
+}
+
+.workspace-nav::after {
+  height: 2.5px !important;
+  background: linear-gradient(90deg, #d4a017 0%, #fbbf24 35%, #3b82f6 70%, #10b981 100%) !important;
+}
+
+.ws-logo-btn, #navMonogram {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #fde68a 0%, #d4a017 55%, #b45309 100%) !important;
+  color: #071226 !important;
+  box-shadow: 0 6px 18px rgba(212, 160, 23, 0.42), inset 0 1px 1px rgba(255,255,255,0.6) !important;
+}
+
+.ws-brand-title {
+  letter-spacing: -0.02em !important;
+  font-size: 14.5px !important;
+  color: #ffffff !important;
+}
+
+.ws-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.u33-hdr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.u33-hdr-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(251, 191, 36, 0.6);
+  transform: translateY(-1px);
+}
+
+.u33-hdr-pill.gold {
+  background: linear-gradient(135deg, rgba(212, 160, 23, 0.22) 0%, rgba(251, 191, 36, 0.14) 100%);
+  border-color: rgba(251, 191, 36, 0.52);
+  color: #fde68a;
+}
+
+.u33-hdr-pill kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+}
+
+@media (max-width: 720px) {
+  .u33-hdr-pill .u33-hide-sm,
+  .u33-hdr-pill kbd { display: none; }
+  .u33-hdr-pill { padding: 6px 9px; }
+}
+
+/* ================= LUXURY SIDEBAR RAIL & DRAWER ================= */
+.left-sidebar-drawer, #leftSidebarDrawer {
+  background: linear-gradient(180deg, #071226 0%, #0b1b36 55%, #091529 100%) !important;
+  border-right: 1px solid rgba(251, 191, 36, 0.18) !important;
+  box-shadow: 12px 0 38px -10px rgba(2, 6, 23, 0.52) !important;
+}
+
+.left-sidebar-drawer .ws-tab-btn {
+  border-radius: 11px !important;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.left-sidebar-drawer .ws-tab-btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  stroke-width: 2.1;
+}
+
+.left-sidebar-drawer .ws-tab-btn.active {
+  background: linear-gradient(135deg, #d4a017 0%, #f59e0b 100%) !important;
+  color: #071226 !important;
+  box-shadow: 0 8px 22px -4px rgba(245, 158, 11, 0.45) !important;
+}
+
+.u33-pro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+}
+
+/* ================= ELEVATED GLASS SURFACES & CARDS ================= */
+.controls, .sw-card, .settings-card, .reader-panel, .kp-panel {
+  border-radius: 20px !important;
+  border: 1px solid var(--u33-border) !important;
+  box-shadow: var(--u33-shadow-elev) !important;
+}
+
+.editor-card-group {
+  border-radius: 15px !important;
+  border: 1px solid rgba(203, 213, 225, 0.78) !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease !important;
+}
+
+.editor-card-group:focus-within {
+  border-color: rgba(37, 99, 235, 0.55) !important;
+  box-shadow: 0 8px 24px -8px rgba(37, 99, 235, 0.16) !important;
+}
+
+/* Interactive KPI Cards with Subtle Glow */
+.kpi-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px !important;
+  border: 1px solid var(--u33-border) !important;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+}
+
+.kpi-box::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #081b33, #3b82f6);
+}
+.kpi-box.gold::before { background: linear-gradient(90deg, #d4a017, #fbbf24); }
+.kpi-box.green::before { background: linear-gradient(90deg, #059669, #34d399); }
+.kpi-box.red::before { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+.kpi-box:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 22px 40px -14px rgba(8, 27, 51, 0.18) !important;
+}
+
+/* ================= LIVE FLOATING BILL HUD (BOTTOM PILL) ================= */
+.u33-floating-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%) translateY(0);
+  z-index: 230;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 16px;
+  background: linear-gradient(135deg, rgba(7, 18, 38, 0.94) 0%, rgba(15, 33, 64, 0.94) 100%);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 999px;
+  box-shadow: 0 20px 44px -8px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(255,255,255,0.06) inset;
+  color: #f8fafc;
+  max-width: calc(100vw - 24px);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+.u33-floating-hud.hud-hidden {
+  transform: translateX(-50%) translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.u33-hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.u33-hud-mode {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.u33-hud-total {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.u33-hud-items {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.u33-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.u33-hud-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.u33-hud-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+.u33-hud-btn.wa {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.u33-hud-btn.thermal {
+  background: linear-gradient(135deg, #d4a017, #f59e0b);
+  border-color: transparent;
+  color: #071226;
+}
+
+@media (max-width: 640px) {
+  .u33-floating-hud {
+    bottom: 10px;
+    padding: 7px 10px 7px 12px;
+    gap: 8px;
+  }
+  .u33-hud-items { display: none; }
+  .u33-hud-btn span.lbl { display: none; }
+  .u33-hud-btn { padding: 7px 9px; }
+}
+
+/* ================= INTERACTIVE SVG DONUT GAUGE IN KHATA ================= */
+.u33-donut-panel {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.u33-donut-wrap {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  margin: 0 auto;
+}
+
+.u33-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.u33-donut-pct {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--navy);
+  line-height: 1;
+}
+
+body.theme-dark .u33-donut-pct { color: #f8fafc; }
+
+.u33-donut-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.u33-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.u33-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.u33-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+/* ================= EXECUTIVE COMMAND PALETTE (CTRL+K) ================= */
+.u33-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(7, 18, 38, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 14px 20px;
+}
+
+.u33-cmd-backdrop[hidden] { display: none !important; }
+
+.u33-cmd-box {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 20px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 32px 80px rgba(2, 6, 23, 0.55);
+  overflow: hidden;
+  animation: modalSpringPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body.theme-dark .u33-cmd-box {
+  background: #0f1a2e;
+  color: #f8fafc;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.u33-cmd-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.u33-cmd-input-wrap input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  padding: 2px 0 !important;
+}
+
+.u33-cmd-results {
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.u33-cmd-group {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  padding: 6px 10px 4px;
+}
+
+.u33-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.u33-cmd-row:hover {
+  background: linear-gradient(135deg, #081b33 0%, #1e3a8a 100%);
+  color: #fde68a;
+  transform: translateX(2px);
+}
+
+.u33-cmd-row small {
+  font-weight: 600;
+  opacity: 0.72;
+  font-size: 11px;
+}
+
+/* ================= PREMIUM TOAST NOTIFICATION STACK ================= */
+#u33ToastStack {
+  position: fixed;
+  top: 66px;
+  right: 16px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.u33-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(7, 18, 38, 0.95);
+  color: #ffffff;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 10px 15px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 16px 34px rgba(2, 6, 23, 0.35);
+  opacity: 0;
+  transform: translateX(24px);
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.u33-toast.show {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.u33-toast.success { border-color: rgba(16, 185, 129, 0.55); }
+.u33-toast.error { border-color: rgba(239, 68, 68, 0.6); background: #7f1d1d; }
+
+/* ================= 80mm THERMAL POS RECEIPT PREVIEW ================= */
+.u33-thermal-paper {
+  width: 302px;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #000000;
+  font-family: ui-monospace, 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.38;
+  padding: 16px 14px;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+}
+
+.u33-thermal-paper hr {
+  border: 0;
+  border-top: 1px dashed #000000;
+  margin: 7px 0;
+}
+
+.u33-thermal-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.u33-thermal-paper th,
+.u33-thermal-paper td {
+  padding: 2px 0;
+  text-align: left;
+}
+
+/* Crisp Print Protection */
+@media print {
+  .u33-floating-hud,
+  .u33-cmd-backdrop,
+  #u33ToastStack,
+  .u33-hdr-pill,
+  .u33-pro-badge {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+}
