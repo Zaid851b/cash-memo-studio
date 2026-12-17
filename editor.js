@@ -31,44 +31,69 @@
     return { cls: 'desc-wrap-3', slots: 3 };
   }
 
-  function defaultDocNo(mode) {
-    var yr = new Date().getFullYear();
+  function getDocPrefix(mode) {
     var numCfg = (CMS.state.profile && CMS.state.profile.docNumbering) || CMS.DEFAULT_DOC_NUMBERING || { memoPrefix: 'MEMO', gstPrefix: 'GST', quotePrefix: 'QUO', startNo: 1, padLength: 3 };
-    var start = Math.max(1, Number(numCfg.startNo) || 1);
-    var pad = Math.max(2, Math.min(6, Number(numCfg.padLength) || 3));
-    var seq = String(start).padStart(pad, '0');
-    if (mode === 'gst') return (numCfg.gstPrefix || 'GST').trim().toUpperCase() + '-' + yr + '-' + seq;
-    if (mode === 'quotation') return (numCfg.quotePrefix || 'QUO').trim().toUpperCase() + '-' + yr + '-' + seq;
-    return (numCfg.memoPrefix || 'MEMO').trim().toUpperCase() + '-' + yr + '-' + seq;
+    if (mode === 'gst') return String(numCfg.gstPrefix || 'GST').trim().toUpperCase();
+    if (mode === 'quotation') return String(numCfg.quotePrefix || 'QUO').trim().toUpperCase();
+    return String(numCfg.memoPrefix || 'MEMO').trim().toUpperCase();
   }
 
-  function incrementNo(str) {
-    return /(\d+)$/.test(str)
-      ? str.replace(/(\d+)$/, function (m) { return String(Number(m) + 1).padStart(m.length, '0'); })
-      : str + '-1';
+  function getDocNumConfig() {
+    var numCfg = (CMS.state.profile && CMS.state.profile.docNumbering) || CMS.DEFAULT_DOC_NUMBERING || { memoPrefix: 'MEMO', gstPrefix: 'GST', quotePrefix: 'QUO', startNo: 1, padLength: 3 };
+    var start = Math.max(1, parseInt(numCfg.startNo, 10) || 1);
+    var pad = Math.max(2, Math.min(6, parseInt(numCfg.padLength, 10) || 3));
+    return { start: start, pad: pad };
+  }
+
+  function defaultDocNo(mode) {
+    var m = mode || CMS.state.docMode || 'cash_memo';
+    var yr = new Date().getFullYear();
+    var cfg = getDocNumConfig();
+    return getDocPrefix(m) + '-' + yr + '-' + String(cfg.start).padStart(cfg.pad, '0');
   }
 
   function getNextDocNo(mode) {
-    var m = mode || CMS.state.docMode;
-    var bestNo = '', bestNum = -1;
-    Object.values(CMS.state.memos).forEach(function (rec) {
+    var m = mode || CMS.state.docMode || 'cash_memo';
+    var activeFirmId = CMS.state.activeFirmId || '';
+    var yr = new Date().getFullYear();
+    var cfg = getDocNumConfig();
+    var expectedPrefix = getDocPrefix(m);
+    var maxNum = -1;
+    var bestPad = cfg.pad;
+    var bestBase = expectedPrefix + '-' + yr + '-';
+
+    Object.values(CMS.state.memos || {}).forEach(function (rec) {
       if (!rec || !rec.memoNo) return;
+      if (rec.firmId && activeFirmId && rec.firmId !== activeFirmId) return;
       if (CMS.getDocType(rec) !== m) return;
       var no = String(rec.memoNo).trim();
-      var match = no.match(/(\d+)$/);
-      var num = match ? Number(match[1]) : 0;
-      if (num > bestNum || (num === bestNum && no > bestNo)) { bestNum = num; bestNo = no; }
+      var match = no.match(/^(.*?)(\d+)$/);
+      if (!match) return;
+      var base = match[1];
+      var digits = match[2];
+      var num = parseInt(digits, 10);
+      if (isNaN(num)) return;
+      if (num > maxNum) {
+        maxNum = num;
+        var detectedPad = Math.max(2, Math.min(6, digits.length));
+        if (base && base.toUpperCase().indexOf(expectedPrefix) === 0) {
+          bestBase = base;
+          bestPad = detectedPad;
+        } else {
+          bestBase = expectedPrefix + '-' + yr + '-';
+          bestPad = Math.max(cfg.pad, detectedPad);
+        }
+      }
     });
-    Object.keys(CMS.state.deletedTombstones || {}).forEach(function (no) {
-      var rm = /^GST[-_]/i.test(no) ? 'gst' : (/^QUO[-_]/i.test(no) ? 'quotation' : 'cash_memo');
-      if (rm !== m) return;
-      var match = no.match(/(\d+)$/);
-      var num = match ? Number(match[1]) : 0;
-      if (num > bestNum) { bestNum = num; bestNo = no; }
-    });
-    var cand = bestNo ? incrementNo(bestNo) : defaultDocNo(m);
+
+    var nextNum = maxNum >= 0 ? Math.max(maxNum + 1, cfg.start) : cfg.start;
+    var padWidth = maxNum >= 0 ? bestPad : cfg.pad;
+    var cand = bestBase + String(nextNum).padStart(padWidth, '0');
     var guard = 0;
-    while ((CMS.state.memos[cand] || CMS.state.deletedTombstones[cand]) && guard++ < 500) cand = incrementNo(cand);
+    while (CMS.state.memos && CMS.state.memos[cand] && guard++ < 1000) {
+      nextNum++;
+      cand = bestBase + String(nextNum).padStart(padWidth, '0');
+    }
     return cand;
   }
 
@@ -524,18 +549,126 @@
     });
   }
 
+  function getDraftStorageKey() {
+    return 'cms_draft_v36_1_' + (CMS.state.activeFirmId || 'default');
+  }
+
+  function saveRecoveryDraft() {
+    if (CMS.state.isEditingExisting) return;
+    if (!$('memoNo')) return;
+    try {
+      var calc = computeTotals();
+      var meaningful = calc.activeItems.length > 0 || $('clientName').value.trim() || $('location').value.trim() || $('clientMobile').value.trim() || calc.freightVal > 0 || calc.discountVal > 0 || calc.status !== 'none';
+      if (!meaningful) {
+        sessionStorage.removeItem(getDraftStorageKey());
+        return;
+      }
+      var draft = {
+        firmId: CMS.state.activeFirmId,
+        docMode: CMS.state.docMode,
+        memoNo: $('memoNo').value,
+        memoDate: $('memoDate').value,
+        clientName: $('clientName').value,
+        location: $('location').value,
+        clientMobile: $('clientMobile').value,
+        items: CMS.state.items.map(function (x) { return { description: x.description || '', hsn: x.hsn || '', unit: x.unit || '', qty: x.qty, rate: x.rate }; }),
+        freightCharge: $('freightCharge').value,
+        discountAmount: $('discountAmount').value,
+        paymentStatus: $('paymentStatus').value,
+        advanceAmount: $('advanceAmount').value,
+        gstBillMeta: Object.assign({}, CMS.state.gstBillMeta)
+      };
+      sessionStorage.setItem(getDraftStorageKey(), JSON.stringify(draft));
+    } catch (e) {}
+  }
+
+  function clearRecoveryDraft() {
+    try { sessionStorage.removeItem(getDraftStorageKey()); } catch (e) {}
+  }
+
+  function restoreRecoveryDraftIfAny() {
+    try {
+      var raw = sessionStorage.getItem(getDraftStorageKey());
+      if (!raw) return false;
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return false;
+      if (d.firmId && CMS.state.activeFirmId && d.firmId !== CMS.state.activeFirmId) return false;
+      if (d.docMode === 'gst' || d.docMode === 'quotation' || d.docMode === 'cash_memo') {
+        CMS.state.docMode = d.docMode;
+      }
+      CMS.state.isEditingExisting = false;
+      CMS.state.activeSavedKey = '';
+      $('memoNo').value = (d.memoNo && !CMS.state.memos[d.memoNo]) ? d.memoNo : getNextDocNo(CMS.state.docMode);
+      $('memoDate').value = d.memoDate || CMS.today();
+      $('clientName').value = d.clientName || '';
+      $('location').value = d.location || '';
+      $('clientMobile').value = d.clientMobile || '';
+      $('freightCharge').value = d.freightCharge || '';
+      $('discountAmount').value = d.discountAmount || '';
+      $('paymentStatus').value = d.paymentStatus || 'none';
+      $('advanceAmount').value = d.advanceAmount || '';
+      $('advanceWrap').hidden = $('paymentStatus').value !== 'partial';
+      if (Array.isArray(d.items) && d.items.length) {
+        CMS.state.items = d.items.map(function (x) { return { description: x.description || '', hsn: x.hsn || '', unit: x.unit || '', qty: x.qty != null ? x.qty : 1, rate: x.rate != null ? x.rate : '' }; });
+      }
+      if (d.gstBillMeta && typeof d.gstBillMeta === 'object') {
+        CMS.state.gstBillMeta = Object.assign(CMS.state.gstBillMeta, d.gstBillMeta);
+        var gm = CMS.state.gstBillMeta;
+        if ($('gstTaxMode')) $('gstTaxMode').value = gm.taxMode || 'cgst_sgst';
+        if ($('gstRate')) $('gstRate').value = String(gm.gstRate || '18');
+        if ($('gstBuyerGstin')) $('gstBuyerGstin').value = gm.buyerGstin || '';
+        if ($('gstBuyerState')) $('gstBuyerState').value = gm.buyerState || '';
+        if ($('gstBuyerPan')) $('gstBuyerPan').value = gm.buyerPan || '';
+        if ($('gstVehicleNo')) $('gstVehicleNo').value = gm.vehicleNo || '';
+        if ($('gstTransporter')) $('gstTransporter').value = gm.transporter || '';
+        if ($('gstBrokerName')) $('gstBrokerName').value = gm.brokerName || '';
+        if ($('gstEwayBillNo')) $('gstEwayBillNo').value = gm.ewayBillNo || '';
+        if ($('gstCopyLabel')) $('gstCopyLabel').value = gm.copyLabel || 'Original For Recipient';
+      }
+      hasUnsaved = true;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function updateDraftUI() {
+    var badge = $('editorDraftBadge');
+    var saveBtn = $('saveBillBtn');
+    var discardBtn = $('discardBillBtn');
+    var isEditing = Boolean(CMS.state.isEditingExisting && CMS.state.activeSavedKey);
+    var isSavedNew = Boolean(!isEditing && CMS.state.activeSavedKey && !hasUnsaved);
+
+    if (saveBtn) {
+      saveBtn.textContent = isEditing ? 'Update Bill' : (isSavedNew ? 'Saved in Khata' : 'Save to Khata');
+    }
+    if (discardBtn) {
+      discardBtn.textContent = isEditing ? 'Cancel Edit' : 'Discard / Cancel';
+    }
+    if (badge) {
+      badge.classList.remove('is-draft', 'is-saved', 'is-editing');
+      if (isEditing) {
+        badge.classList.add('is-editing');
+        badge.textContent = hasUnsaved ? 'Editing Saved Bill • Unsaved changes' : 'Editing Saved Bill';
+      } else if (isSavedNew) {
+        badge.classList.add('is-saved');
+        badge.textContent = 'Saved in Khata • ' + CMS.state.activeSavedKey;
+      } else {
+        badge.classList.add('is-draft');
+        badge.textContent = hasUnsaved ? 'Unsaved Draft • Not in Khata' : 'Draft • Not saved to Khata';
+      }
+    }
+  }
+
   function captureSnapshot(syncRemote) {
     var memoNo = $('memoNo').value.trim();
-    if (!memoNo) return;
+    if (!memoNo) return false;
     var calc = computeTotals();
     var meaningful = calc.activeItems.length > 0 || $('clientName').value.trim() || $('location').value.trim() || $('clientMobile').value.trim() || calc.freightVal > 0 || calc.discountVal > 0 || calc.status !== 'none';
-    if (!meaningful && !CMS.state.memos[memoNo] && !CMS.state.activeSavedKey) return;
+    if (!meaningful && !CMS.state.memos[memoNo] && !CMS.state.activeSavedKey) return false;
 
     var prevKey = CMS.state.activeSavedKey;
     if (memoNo !== prevKey && CMS.state.memos[memoNo]) {
-      hasUnsaved = false;
       CMS.showToast('Bill number "' + memoNo + '" already exists! Use a unique number or edit it from Khata.', 'error');
-      return;
+      return false;
     }
     if (prevKey && prevKey !== memoNo && CMS.state.memos[prevKey]) {
       CMS.state.deletedTombstones[prevKey] = new Date().toISOString();
@@ -567,28 +700,65 @@
     CMS.state.activeSavedKey = memoNo;
     CMS.state.pendingSync = true;
     hasUnsaved = false;
+    clearRecoveryDraft();
     CMS.saveMemos();
     updateEditBanner();
+    updateDraftUI();
     CMS.drive.updateSyncBadge('idle');
     if (syncRemote) CMS.drive.pushIfConnected();
+    return true;
+  }
+
+  function saveBillToKhata() {
+    var memoNo = $('memoNo').value.trim();
+    if (!memoNo) {
+      CMS.showToast('Please enter a bill number before saving.', 'error');
+      return false;
+    }
+    var calc = computeTotals();
+    var meaningful = calc.activeItems.length > 0 || $('clientName').value.trim() || $('location').value.trim() || $('clientMobile').value.trim() || calc.freightVal > 0 || calc.discountVal > 0 || calc.status !== 'none';
+    if (!meaningful) {
+      CMS.showToast('Add at least one item or customer name before saving to Khata.', 'error');
+      return false;
+    }
+    var wasEditing = Boolean(CMS.state.isEditingExisting);
+    var ok = captureSnapshot(true);
+    if (ok) {
+      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata');
+    }
+    return ok;
+  }
+
+  function discardDraft() {
+    var wasEditing = Boolean(CMS.state.isEditingExisting);
+    clearTimeout(saveTimer);
+    clearRecoveryDraft();
+    hasUnsaved = false;
+    CMS.state.isEditingExisting = false;
+    CMS.state.activeSavedKey = '';
+    startNewBill();
+    CMS.showToast(wasEditing ? 'Changes discarded — original bill kept in Khata' : 'Draft discarded');
   }
 
   function scheduleSave() {
     hasUnsaved = true;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { captureSnapshot(true); }, 650);
+    saveTimer = setTimeout(function () { saveRecoveryDraft(); }, 300);
+    updateDraftUI();
   }
 
   function flushSave() {
-    if (!hasUnsaved) return;
     clearTimeout(saveTimer);
-    captureSnapshot(true);
+    if (hasUnsaved && !CMS.state.isEditingExisting) {
+      saveRecoveryDraft();
+    }
   }
 
   function updateEditBanner() {
-    var isEditing = Boolean(CMS.state.activeSavedKey);
+    var isEditing = Boolean(CMS.state.isEditingExisting && CMS.state.activeSavedKey);
     $('editModeBanner').hidden = !isEditing;
-    if (isEditing) $('editModeLabel').textContent = 'Editing: ' + CMS.state.activeSavedKey;
+    if (isEditing) $('editModeLabel').textContent = 'Editing Saved Bill: ' + CMS.state.activeSavedKey;
+    updateDraftUI();
   }
 
   function syncModeUI() {
@@ -618,11 +788,13 @@
   }
 
   function startNewBill(modeOverride) {
-    flushSave();
+    clearTimeout(saveTimer);
+    clearRecoveryDraft();
     if (modeOverride) {
       CMS.state.docMode = modeOverride;
       CMS.saveGstCfg();
     }
+    CMS.state.isEditingExisting = false;
     CMS.state.activeSavedKey = '';
     hasUnsaved = false;
     $('memoNo').value = getNextDocNo(CMS.state.docMode);
@@ -658,8 +830,9 @@
   function loadBill(memoNo, cloneAsNew) {
     var rec = CMS.state.memos[memoNo];
     if (!rec) return;
-    flushSave();
-    var recMode = rec.docType || (/^GST[-_]/i.test(memoNo) ? 'gst' : (/^QUO[-_]/i.test(memoNo) ? 'quotation' : 'cash_memo'));
+    clearTimeout(saveTimer);
+    clearRecoveryDraft();
+    var recMode = CMS.getDocType(rec);
     CMS.state.docMode = recMode;
     CMS.state.gstBillMeta = {
       buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',
@@ -671,7 +844,9 @@
     if (rec.gstDetails && rec.gstDetails.gstBillMeta) {
       CMS.state.gstBillMeta = Object.assign(CMS.state.gstBillMeta, rec.gstDetails.gstBillMeta);
     }
+    CMS.state.isEditingExisting = !cloneAsNew;
     CMS.state.activeSavedKey = cloneAsNew ? '' : rec.memoNo;
+    hasUnsaved = Boolean(cloneAsNew);
     $('memoNo').value = cloneAsNew ? getNextDocNo(recMode) : rec.memoNo;
     $('memoDate').value = cloneAsNew ? CMS.today() : (rec.memoDate || CMS.today());
     $('clientName').value = rec.clientName || '';
@@ -711,11 +886,11 @@
     syncModeUI();
     renderPreview(cloneAsNew);
     CMS.switchView('editor');
-    if (cloneAsNew) CMS.showToast('Duplicated into new bill ' + $('memoNo').value);
+    if (cloneAsNew) CMS.showToast('Duplicated into draft ' + $('memoNo').value);
   }
 
   function renderSheetsToFiles() {
-    flushSave();
+    captureSnapshot(true);
     if (typeof window.html2canvas !== 'function') return Promise.reject(new Error('Export library still loading...'));
     var previewCol = document.querySelector('.preview-col');
     var wasHiddenMobile = previewCol && getComputedStyle(previewCol).display === 'none';
@@ -787,9 +962,13 @@
       btn.addEventListener('click', function () {
         CMS.state.docMode = btn.dataset.mode;
         CMS.saveGstCfg();
-        if (!CMS.state.activeSavedKey) $('memoNo').value = getNextDocNo(CMS.state.docMode);
+        if (!CMS.state.isEditingExisting && !CMS.state.activeSavedKey) {
+          $('memoNo').value = getNextDocNo(CMS.state.docMode);
+        }
         syncModeUI();
         renderPreview(false);
+        if (hasUnsaved && !CMS.state.isEditingExisting) saveRecoveryDraft();
+        updateDraftUI();
       });
     });
 
@@ -862,7 +1041,9 @@
       renderItemEditors();
       renderPreview(true);
     });
-    $('bannerNewBillBtn').addEventListener('click', function () { startNewBill(); });
+    $('bannerNewBillBtn').addEventListener('click', function () { discardDraft(); });
+    if ($('saveBillBtn')) $('saveBillBtn').addEventListener('click', function () { saveBillToKhata(); });
+    if ($('discardBillBtn')) $('discardBillBtn').addEventListener('click', function () { discardDraft(); });
 
     // Bulk Paste
     $('openBulkModalBtn').addEventListener('click', function () { $('bulkModal').hidden = false; $('bulkPasteInput').focus(); });
@@ -918,8 +1099,8 @@
     });
 
     // Exports & Share
-    $('printPdfBtn').addEventListener('click', function () { flushSave(); window.print(); });
-    $('openThermalBtn').addEventListener('click', function () { flushSave(); CMS.thermal.open(); });
+    $('printPdfBtn').addEventListener('click', function () { captureSnapshot(true); window.print(); });
+    $('openThermalBtn').addEventListener('click', function () { captureSnapshot(true); CMS.thermal.open(); });
     $('openDesignerBtn').addEventListener('click', function () { CMS.designer.open(); });
     $('toggleZoomBtn').addEventListener('click', function () {
       zoom100 = !zoom100;
@@ -963,6 +1144,10 @@
     $('mobQuickThermalBtn').addEventListener('click', function () { $('openThermalBtn').click(); });
 
     window.addEventListener('resize', fitPreviewSheets);
+    CMS.state.isEditingExisting = false;
+    CMS.state.activeSavedKey = '';
+    restoreRecoveryDraftIfAny();
+    updateEditBanner();
     syncModeUI();
     renderPreview(false);
   }
@@ -970,9 +1155,10 @@
   function onFirmSwitch() {
     hasUnsaved = false;
     clearTimeout(saveTimer);
+    CMS.state.isEditingExisting = false;
     CMS.state.activeSavedKey = '';
     if ($('gstTaxMode')) $('gstTaxMode').value = CMS.state.gstCfg.taxMode || 'cgst_sgst';
-    if ($('gstRateSelect')) $('gstRateSelect').value = CMS.state.gstCfg.gstRate || '18';
+    if ($('gstRate')) $('gstRate').value = String(CMS.state.gstCfg.gstRate || '18');
     if ($('gstCopyLabel')) $('gstCopyLabel').value = CMS.state.gstCfg.copyLabel || 'Original For Recipient';
     if ($('quoteValidity')) $('quoteValidity').value = (CMS.state.quoteMeta && CMS.state.quoteMeta.validityDays) || '15 Days';
     if ($('quoteNote')) $('quoteNote').value = (CMS.state.quoteMeta && CMS.state.quoteMeta.quoteNote) || '';
@@ -987,6 +1173,8 @@
       $('paymentStatus').value = 'none';
       $('advanceAmount').value = '';
       if ($('advanceWrap')) $('advanceWrap').hidden = true;
+      CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
+      restoreRecoveryDraftIfAny();
       updateEditBanner();
       syncModeUI();
       renderPreview(false);
@@ -1001,9 +1189,13 @@
     renderPreview: renderPreview,
     startNewBill: startNewBill,
     loadBill: loadBill,
+    captureSnapshot: captureSnapshot,
+    saveBillToKhata: saveBillToKhata,
+    discardDraft: discardDraft,
     flushSave: flushSave,
     fitPreviewSheets: fitPreviewSheets,
     getNextDocNo: getNextDocNo,
+    updateEditBanner: updateEditBanner,
     setQrOverrideEdited: function (v) { qrOverrideEdited = Boolean(v); }
   };
 })();

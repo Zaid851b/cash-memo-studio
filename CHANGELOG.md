@@ -1,5 +1,30 @@
 # Changelog — Cash Memo Studio
 
+## v36.1 — Mobile Header Concept 4, Sequence Engine, Draft Mode & Edit Banner Fix (2026-12-18)
+### Improved & Fixed
+- **Mobile Header Redesign — Concept 4 (`index.html`, `app-shell.css`, `app.js`, `invoice-sheets.css`):**
+  - Restored a clean, uncluttered mobile topbar (`<= 960px`) with full visible screen title on the left and Search, Sync, Theme, and `+ New Bill` on the right.
+  - Moved the mobile Firm Switcher into a sleek, full-width **Active Firm Strip** (`#mobileFirmStrip`) directly below `<header class="topbar">` with an emerald active dot, full untruncated Active Firm Name, and `Switch ▾` trigger opening `openFirmSwitcherModal()`.
+  - Full Light Mode & Dark Mode support via existing CSS variables; hidden on desktop (`> 960px`) and on print.
+- **Document Numbering Sequence Engine (`editor.js`):**
+  - Rewrote `getNextDocNo(mode)` to perform a true numeric maximum scan strictly scoped to `CMS.state.activeFirmId` and `docType` (`cash_memo`, `gst`, `quotation`).
+  - Respects each firm's `profile.docNumbering` prefixes (`memoPrefix`, `gstPrefix`, `quotePrefix`) and zero-padding width (min 2–3 digits, preserving existing width such as `09 -> 10` and `099 -> 100`).
+  - Editing older bills never regresses the next sequence number; cancelled/discarded drafts never waste sequence numbers; collision guard prevents duplicate numbers; switching document modes on a new draft immediately updates `#memoNo`.
+- **Draft Mode + Explicit Save / Discard (`index.html`, `app-shell.css`, `editor.js`):**
+  - Stopped keystrokes and `renderPreview(true)` from auto-saving incomplete drafts into Khata (`CMS.state.memos`) or triggering Drive sync on every edit.
+  - Added lightweight per-firm `sessionStorage` recovery drafts (`cms_draft_v36_1_<firmId>`) so accidental refreshes preserve work without polluting Khata.
+  - Added explicit **Save to Khata** / **Update Bill** (`#saveBillBtn`) and **Discard / Cancel** (`#discardBillBtn`) buttons with live status pill (`#editorDraftBadge`).
+  - Bills save to Khata (`captureSnapshot(true)`) ONLY on explicit Save/Update or when triggering an output/share action (WhatsApp Share, HD PNG Export, Print / PDF, or 80mm Thermal POS).
+  - Updated `flushSave()` so tab/view switches or reloads never silently dump unfinished drafts into Khata.
+- **Fixed "Editing Saved Bill" Banner Bug (`store.js`, `editor.js`, `index.html`):**
+  - Added explicit `CMS.state.isEditingExisting` flag (default `false`), set to `true` ONLY when explicitly opening a saved bill via `loadBill(memoNo, false)`.
+  - Reset to `false` inside `startNewBill()`, `onFirmSwitch()`, `discardDraft()`, and `loadBill(memoNo, true)` (Repeat/Clone).
+  - `#editModeBanner` now appears ONLY when `CMS.state.isEditingExisting && CMS.state.activeSavedKey` is true, showing `Editing Saved Bill: <memoNo>` with a `Cancel Edit / + New Bill` action.
+- **Cache & Version Bump (`index.html`, `store.js`, `sw.js`):**
+  - Bumped asset query parameters to `?v=36.1`, `BUILD_VERSION` to `CMS-BUILD-2026.12.18.01-V36.1-MULTIFIRM`, and Service Worker cache to `cms-studio-v36.1`.
+
+---
+
 ## v36.0 — Multi-Firm Management System (2026-12-17)
 ### Added
 - **Multi-Firm Core Engine (`store.js`):** Strict `firm_id`-namespaced storage (`cms_firm_<firmId>__*`), firm registry (`cashMemoStudio_FirmsRegistry_v1`), global license persistence (`cashMemoStudio_GlobalLicense_v1`), and full firm CRUD (`createFirm`, `updateFirmMeta`, `deleteFirm`, `setDefaultFirm`, `switchFirm`).

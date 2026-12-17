@@ -661,6 +661,7 @@
     st.qrLockDefault = data.qrLockDefault;
     st.pendingSync = data.pendingSync;
     st.activeSavedKey = '';
+    st.isEditingExisting = false;
     st.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
     st.gstBillMeta = {
       buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',
@@ -673,7 +674,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.17.10-V36.0-MULTIFIRM',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.18.01-V36.1-MULTIFIRM',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -700,6 +701,7 @@
       pendingSync: initialData.pendingSync,
       corruptedKeys: corruptedKeys,
       activeSavedKey: '',
+      isEditingExisting: false,
       items: [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }],
       gstBillMeta: {
         buyerGstin: '', buyerState: '', buyerPan: '', vehicleNo: '',

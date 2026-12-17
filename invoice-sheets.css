@@ -430,7 +430,7 @@ table.gst-items-table tr.gst-total-bar td { border-top: 1.5px solid #1e293b; bor
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body.mob-editor-edit .preview-col, body.mob-editor-preview .preview-col { display: block !important; }
   html, body { margin: 0; padding: 0; background: #ffffff !important; width: 794px; }
-  .sidebar, .topbar, .mobile-bottom-nav, .mobile-sticky-total, .mobile-editor-switch,
+  .sidebar, .topbar, .mobile-firm-strip, .mobile-bottom-nav, .mobile-sticky-total, .mobile-editor-switch,
   .editor-col, .preview-toolbar, #viewDashboard, #viewKhata, #viewCatalog, #viewSettings,
   .modal-backdrop, .drawer-backdrop, .side-drawer, #toastHost { display: none !important; }
   .app-shell, .main-col, .workspace-container, .editor-layout, .preview-col { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }

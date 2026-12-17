@@ -16,6 +16,8 @@
       : (active ? active.name : 'Primary Business');
     var pillLbl = $('topFirmLabel');
     if (pillLbl) pillLbl.textContent = activeName;
+    var mobLbl = $('mobileFirmLabel');
+    if (mobLbl) mobLbl.textContent = activeName;
   }
 
   function openFirmSwitcherModal() {
@@ -230,6 +232,7 @@
     });
     $('topNewBillBtn').addEventListener('click', function () { CMS.editor.startNewBill(); });
     if ($('topFirmSwitcherBtn')) $('topFirmSwitcherBtn').addEventListener('click', openFirmSwitcherModal);
+    if ($('mobileFirmSwitcherBtn')) $('mobileFirmSwitcherBtn').addEventListener('click', openFirmSwitcherModal);
     if ($('sidebarBrandSwitcher')) $('sidebarBrandSwitcher').addEventListener('click', openFirmSwitcherModal);
     $('themeToggleBtn').addEventListener('click', function () { applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark'); });
     $('topSyncPill').addEventListener('click', function () {

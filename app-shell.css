@@ -957,11 +957,162 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   border-color: var(--primary);
   background: rgba(37, 99, 235, 0.06);
 }
-@media (max-width: 640px) {
-  .firm-pill {
-    margin-left: 6px;
-    padding: 4px 8px;
-    font-size: 11.5px;
-    max-width: 135px;
+/* ================= v36.1 CONCEPT 4: MOBILE ACTIVE FIRM STRIP & DRAFT ACTIONS ================= */
+.mobile-firm-strip {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  /* Keep mobile topbar clean and uncluttered — move firm switcher into dedicated strip below */
+  .topbar .firm-pill {
+    display: none !important;
   }
+
+  .mobile-firm-strip {
+    display: block;
+    padding: 8px 12px 0;
+    background: var(--bg);
+  }
+
+  .mobile-firm-strip-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 13px;
+    border-radius: var(--radius-md, 12px);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink, var(--text));
+    box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.05));
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  }
+
+  .mobile-firm-strip-btn:active {
+    transform: scale(0.992);
+  }
+
+  .mobile-firm-strip-btn:hover {
+    border-color: var(--primary);
+  }
+
+  .mobile-firm-strip-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-firm-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    flex-shrink: 0;
+  }
+
+  .mobile-firm-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink, var(--text));
+    line-height: 1.25;
+    word-break: break-word;
+  }
+
+  .mobile-firm-switch-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-soft);
+    white-space: nowrap;
+  }
+
+  body.theme-dark .mobile-firm-strip-btn {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  body.theme-dark .mobile-firm-dot {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  }
+}
+
+/* Explicit Draft Mode Save / Discard Action Bar */
+.editor-draft-actions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.draft-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.draft-pill.is-draft {
+  background: var(--warning-bg, rgba(245, 158, 11, 0.12));
+  color: var(--warning, #d97706);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.draft-pill.is-saved {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--success, #059669);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.draft-pill.is-editing {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid rgba(15, 118, 110, 0.3);
+}
+
+.draft-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 10px;
+}
+
+.draft-btn-row .btn {
+  min-height: 42px;
+  font-weight: 700;
+  justify-content: center;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: var(--danger, #dc2626);
+  border: 1px solid rgba(220, 38, 38, 0.38);
+}
+
+.btn-danger-outline:hover {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: var(--danger, #dc2626);
 }
