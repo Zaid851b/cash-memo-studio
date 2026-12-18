@@ -10,14 +10,43 @@
 
   var PREF_KEY = 'cms_pin_lock_prefs_v2';
   var LEGACY_PREF_KEY = 'cms_pin_lock_prefs_v1';
+  var SESS_KEY = 'cms_pin_tab_session_v1';
 
   var lockState = 'unlocked';       // 'checking' | 'locked' | 'unlocked'
   var serverEnabled = null;         // null (unknown) | true | false
-  var activeSessionToken = '';      // D1-backed session token (strictly in-memory)
+  var activeSessionToken = '';      // D1-backed session token (tab-scoped in sessionStorage, always server-verified)
   var sessionExpiresAt = 0;
   var verifiedEmailMasked = '';
   var inactivityTimer = null;
   var lastActivityAt = Date.now();
+
+  function loadTabSession() {
+    try {
+      var raw = sessionStorage.getItem(SESS_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (obj && obj.token) return obj;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveTabSession(token, expiresAt, actTs) {
+    try {
+      if (!token) {
+        sessionStorage.removeItem(SESS_KEY);
+        return;
+      }
+      sessionStorage.setItem(SESS_KEY, JSON.stringify({
+        token: token,
+        expiresAt: Number(expiresAt) || 0,
+        lastActivityAt: Number(actTs) || Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function clearTabSession() {
+    try { sessionStorage.removeItem(SESS_KEY); } catch (e) {}
+  }
   var currentResetToken = '';
   var otpCooldownUntil = 0;
   var otpCooldownTimer = null;
@@ -159,6 +188,12 @@
     lockState = 'unlocked';
     if (sessionToken) activeSessionToken = sessionToken;
     if (expiresAt) sessionExpiresAt = Number(expiresAt) || 0;
+    lastActivityAt = Date.now();
+    if (activeSessionToken) {
+      saveTabSession(activeSessionToken, sessionExpiresAt, lastActivityAt);
+    } else {
+      clearTabSession();
+    }
     hideLockOverlay();
     resetInactivityTimer();
     refreshSettingsUI();
@@ -171,6 +206,7 @@
     activeSessionToken = '';
     sessionExpiresAt = 0;
     currentResetToken = '';
+    clearTabSession();
     if (inactivityTimer) { clearTimeout(inactivityTimer); inactivityTimer = null; }
 
     if (oldToken && isBackendConfigured() && navigator.onLine !== false && getGoogleAccessToken()) {
@@ -180,8 +216,13 @@
     showLockOverlay(navigator.onLine === false ? 'offline' : 'verify');
   }
 
+  var lastSessionTouchAt = 0;
   function resetInactivityTimer() {
     lastActivityAt = Date.now();
+    if (activeSessionToken && (lastActivityAt - lastSessionTouchAt > 5000)) {
+      lastSessionTouchAt = lastActivityAt;
+      saveTabSession(activeSessionToken, sessionExpiresAt, lastActivityAt);
+    }
     if (inactivityTimer) { clearTimeout(inactivityTimer); inactivityTimer = null; }
     var prefs = getPrefs();
     if (serverEnabled !== true || lockState !== 'unlocked' || prefs.autoLockMinutes <= 0) return;
@@ -562,6 +603,7 @@
           apiCall('change_pin', { currentPin: cur, newPin: n1 }).then(function (res) {
             activeSessionToken = res.sessionToken || '';
             sessionExpiresAt = Number(res.sessionExpiresAt) || 0;
+            saveTabSession(activeSessionToken, sessionExpiresAt, Date.now());
             CMS.closeModal('genericModal');
             CMS.showToast('PIN changed successfully');
           }).catch(function (e) {
@@ -597,6 +639,7 @@
             serverEnabled = false;
             activeSessionToken = '';
             sessionExpiresAt = 0;
+            clearTabSession();
             savePrefs({ lastKnownEnabled: false });
             setUnlocked('', 0);
             CMS.closeModal('genericModal');
@@ -652,6 +695,23 @@
       return Promise.resolve(true);
     }
 
+    // Hydrate tab-scoped D1 session if page was refreshed within the inactivity window
+    if (!activeSessionToken) {
+      var savedSess = loadTabSession();
+      if (savedSess && savedSess.token) {
+        var idleMs = Date.now() - (Number(savedSess.lastActivityAt) || 0);
+        var limitMs = (prefs.autoLockMinutes || 10) * 60 * 1000;
+        var notExpired = !savedSess.expiresAt || Date.now() < savedSess.expiresAt;
+        if (notExpired && (limitMs <= 0 || idleMs < limitMs)) {
+          activeSessionToken = savedSess.token;
+          sessionExpiresAt = Number(savedSess.expiresAt) || 0;
+          lastActivityAt = Number(savedSess.lastActivityAt) || Date.now();
+        } else {
+          clearTabSession();
+        }
+      }
+    }
+
     lockState = 'checking';
     showLockOverlay('checking', 'Verifying PIN Lock status...');
 
@@ -674,6 +734,7 @@
 
       lockState = 'locked';
       activeSessionToken = '';
+      clearTabSession();
       showLockOverlay('verify');
       return false;
     }).catch(function (e) {
