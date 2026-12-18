@@ -365,6 +365,8 @@
         $('settingsTabs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
         document.querySelectorAll('.settings-panel').forEach(function (p) { p.hidden = p.id !== ('stab_' + key); });
         if (key === 'firms') renderFirmsList();
+        else if (key === 'numbering') syncSeriesForm();
+        else if (key === 'branding') syncBrandingForm();
       });
     });
 

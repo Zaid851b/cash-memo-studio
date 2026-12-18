@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./design-system.css?v=36.2">
-<link rel="stylesheet" href="./app-shell.css?v=36.2">
-<link rel="stylesheet" href="./invoice-sheets.css?v=36.2">
+<link rel="stylesheet" href="./design-system.css?v=36.3">
+<link rel="stylesheet" href="./app-shell.css?v=36.3">
+<link rel="stylesheet" href="./invoice-sheets.css?v=36.3">
 </head>
 <body class="mob-editor-edit">
 
@@ -513,6 +513,7 @@
         <div class="settings-tabs" id="settingsTabs">
           <button type="button" class="filter-pill active" data-stab="shop">Business Profile</button>
           <button type="button" class="filter-pill" data-stab="firms">My Firms</button>
+          <button type="button" class="filter-pill" data-stab="numbering">Doc Numbering</button>
           <button type="button" class="filter-pill" data-stab="gst">GST &amp; Bank</button>
           <button type="button" class="filter-pill" data-stab="cloud">Google Drive &amp; Backup</button>
           <button type="button" class="filter-pill" data-stab="branding">Logo, QR &amp; Signature</button>
@@ -553,10 +554,12 @@
           </div>
           <div class="field" style="margin-bottom:16px"><label for="setFooterText">Footer Message</label><input id="setFooterText" type="text"></div>
           <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">Save Business Profile</button>
+        </div>
 
-          <!-- Per-Firm, Per-Mode Indian FY Document Numbering Series -->
-          <div class="series-control-box" id="docSeriesBox">
-            <div class="card-head" style="margin-bottom:10px">
+        <!-- Document Numbering & Indian FY Series (Dedicated Tab) -->
+        <div class="card settings-panel" id="stab_numbering" hidden style="max-width:760px">
+          <div id="docSeriesBox">
+            <div class="card-head" style="margin-bottom:12px">
               <div>
                 <div class="card-title">Document Numbering &amp; Indian FY Series</div>
                 <div class="muted" style="font-size:12px;margin-top:2px">Set completely separate prefix, April–March FY format, separator &amp; next number for each mode of this firm</div>
@@ -564,13 +567,13 @@
               <span class="series-preview-pill" id="serLivePreview">Next: MEMO-26-27-001</span>
             </div>
 
-            <div class="segmented" id="docSeriesModeSegment" style="margin-bottom:12px">
+            <div class="segmented" id="docSeriesModeSegment" style="margin-bottom:14px">
               <button type="button" class="active" data-smode="cash_memo">Cash Memo</button>
               <button type="button" data-smode="gst">GST Invoice</button>
               <button type="button" data-smode="quotation">Quotation</button>
             </div>
 
-            <div class="grid-3" style="margin-bottom:10px">
+            <div class="grid-3" style="margin-bottom:12px">
               <div class="field">
                 <label for="serPrefix">Prefix (e.g. MEMO, INV, BBS)</label>
                 <input id="serPrefix" type="text" value="MEMO" placeholder="MEMO" style="text-transform:uppercase">
@@ -595,7 +598,7 @@
               </div>
             </div>
 
-            <div class="grid-2" style="margin-bottom:12px">
+            <div class="grid-2" style="margin-bottom:16px">
               <div class="field">
                 <label for="serNextNumber">Next Sequence Number</label>
                 <input id="serNextNumber" type="number" min="1" step="1" value="1">
@@ -613,8 +616,8 @@
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn btn-primary btn-sm" id="saveDocSeriesBtn">Save Series for Selected Mode</button>
-              <button type="button" class="btn btn-sm" id="resetSeriesOneBtn">Reset Counter to 1 (New FY)</button>
+              <button type="button" class="btn btn-primary" id="saveDocSeriesBtn">Save Series for Selected Mode</button>
+              <button type="button" class="btn" id="resetSeriesOneBtn">Reset Counter to 1 (New FY)</button>
             </div>
           </div>
         </div>
@@ -790,7 +793,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v36.2-MULTIFIRM</span>
+            <span>Build: CMS-v36.3-MULTIFIRM</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -950,16 +953,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 
 <!-- Modular Reconstructed Application Scripts -->
-<script src="./store.js?v=36.2"></script>
-<script src="./license.js?v=36.2"></script>
-<script src="./drive-sync.js?v=36.2"></script>
-<script src="./drive-auto-reconnect.js?v=36.2"></script>
-<script src="./designer.js?v=36.2"></script>
-<script src="./thermal.js?v=36.2"></script>
-<script src="./editor.js?v=36.2"></script>
-<script src="./khata.js?v=36.2"></script>
-<script src="./catalog.js?v=36.2"></script>
-<script src="./settings.js?v=36.2"></script>
-<script src="./app.js?v=36.2"></script>
+<script src="./store.js?v=36.3"></script>
+<script src="./license.js?v=36.3"></script>
+<script src="./drive-sync.js?v=36.3"></script>
+<script src="./drive-auto-reconnect.js?v=36.3"></script>
+<script src="./designer.js?v=36.3"></script>
+<script src="./thermal.js?v=36.3"></script>
+<script src="./editor.js?v=36.3"></script>
+<script src="./khata.js?v=36.3"></script>
+<script src="./catalog.js?v=36.3"></script>
+<script src="./settings.js?v=36.3"></script>
+<script src="./app.js?v=36.3"></script>
 </body>
 </html>
