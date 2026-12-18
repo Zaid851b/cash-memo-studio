@@ -365,7 +365,11 @@
         var lp = CMS.state.profile;
         var localTsP = parseTs(lp.updatedAt);
         var remoteTsP = parseTs(remoteProfile.updatedAt);
-        var merged = remoteTsP > localTsP
+        // Detect if this is a brand-new/unconfigured device so fresh local timestamp NEVER overwrites existing cloud profile
+        var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
+        var isRemoteConfigured = Boolean(remoteProfile.shopName && remoteProfile.shopName !== 'YOUR SHOP NAME');
+        var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
+        var merged = preferRemote
           ? Object.assign({}, lp, remoteProfile)
           : Object.assign({}, remoteProfile, lp);
 
@@ -374,12 +378,52 @@
           merged.activatedCode = lp.activatedCode || remoteProfile.activatedCode || '';
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(remoteProfile.maxSeenClockMs || 0));
-        merged.setupDone = true;
+        if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;
         if (CMS.normalizeDocNumbering) {
           merged.docNumbering = CMS.normalizeDocNumbering(merged.docNumbering);
         }
         CMS.state.profile = merged;
         CMS.saveProfile();
+
+        // Keep Multi-Firm registry name in sync with restored shop name
+        if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.update) {
+          try { CMS.firms.update(activeFid, { name: merged.shopName }); } catch (e) {}
+        }
+      }
+    }
+
+    // Restore full Firm Bundle (GST details, Bank details, Design, Catalog, Parties, Terms, DocMode)
+    var remoteBundle = arguments.length >= 4 ? arguments[3] : null;
+    if (remoteBundle && typeof remoteBundle === 'object') {
+      if (!remoteBundle.firmId || remoteBundle.firmId === activeFid) {
+        if (remoteBundle.gstCfg && typeof remoteBundle.gstCfg === 'object') {
+          var lg = CMS.state.gstCfg || {};
+          var isLocalGstEmpty = !lg.supplierGstin && !lg.supplierName && !lg.bankAcNo;
+          CMS.state.gstCfg = isLocalGstEmpty
+            ? Object.assign({}, CMS.DEFAULT_GST, lg, remoteBundle.gstCfg)
+            : Object.assign({}, CMS.DEFAULT_GST, remoteBundle.gstCfg, lg);
+          CMS.saveGstCfg();
+        }
+        if (remoteBundle.designCfg && typeof remoteBundle.designCfg === 'object') {
+          CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN, CMS.state.designCfg, remoteBundle.designCfg);
+          CMS.saveDesign();
+        }
+        if (remoteBundle.catalog && typeof remoteBundle.catalog === 'object' && !Array.isArray(remoteBundle.catalog)) {
+          CMS.state.catalog = Object.assign({}, remoteBundle.catalog, CMS.state.catalog);
+          CMS.saveCatalog();
+        }
+        if (remoteBundle.parties && typeof remoteBundle.parties === 'object' && !Array.isArray(remoteBundle.parties)) {
+          CMS.state.parties = Object.assign({}, remoteBundle.parties, CMS.state.parties);
+          CMS.saveParties();
+        }
+        if (typeof remoteBundle.termsNote === 'string' && !CMS.state.termsNote && remoteBundle.termsNote) {
+          CMS.state.termsNote = remoteBundle.termsNote;
+          CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), remoteBundle.termsNote);
+        }
+        if (remoteBundle.quoteMeta && typeof remoteBundle.quoteMeta === 'object') {
+          CMS.state.quoteMeta = Object.assign({}, CMS.state.quoteMeta, remoteBundle.quoteMeta);
+          CMS.saveGstCfg();
+        }
       }
     }
     return changed;
@@ -390,7 +434,7 @@
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
     var sid = CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
-    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sid) + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:A2')
+    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sid) + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:B2')
       .then(function (res) {
         if (fid !== CMS.state.activeFirmId) return false;
         if (!res || !Array.isArray(res.valueRanges)) return false;
@@ -398,10 +442,14 @@
         cloudRowCountByFirm[fid] = rows.length + 1;
         var setRows = (res.valueRanges[1] && res.valueRanges[1].values) || [];
         var remoteProfile = null;
+        var remoteBundle = null;
         if (setRows.length && setRows[0][0]) {
           try { remoteProfile = JSON.parse(setRows[0][0]); } catch (e) {}
         }
-        mergeRemoteData(rows, remoteProfile, fid);
+        if (setRows.length && setRows[0][1]) {
+          try { remoteBundle = JSON.parse(setRows[0][1]); } catch (e) {}
+        }
+        mergeRemoteData(rows, remoteProfile, fid, remoteBundle);
         return true;
       });
   }
@@ -460,9 +508,20 @@
       }
       return true;
     }).then(function () {
+      var firmBundle = {
+        firmId: fid,
+        gstCfg: CMS.state.gstCfg || {},
+        designCfg: CMS.state.designCfg || {},
+        catalog: CMS.state.catalog || {},
+        parties: CMS.state.parties || {},
+        termsNote: CMS.state.termsNote || '',
+        quoteMeta: CMS.state.quoteMeta || {},
+        updatedAt: new Date().toISOString()
+      };
+      var bundleJson = JSON.stringify(firmBundle);
       return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
-        body: JSON.stringify({ values: [['ProfileJSON'], [profileJson]] })
+        body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, bundleJson]] })
       });
     }).then(function () {
       cloudRowCountByFirm[fid] = rows.length;

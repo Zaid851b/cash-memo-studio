@@ -2,7 +2,7 @@
    CASH MEMO STUDIO v36.5 — PWA SERVICE WORKER (sw.js)
    Static App Shell Cache • Network-First HTML • Bypasses Google OAuth/Drive
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v36.5';
+var CACHE_NAME = 'cms-studio-v36.6';
 var STATIC_ASSETS = [
   './',
   './index.html',
@@ -10,22 +10,22 @@ var STATIC_ASSETS = [
   './logo.svg',
   './privacy.html',
   './terms.html',
-  './design-system.css?v=36.5',
-  './app-shell.css?v=36.5',
-  './invoice-sheets.css?v=36.5',
-  './store.js?v=36.5',
-  './license.js?v=36.5',
-  './drive-sync.js?v=36.5',
-  './drive-auto-reconnect.js?v=36.5',
-  './config.js?v=36.5',
-  './pin-lock.js?v=36.5',
-  './designer.js?v=36.5',
-  './thermal.js?v=36.5',
-  './editor.js?v=36.5',
-  './khata.js?v=36.5',
-  './catalog.js?v=36.5',
-  './settings.js?v=36.5',
-  './app.js?v=36.5'
+  './design-system.css?v=36.6',
+  './app-shell.css?v=36.6',
+  './invoice-sheets.css?v=36.6',
+  './store.js?v=36.6',
+  './license.js?v=36.6',
+  './drive-sync.js?v=36.6',
+  './drive-auto-reconnect.js?v=36.6',
+  './config.js?v=36.6',
+  './pin-lock.js?v=36.6',
+  './designer.js?v=36.6',
+  './thermal.js?v=36.6',
+  './editor.js?v=36.6',
+  './khata.js?v=36.6',
+  './catalog.js?v=36.6',
+  './settings.js?v=36.6',
+  './app.js?v=36.6'
 ];
 
 self.addEventListener('install', function (event) {
