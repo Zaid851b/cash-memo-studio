@@ -90,7 +90,7 @@
     var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
       '<button type="button" class="btn btn-primary" id="fmSaveBtn">' + (isEdit ? 'Save Firm Changes' : 'Create Firm') + '</button>';
 
-    CMS.openGenericModal(isEdit ? ('Edit Firm — ' + existing.name) : 'Create New Firm', body, foot);
+    CMS.openGenericModal(isEdit ? ('Edit Profile — ' + existing.name) : 'Create New Firm', body, foot);
     $('fmGstin').addEventListener('input', function () {
       var st = CMS.extractStateFromGstin(this.value);
       if (st) $('fmState').value = st;
@@ -144,8 +144,8 @@
     var body = '<p class="muted" style="margin-bottom:10px">This will permanently delete <strong>' + CMS.esc(f.name) + '</strong> and all of its local invoices, customers, products, Khata records, logo, and settings. Other firms are not affected.</p>' +
       '<div class="field"><label>Type <strong>DELETE</strong> to confirm</label><input id="delFirmConfirmInp" type="text" placeholder="DELETE" style="text-transform:uppercase"></div>';
     var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
-      '<button type="button" class="btn btn-danger" id="delFirmExecBtn" disabled>Delete Firm</button>';
-    CMS.openGenericModal('Delete Firm', body, foot, 'modal-sm');
+      '<button type="button" class="btn btn-danger" id="delFirmExecBtn" disabled>Delete Profile</button>';
+    CMS.openGenericModal('Delete Profile', body, foot, 'modal-sm');
     $('delFirmConfirmInp').addEventListener('input', function () {
       $('delFirmExecBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
     });

@@ -943,6 +943,68 @@
         return registry.firms.find(function (f) { return f.firmId === firmId; }) || null;
       },
       getDefaultId: function () { return registry.defaultFirmId; },
+      cloneActiveAsNewFirm: function (desiredName) {
+        var baseName = String(desiredName || (window.CMS.state.profile && window.CMS.state.profile.shopName) || 'Offline Profile').trim();
+        if (!baseName || baseName === 'YOUR SHOP NAME') baseName = 'Offline Profile';
+        var existingNames = registry.firms.map(function (f) { return String(f.name || '').trim().toLowerCase(); });
+        var finalName = baseName;
+        if (existingNames.indexOf(finalName.toLowerCase()) !== -1) {
+          var n = 1;
+          while (existingNames.indexOf((baseName + ' (' + n + ')').toLowerCase()) !== -1) n++;
+          finalName = baseName + ' (' + n + ')';
+        }
+        var newFirmId = generateFirmId(finalName);
+        var st = window.CMS.state;
+        var clonedMemos = {};
+        Object.keys(st.memos || {}).forEach(function (k) {
+          clonedMemos[k] = Object.assign({}, st.memos[k], { firmId: newFirmId });
+        });
+        var clonedProfile = Object.assign({}, st.profile, {
+          shopName: finalName,
+          setupDone: true,
+          updatedAt: new Date().toISOString()
+        });
+        var clonedGst = Object.assign({}, st.gstCfg);
+        var bundle = {
+          memos: clonedMemos,
+          deletedTombstones: Object.assign({}, st.deletedTombstones || {}),
+          pendingSync: true,
+          profile: clonedProfile,
+          driveMeta: {
+            spreadsheetId: '',
+            spreadsheetName: makeSafeSheetName(finalName, newFirmId, false),
+            connectedEmail: '',
+            permanentlyBound: false
+          },
+          gstCfg: clonedGst,
+          designCfg: Object.assign({}, st.designCfg || DEFAULT_DESIGN),
+          catalog: Object.assign({}, st.catalog || {}),
+          parties: Object.assign({}, st.parties || {}),
+          quoteMeta: Object.assign({}, st.quoteMeta || {}),
+          docMode: st.docMode || 'cash_memo',
+          logo: st.logo || '',
+          signature: st.signature || '',
+          customQr: st.customQr || '',
+          termsNote: st.termsNote || '',
+          qrLockDefault: Boolean(st.qrLockDefault)
+        };
+        writeFirmBundle(newFirmId, bundle);
+        var meta = {
+          firmId: newFirmId,
+          name: finalName,
+          gstin: clonedGst.supplierGstin || '',
+          state: clonedGst.supplierState || '24 - Gujarat',
+          phone: clonedProfile.phone || '',
+          email: clonedProfile.email || '',
+          address: clonedProfile.address || '',
+          createdAt: new Date().toISOString(),
+          isLegacyDefault: false
+        };
+        registry.firms.push(meta);
+        saveRegistry();
+        return meta;
+      },
+
       createFirm: function (opts) {
         var o = opts || {};
         var name = String(o.name || o.shopName || '').trim();

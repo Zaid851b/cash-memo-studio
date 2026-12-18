@@ -378,6 +378,16 @@
           merged.activatedCode = lp.activatedCode || remoteProfile.activatedCode || '';
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(remoteProfile.maxSeenClockMs || 0));
+        // Anti-trial-reset: always keep the EARLIEST valid trialStartedAt between local & cloud
+        var ltStart = parseTs(lp.trialStartedAt);
+        var rtStart = parseTs(remoteProfile.trialStartedAt);
+        if (ltStart && rtStart) {
+          merged.trialStartedAt = ltStart <= rtStart ? lp.trialStartedAt : remoteProfile.trialStartedAt;
+        } else if (rtStart) {
+          merged.trialStartedAt = remoteProfile.trialStartedAt;
+        } else if (ltStart) {
+          merged.trialStartedAt = lp.trialStartedAt;
+        }
         if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;
         if (CMS.normalizeDocNumbering) {
           merged.docNumbering = CMS.normalizeDocNumbering(merged.docNumbering);
@@ -448,6 +458,39 @@
         }
         if (setRows.length && setRows[0][1]) {
           try { remoteBundle = JSON.parse(setRows[0][1]); } catch (e) {}
+        }
+        // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
+        // preserve BOTH! Save local offline data as a separate Profile (adding "(1)" if same name),
+        // then cleanly restore the existing cloud Profile into the active slot.
+        if (!wasLinkedBeforeSync && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
+          var lpCheck = CMS.state.profile || {};
+          var localShop = String(lpCheck.shopName || '').trim();
+          var localHasBills = Object.keys(CMS.state.memos || {}).length > 0;
+          var localConfigured = Boolean(localShop && localShop !== 'YOUR SHOP NAME' && localShop !== 'My Business');
+          var remoteShop = String((remoteProfile && remoteProfile.shopName) || '').trim();
+          var remoteConfigured = Boolean(remoteShop && remoteShop !== 'YOUR SHOP NAME');
+          var remoteHasData = (rows && rows.length > 0) || remoteConfigured;
+
+          if ((localHasBills || localConfigured) && remoteHasData) {
+            var desiredLocalName = localConfigured ? localShop : 'Offline Profile';
+            if (remoteConfigured && desiredLocalName.toLowerCase() === remoteShop.toLowerCase()) {
+              desiredLocalName = desiredLocalName + ' (1)';
+            }
+            var savedOfflineMeta = CMS.firms.cloneActiveAsNewFirm(desiredLocalName);
+            CMS.state.memos = {};
+            CMS.state.deletedTombstones = {};
+            CMS.state.catalog = {};
+            CMS.state.parties = {};
+            CMS.state.profile = Object.assign({}, CMS.DEFAULT_PROFILE, {
+              trialStartedAt: lpCheck.trialStartedAt || '',
+              maxSeenClockMs: lpCheck.maxSeenClockMs || 0,
+              buyerDeviceId: lpCheck.buyerDeviceId || '',
+              licenseActivated: Boolean(lpCheck.licenseActivated),
+              activatedCode: lpCheck.activatedCode || ''
+            });
+            CMS.state.gstCfg = Object.assign({}, CMS.DEFAULT_GST);
+            CMS.showToast('Old cloud profile restored! Offline data saved separately as "' + savedOfflineMeta.name + '"');
+          }
         }
         mergeRemoteData(rows, remoteProfile, fid, remoteBundle);
         return true;
@@ -534,12 +577,14 @@
     });
   }
 
+  var wasLinkedBeforeSync = false;
   function runSerializedSync(forceAccountPicker) {
     var syncFirmId = CMS.state.activeFirmId;
     if (syncInFlight) {
       if (!forceAccountPicker) queuedAutoSync = true;
       return syncInFlight;
     }
+    wasLinkedBeforeSync = Boolean(CMS.state.driveMeta && CMS.state.driveMeta.spreadsheetId);
     updateSyncBadge('busy');
     var promptMode = forceAccountPicker ? 'select_account' : '';
     var allowCache = !forceAccountPicker;
@@ -553,6 +598,7 @@
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
+        if (CMS.license && CMS.license.renderStatus) CMS.license.renderStatus();
         }
         return true;
       })

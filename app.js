@@ -34,9 +34,9 @@
         '<span>' + (f.isActive ? '✓' : 'Switch →') + '</span>' +
       '</div>';
     }).join('') + '</div>';
-    var foot = '<button type="button" class="btn" id="swManageFirmsBtn">Manage Firms</button>' +
+    var foot = '<button type="button" class="btn" id="swManageFirmsBtn">Manage Profiles</button>' +
       '<button type="button" class="btn btn-primary" id="swAddFirmBtn">+ New Firm</button>';
-    CMS.openGenericModal('Switch Active Firm', body, foot, 'modal-sm');
+    CMS.openGenericModal('Switch Active Profile', body, foot, 'modal-sm');
     document.querySelectorAll('[data-pick-firm]').forEach(function (row) {
       row.addEventListener('click', function () {
         var fid = row.dataset.pickFirm;
@@ -172,7 +172,7 @@
       { label: 'Open 80mm Thermal POS Receipt', sub: 'Print', run: function () { CMS.thermal.open(); } },
       { label: 'Open Live Memo Designer', sub: 'Theme & Layout', run: function () { switchView('editor'); CMS.designer.open(); } },
       { label: 'Open Khata Ledger', sub: 'Analytics', run: function () { switchView('khata'); } },
-      { label: 'Switch Active Firm / My Firms', sub: 'Multi-Firm', run: openFirmSwitcherModal },
+      { label: 'Switch Active Profile / My Profiles', sub: 'Multi-Firm', run: openFirmSwitcherModal },
       { label: 'Load Demo Showcase Data', sub: 'Sample Bills', run: loadDemoData }
     ].filter(function (a) { return !q || a.label.toLowerCase().indexOf(q) !== -1; });
 
