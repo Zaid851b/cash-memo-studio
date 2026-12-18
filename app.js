@@ -21,6 +21,7 @@
   }
 
   function openFirmSwitcherModal() {
+    if (CMS.pinLock && CMS.pinLock.isLocked()) return;
     if (!CMS.firms) return;
     var list = CMS.firms.list();
     var body = '<div class="firm-switcher-list">' + list.map(function (f) {
@@ -140,6 +141,7 @@
   }
 
   function switchView(view) {
+    if (CMS.pinLock && CMS.pinLock.isLocked()) return;
     var map = { dashboard: 'viewDashboard', editor: 'viewEditor', khata: 'viewKhata', catalog: 'viewCatalog', settings: 'viewSettings' };
     if (!map[view]) view = 'editor';
     CMS.editor.flushSave();
@@ -155,6 +157,7 @@
 
   // Single Unified Command Palette (Ctrl+K)
   function openCmdPalette() {
+    if (CMS.pinLock && CMS.pinLock.isLocked()) return;
     $('cmdPaletteModal').hidden = false;
     $('cmdSearchInput').value = '';
     renderCmdResults();
@@ -225,6 +228,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
+    if (CMS.pinLock) CMS.pinLock.init();
     applyTheme(CMS.state.theme || localStorage.getItem(CMS.KEYS.THEME) || 'light', true);
 
     // Navigation bindings

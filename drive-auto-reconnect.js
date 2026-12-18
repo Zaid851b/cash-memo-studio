@@ -80,6 +80,7 @@
           if (info && info.exp) scheduleRefresh(info.exp);
           if (CMS.state.pendingSync) CMS.drive.pushIfConnected();
           else CMS.drive.updateSyncBadge('idle');
+          if (CMS.pinLock && CMS.pinLock.onAuthReady) CMS.pinLock.onAuthReady();
         }
         return ok;
       }).catch(function () {

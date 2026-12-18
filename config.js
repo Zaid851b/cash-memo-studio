@@ -1,0 +1,15 @@
+/* ==========================================================================
+   CASH MEMO STUDIO v36.5 — FRONTEND CONFIGURATION (config.js)
+   ==========================================================================
+   BEGINNER SETUP STEP:
+   Paste your live Cloudflare Worker URL inside the quotes below.
+   Example: 'https://cms-pin-lock.your-name.workers.dev'
+   (Do NOT add a trailing slash "/" at the end.)
+
+   SECURITY NOTE:
+   - It is 100% SAFE to put your Worker URL here on GitHub Pages.
+   - NEVER put BREVO_API_KEY or SERVER_PEPPER in this file!
+   ========================================================================== */
+window.CMS_CONFIG = {
+  PIN_BACKEND_URL: 'https://cms-pin-lock.zdbastawala.workers.dev'
+};

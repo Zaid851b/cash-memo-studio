@@ -176,6 +176,7 @@
                 updateSyncBadge('idle');
               }
             }).catch(function () {});
+            if (CMS.pinLock && CMS.pinLock.onAuthReady) { setTimeout(function () { CMS.pinLock.onAuthReady(); }, 50); }
             resolve(accessToken);
           } else {
             reject(new Error((resp && (resp.error_description || resp.error)) || 'Google sign-in cancelled.'));
@@ -560,6 +561,11 @@
     CMS.state.driveMeta.permanentlyBound = false;
     CMS.saveProfile();
     updateSyncBadge('idle');
+    if (CMS.pinLock && CMS.pinLock.onAuthSignedOut) CMS.pinLock.onAuthSignedOut();
+  }
+
+  function requestAuthForPin() {
+    return requestToken('', false, false);
   }
 
   function deleteSpreadsheetIfPossible() {
@@ -585,6 +591,7 @@
     pushIfConnected: pushIfConnected,
     silentReconnect: silentReconnect,
     getTokenInfo: getTokenInfo,
+    requestAuthForPin: requestAuthForPin,
     signOut: signOut,
     deleteSpreadsheetIfPossible: deleteSpreadsheetIfPossible,
     onFirmSwitch: onFirmSwitch,
