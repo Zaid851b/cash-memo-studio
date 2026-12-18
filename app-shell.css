@@ -1116,3 +1116,48 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   background: rgba(220, 38, 38, 0.08);
   border-color: var(--danger, #dc2626);
 }
+
+
+/* ================= v36.2 SERIES CONTROL & MODE-WISE BRANDING ================= */
+.label-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.link-mini-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--surface));
+  color: var(--primary);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.link-mini-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.series-control-box {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.series-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}

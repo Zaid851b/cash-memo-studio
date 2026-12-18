@@ -5,6 +5,9 @@
   'use strict';
   var CMS = window.CMS;
   var $ = CMS.$;
+  var activeSeriesMode = 'cash_memo';
+  var activeBrandMode = 'cash_memo';
+  var MODE_LABELS = { cash_memo: 'Cash Memo', gst: 'GST Invoice', quotation: 'Quotation' };
 
   function renderFirmsList() {
     var host = $('firmsListHost');
@@ -172,6 +175,154 @@
     CMS.showToast('Exported backup for ' + payload.firmName + ' (' + payload.recordCounts.memos + ' bills)');
   }
 
+  function updateSeriesLivePreview() {
+    if (!$('serLivePreview')) return;
+    var tempCfg = {
+      prefix: ($('serPrefix') ? $('serPrefix').value : 'MEMO').trim().toUpperCase(),
+      yearFormat: $('serYearFormat') ? $('serYearFormat').value : 'fy_short',
+      separator: $('serSeparator') ? $('serSeparator').value : '-',
+      nextNumber: Math.max(1, parseInt($('serNextNumber') ? $('serNextNumber').value : '1', 10) || 1),
+      padLength: Math.max(1, Math.min(6, parseInt($('serPadLength') ? $('serPadLength').value : '3', 10) || 3))
+    };
+    var sample = CMS.editor && CMS.editor.getNextDocNo
+      ? CMS.editor.getNextDocNo(activeSeriesMode, tempCfg)
+      : (tempCfg.prefix + '-' + String(tempCfg.nextNumber).padStart(tempCfg.padLength, '0'));
+    $('serLivePreview').textContent = 'Next: ' + sample;
+  }
+
+  function syncSeriesForm() {
+    var norm = CMS.normalizeDocNumbering(CMS.state.profile && CMS.state.profile.docNumbering);
+    CMS.state.profile.docNumbering = norm;
+    var cfg = norm.modes[activeSeriesMode] || norm.modes.cash_memo;
+    if ($('docSeriesModeSegment')) {
+      $('docSeriesModeSegment').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.smode === activeSeriesMode);
+      });
+    }
+    if ($('serPrefix')) $('serPrefix').value = cfg.prefix || '';
+    if ($('serYearFormat')) $('serYearFormat').value = cfg.yearFormat || 'fy_short';
+    if ($('serSeparator')) $('serSeparator').value = cfg.separator != null ? cfg.separator : '-';
+    if ($('serNextNumber')) $('serNextNumber').value = String(cfg.nextNumber || 1);
+    if ($('serPadLength')) $('serPadLength').value = String(cfg.padLength || 3);
+    updateSeriesLivePreview();
+  }
+
+  function saveSeriesForMode(mode, cfg) {
+    var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+    var norm = CMS.normalizeDocNumbering(CMS.state.profile && CMS.state.profile.docNumbering);
+    norm.modes[m] = {
+      prefix: String(cfg.prefix != null ? cfg.prefix : '').trim().toUpperCase(),
+      yearFormat: cfg.yearFormat || 'fy_short',
+      separator: cfg.separator != null ? String(cfg.separator) : '-',
+      nextNumber: Math.max(1, parseInt(cfg.nextNumber, 10) || 1),
+      padLength: Math.max(1, Math.min(6, parseInt(cfg.padLength, 10) || 3))
+    };
+    norm.memoPrefix = norm.modes.cash_memo.prefix || 'MEMO';
+    norm.gstPrefix = norm.modes.gst.prefix || 'GST';
+    norm.quotePrefix = norm.modes.quotation.prefix || 'QUO';
+    CMS.state.profile.docNumbering = norm;
+    CMS.saveProfile();
+    syncSeriesForm();
+    if (CMS.editor && CMS.editor.refreshDraftDocNo) CMS.editor.refreshDraftDocNo();
+    CMS.drive.pushIfConnected();
+  }
+
+  function openSeriesQuickModal(mode) {
+    var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+    var norm = CMS.normalizeDocNumbering(CMS.state.profile && CMS.state.profile.docNumbering);
+    var cfg = norm.modes[m];
+    var body =
+      '<div class="totals-summary-box" style="margin-bottom:12px"><div class="totals-row"><span>Active Firm</span><strong>' + CMS.esc(CMS.state.profile.shopName || 'Business') + '</strong></div>' +
+      '<div class="totals-row"><span>Next Preview</span><strong class="mono" id="qmSerPreview"></strong></div></div>' +
+      '<div class="grid-2" style="margin-bottom:10px">' +
+        '<div class="field"><label>Prefix</label><input id="qmSerPrefix" type="text" style="text-transform:uppercase" value="' + CMS.esc(cfg.prefix || '') + '"></div>' +
+        '<div class="field"><label>Year / Indian FY</label><select id="qmSerFy">' +
+          '<option value="fy_short">Indian FY (26-27)</option>' +
+          '<option value="fy_long">Indian FY Full (2026-27)</option>' +
+          '<option value="cal_year">Calendar Year (2026)</option>' +
+          '<option value="none">No Year (Custom)</option>' +
+        '</select></div>' +
+      '</div>' +
+      '<div class="grid-3">' +
+        '<div class="field"><label>Separator</label><select id="qmSerSep"><option value="-">Hyphen (-)</option><option value="/">Slash (/)</option><option value="_">Underscore (_)</option><option value="">None</option></select></div>' +
+        '<div class="field"><label>Next Number</label><input id="qmSerNext" type="number" min="1" step="1" value="' + CMS.esc(cfg.nextNumber || 1) + '"></div>' +
+        '<div class="field"><label>Digits</label><select id="qmSerPad"><option value="1">1 (1)</option><option value="2">2 (01)</option><option value="3">3 (001)</option><option value="4">4 (0001)</option><option value="5">5 (00001)</option></select></div>' +
+      '</div>';
+    var foot = '<button type="button" class="btn" id="qmSerResetBtn">Reset to 1</button>' +
+      '<button type="button" class="btn btn-primary" id="qmSerSaveBtn">Save Series</button>';
+    CMS.openGenericModal((MODE_LABELS[m] || 'Bill') + ' Series Settings', body, foot, 'modal-sm');
+    $('qmSerFy').value = cfg.yearFormat || 'fy_short';
+    $('qmSerSep').value = cfg.separator != null ? cfg.separator : '-';
+    $('qmSerPad').value = String(cfg.padLength || 3);
+
+    function drawPrev() {
+      var temp = {
+        prefix: $('qmSerPrefix').value.trim().toUpperCase(),
+        yearFormat: $('qmSerFy').value,
+        separator: $('qmSerSep').value,
+        nextNumber: Math.max(1, parseInt($('qmSerNext').value, 10) || 1),
+        padLength: Math.max(1, Math.min(6, parseInt($('qmSerPad').value, 10) || 3))
+      };
+      $('qmSerPreview').textContent = CMS.editor.getNextDocNo(m, temp);
+    }
+    ['qmSerPrefix', 'qmSerFy', 'qmSerSep', 'qmSerNext', 'qmSerPad'].forEach(function (id) {
+      $(id).addEventListener('input', drawPrev);
+      $(id).addEventListener('change', drawPrev);
+    });
+    drawPrev();
+    $('qmSerResetBtn').addEventListener('click', function () { $('qmSerNext').value = '1'; drawPrev(); });
+    $('qmSerSaveBtn').addEventListener('click', function () {
+      saveSeriesForMode(m, {
+        prefix: $('qmSerPrefix').value,
+        yearFormat: $('qmSerFy').value,
+        separator: $('qmSerSep').value,
+        nextNumber: $('qmSerNext').value,
+        padLength: $('qmSerPad').value
+      });
+      CMS.closeModal('genericModal');
+      CMS.showToast((MODE_LABELS[m] || 'Bill') + ' series updated');
+    });
+  }
+
+  function syncBrandingForm() {
+    var mb = CMS.getModeBranding ? CMS.getModeBranding(activeBrandMode) : { showLogo: true, logo: '', showQr: true, customQr: '', upiId: '', showSig: true, signature: '' };
+    var lbl = MODE_LABELS[activeBrandMode] || 'Cash Memo';
+    if ($('brandModeSegment')) {
+      $('brandModeSegment').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.bmode === activeBrandMode);
+      });
+    }
+    if ($('brandActiveModeBadge')) $('brandActiveModeBadge').textContent = lbl;
+    if ($('logoUploadLabel')) $('logoUploadLabel').textContent = 'Upload Logo for ' + lbl;
+    if ($('brandModeUpiLabel')) $('brandModeUpiLabel').textContent = 'UPI ID for ' + lbl + ' (Auto QR)';
+    if ($('sigUploadLabel')) $('sigUploadLabel').textContent = 'Upload Signature for ' + lbl;
+
+    if ($('brandShowLogo')) $('brandShowLogo').checked = Boolean(mb.showLogo);
+    if ($('brandShowQr')) $('brandShowQr').checked = Boolean(mb.showQr);
+    if ($('brandShowSig')) $('brandShowSig').checked = Boolean(mb.showSig);
+    if ($('brandModeUpi')) $('brandModeUpi').value = mb.upiId || '';
+
+    if ($('clearLogoBtn')) $('clearLogoBtn').hidden = !mb.logo;
+    if ($('clearQrBtn')) $('clearQrBtn').hidden = !mb.customQr;
+    if ($('clearSigBtn')) $('clearSigBtn').hidden = !mb.signature;
+
+    if ($('settingsLogoPreview')) {
+      $('settingsLogoPreview').innerHTML = CMS.isSafeImageDataUrl(mb.logo)
+        ? '<img src="' + mb.logo + '" style="max-height:66px;max-width:100%;object-fit:contain" alt="Logo">'
+        : '<span class="muted">No logo uploaded for ' + CMS.esc(lbl) + '</span>';
+    }
+    if ($('settingsQrPreview')) {
+      $('settingsQrPreview').innerHTML = CMS.isSafeImageDataUrl(mb.customQr)
+        ? '<img src="' + mb.customQr + '" style="max-height:66px;max-width:100%;object-fit:contain" alt="Custom QR">'
+        : '<span class="muted">' + (mb.upiId ? 'Auto UPI QR: ' + CMS.esc(mb.upiId) : 'No custom QR or UPI ID set for ' + CMS.esc(lbl)) + '</span>';
+    }
+    if ($('settingsSigPreview')) {
+      $('settingsSigPreview').innerHTML = CMS.isSafeImageDataUrl(mb.signature)
+        ? '<img src="' + mb.signature + '" style="max-height:66px;max-width:100%" alt="Signature">'
+        : '<span class="muted">No signature uploaded for ' + CMS.esc(lbl) + '</span>';
+    }
+  }
+
   function syncForms() {
     var p = CMS.state.profile, g = CMS.state.gstCfg;
     var num = p.docNumbering || CMS.DEFAULT_DOC_NUMBERING;
@@ -185,9 +336,7 @@
     $('setItemPrefix').value = p.itemPrefix || '';
     $('setSignSub').value = p.signSub || '';
     $('setFooterText').value = p.footerText || '';
-    if ($('setMemoPrefix')) $('setMemoPrefix').value = num.memoPrefix || 'MEMO';
-    if ($('setGstPrefix')) $('setGstPrefix').value = num.gstPrefix || 'GST';
-    if ($('setQuotePrefix')) $('setQuotePrefix').value = num.quotePrefix || 'QUO';
+    syncSeriesForm();
 
     $('gsSupplierName').value = g.supplierName || '';
     $('gsSupplierGstin').value = g.supplierGstin || '';
@@ -205,17 +354,7 @@
     $('gsPayTerms').value = g.paymentTerms || '';
     $('gsTermsText').value = g.termsText || '';
 
-    $('clearQrBtn').hidden = !CMS.state.customQr;
-    $('clearSigBtn').hidden = !CMS.state.signature;
-    if ($('clearLogoBtn')) $('clearLogoBtn').hidden = !CMS.state.logo;
-    if ($('settingsLogoPreview')) {
-      $('settingsLogoPreview').innerHTML = CMS.isSafeImageDataUrl(CMS.state.logo)
-        ? '<img src="' + CMS.state.logo + '" style="max-height:66px;max-width:100%;object-fit:contain" alt="Business Logo">'
-        : '<span class="muted">No business logo uploaded</span>';
-    }
-    $('settingsSigPreview').innerHTML = CMS.isSafeImageDataUrl(CMS.state.signature)
-      ? '<img src="' + CMS.state.signature + '" style="max-height:66px;max-width:100%" alt="Signature">'
-      : '<span class="muted">No signature uploaded</span>';
+    syncBrandingForm();
     renderFirmsList();
   }
 
@@ -247,13 +386,11 @@
       p.itemPrefix = $('setItemPrefix').value.trim();
       p.signSub = $('setSignSub').value.trim() || ('For, ' + shop);
       p.footerText = $('setFooterText').value.trim() || 'Thank you for your business!';
-      p.docNumbering = {
-        memoPrefix: (($('setMemoPrefix') && $('setMemoPrefix').value.trim()) || 'MEMO').toUpperCase(),
-        gstPrefix: (($('setGstPrefix') && $('setGstPrefix').value.trim()) || 'GST').toUpperCase(),
-        quotePrefix: (($('setQuotePrefix') && $('setQuotePrefix').value.trim()) || 'QUO').toUpperCase(),
-        startNo: 1,
-        padLength: 3
-      };
+      p.docNumbering = CMS.normalizeDocNumbering(p.docNumbering);
+      if (CMS.getModeBranding) {
+        CMS.getModeBranding('cash_memo').upiId = p.upiId;
+        CMS.saveModeBranding();
+      }
       CMS.saveProfile();
       CMS.applyProfileToUI();
       CMS.editor.renderPreview(false);
@@ -278,7 +415,13 @@
       g.bankBranch = $('gsBankBranch').value.trim();
       g.bankAcNo = $('gsBankAc').value.trim();
       g.bankIfsc = $('gsBankIfsc').value.trim().toUpperCase();
-      if ($('gsGstUpiId')) g.gstUpiId = $('gsGstUpiId').value.trim();
+      if ($('gsGstUpiId')) {
+        g.gstUpiId = $('gsGstUpiId').value.trim();
+        if (CMS.getModeBranding) {
+          CMS.getModeBranding('gst').upiId = g.gstUpiId;
+          CMS.saveModeBranding();
+        }
+      }
       g.creditDays = $('gsCreditDays').value.trim();
       g.paymentTerms = $('gsPayTerms').value.trim();
       g.termsText = $('gsTermsText').value;
@@ -299,7 +442,7 @@
     });
     $('syncDriveNowBtn').addEventListener('click', function () {
       CMS.editor.flushSave();
-      CMS.drive.connectAndSync(true).then(function () { CMS.showToast('Synced ' + CMS.state.profile.shopName + ' to Drive'); })
+      CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Synced ' + CMS.state.profile.shopName + ' to Drive'); })
         .catch(function (e) { CMS.showToast(e.message || 'Sync failed', 'error'); });
     });
 
@@ -352,16 +495,101 @@
       r.readAsText(f);
     });
 
-    // Business Logo, Custom QR & Signature Upload (Firm-Scoped)
+    // Per-Firm, Per-Mode Indian FY Document Series Controls
+    if ($('docSeriesModeSegment')) {
+      $('docSeriesModeSegment').querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeSeriesMode = btn.dataset.smode;
+          syncSeriesForm();
+        });
+      });
+    }
+    ['serPrefix', 'serYearFormat', 'serSeparator', 'serNextNumber', 'serPadLength'].forEach(function (id) {
+      if ($(id)) {
+        $(id).addEventListener('input', updateSeriesLivePreview);
+        $(id).addEventListener('change', updateSeriesLivePreview);
+      }
+    });
+    if ($('saveDocSeriesBtn')) {
+      $('saveDocSeriesBtn').addEventListener('click', function () {
+        saveSeriesForMode(activeSeriesMode, {
+          prefix: $('serPrefix').value,
+          yearFormat: $('serYearFormat').value,
+          separator: $('serSeparator').value,
+          nextNumber: $('serNextNumber').value,
+          padLength: $('serPadLength').value
+        });
+        CMS.showToast((MODE_LABELS[activeSeriesMode] || 'Mode') + ' numbering series saved for ' + CMS.state.profile.shopName);
+      });
+    }
+    if ($('resetSeriesOneBtn')) {
+      $('resetSeriesOneBtn').addEventListener('click', function () {
+        if ($('serNextNumber')) $('serNextNumber').value = '1';
+        updateSeriesLivePreview();
+      });
+    }
+
+    // Per-Firm, Per-Mode Logo, QR & Signature Controls (Cash Memo / GST / Quotation)
+    if ($('brandModeSegment')) {
+      $('brandModeSegment').querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeBrandMode = btn.dataset.bmode;
+          syncBrandingForm();
+        });
+      });
+    }
+    if ($('brandShowLogo')) {
+      $('brandShowLogo').addEventListener('change', function () {
+        CMS.getModeBranding(activeBrandMode).showLogo = Boolean(this.checked);
+        CMS.saveModeBranding();
+        CMS.editor.renderPreview(false);
+      });
+    }
+    if ($('brandShowQr')) {
+      $('brandShowQr').addEventListener('change', function () {
+        CMS.getModeBranding(activeBrandMode).showQr = Boolean(this.checked);
+        CMS.saveModeBranding();
+        CMS.editor.renderPreview(false);
+      });
+    }
+    if ($('brandShowSig')) {
+      $('brandShowSig').addEventListener('change', function () {
+        CMS.getModeBranding(activeBrandMode).showSig = Boolean(this.checked);
+        CMS.saveModeBranding();
+        CMS.editor.renderPreview(false);
+      });
+    }
+    if ($('brandModeUpi')) {
+      $('brandModeUpi').addEventListener('input', function () {
+        var val = this.value.trim();
+        CMS.getModeBranding(activeBrandMode).upiId = val;
+        if (activeBrandMode === 'cash_memo') {
+          CMS.state.profile.upiId = val;
+          if ($('setUpiId')) $('setUpiId').value = val;
+          CMS.saveProfile();
+        } else if (activeBrandMode === 'gst') {
+          CMS.state.gstCfg.gstUpiId = val;
+          if ($('gsGstUpiId')) $('gsGstUpiId').value = val;
+          CMS.saveGstCfg();
+        }
+        CMS.saveModeBranding();
+        syncBrandingForm();
+        CMS.editor.renderPreview(false);
+      });
+    }
     if ($('logoUpload')) {
       $('logoUpload').addEventListener('change', function (e) {
         var f = e.target.files[0]; if (!f) return;
         var r = new FileReader();
         r.onload = function () {
           CMS.compressImageDataUrl(r.result, 360, 180, false).then(function (opt) {
-            CMS.saveLogo(opt);
-            syncForms(); CMS.editor.renderPreview(false);
-            CMS.showToast('Business logo saved for ' + CMS.state.profile.shopName);
+            CMS.getModeBranding(activeBrandMode).logo = opt;
+            CMS.getModeBranding(activeBrandMode).showLogo = true;
+            CMS.saveModeBranding();
+            if (activeBrandMode === 'cash_memo') CMS.saveLogo(opt);
+            $('logoUpload').value = '';
+            syncBrandingForm(); CMS.editor.renderPreview(false);
+            CMS.showToast('Logo saved for ' + MODE_LABELS[activeBrandMode]);
           });
         };
         r.readAsDataURL(f);
@@ -369,10 +597,22 @@
     }
     if ($('clearLogoBtn')) {
       $('clearLogoBtn').addEventListener('click', function () {
-        CMS.saveLogo('');
+        CMS.getModeBranding(activeBrandMode).logo = '';
+        CMS.saveModeBranding();
+        if (activeBrandMode === 'cash_memo') CMS.saveLogo('');
         if ($('logoUpload')) $('logoUpload').value = '';
-        syncForms(); CMS.editor.renderPreview(false);
-        CMS.showToast('Business logo removed');
+        syncBrandingForm(); CMS.editor.renderPreview(false);
+        CMS.showToast('Logo removed for ' + MODE_LABELS[activeBrandMode]);
+      });
+    }
+    if ($('copyLogoAllModesBtn')) {
+      $('copyLogoAllModesBtn').addEventListener('click', function () {
+        var src = CMS.getModeBranding(activeBrandMode).logo || '';
+        ['cash_memo', 'gst', 'quotation'].forEach(function (m) { CMS.getModeBranding(m).logo = src; });
+        CMS.saveModeBranding();
+        CMS.saveLogo(src);
+        syncBrandingForm(); CMS.editor.renderPreview(false);
+        CMS.showToast('Logo applied to Cash Memo, GST & Quotation');
       });
     }
 
@@ -381,17 +621,24 @@
       var r = new FileReader();
       r.onload = function () {
         CMS.compressImageDataUrl(r.result, 360, 360, false).then(function (opt) {
-          CMS.saveCustomQr(opt);
-          syncForms(); CMS.editor.renderPreview(false);
-          CMS.showToast('Custom QR saved');
+          CMS.getModeBranding(activeBrandMode).customQr = opt;
+          CMS.getModeBranding(activeBrandMode).showQr = true;
+          CMS.saveModeBranding();
+          if (activeBrandMode === 'cash_memo') CMS.saveCustomQr(opt);
+          $('qrUpload').value = '';
+          syncBrandingForm(); CMS.editor.renderPreview(false);
+          CMS.showToast('Custom QR saved for ' + MODE_LABELS[activeBrandMode]);
         });
       };
       r.readAsDataURL(f);
     });
     $('clearQrBtn').addEventListener('click', function () {
-      CMS.saveCustomQr('');
+      CMS.getModeBranding(activeBrandMode).customQr = '';
+      CMS.saveModeBranding();
+      if (activeBrandMode === 'cash_memo') CMS.saveCustomQr('');
       $('qrUpload').value = '';
-      syncForms(); CMS.editor.renderPreview(false);
+      syncBrandingForm(); CMS.editor.renderPreview(false);
+      CMS.showToast('Custom QR removed for ' + MODE_LABELS[activeBrandMode]);
     });
 
     $('signatureUpload').addEventListener('change', function (e) {
@@ -399,18 +646,35 @@
       var r = new FileReader();
       r.onload = function () {
         CMS.compressImageDataUrl(r.result, 520, 210, true).then(function (opt) {
-          CMS.saveSignature(opt);
-          syncForms(); CMS.editor.renderPreview(false);
-          CMS.showToast('Signature saved');
+          CMS.getModeBranding(activeBrandMode).signature = opt;
+          CMS.getModeBranding(activeBrandMode).showSig = true;
+          CMS.saveModeBranding();
+          if (activeBrandMode === 'cash_memo') CMS.saveSignature(opt);
+          $('signatureUpload').value = '';
+          syncBrandingForm(); CMS.editor.renderPreview(false);
+          CMS.showToast('Signature saved for ' + MODE_LABELS[activeBrandMode]);
         });
       };
       r.readAsDataURL(f);
     });
     $('clearSigBtn').addEventListener('click', function () {
-      CMS.saveSignature('');
+      CMS.getModeBranding(activeBrandMode).signature = '';
+      CMS.saveModeBranding();
+      if (activeBrandMode === 'cash_memo') CMS.saveSignature('');
       $('signatureUpload').value = '';
-      syncForms(); CMS.editor.renderPreview(false);
+      syncBrandingForm(); CMS.editor.renderPreview(false);
+      CMS.showToast('Signature removed for ' + MODE_LABELS[activeBrandMode]);
     });
+    if ($('copySigAllModesBtn')) {
+      $('copySigAllModesBtn').addEventListener('click', function () {
+        var src = CMS.getModeBranding(activeBrandMode).signature || '';
+        ['cash_memo', 'gst', 'quotation'].forEach(function (m) { CMS.getModeBranding(m).signature = src; });
+        CMS.saveModeBranding();
+        CMS.saveSignature(src);
+        syncBrandingForm(); CMS.editor.renderPreview(false);
+        CMS.showToast('Signature applied to Cash Memo, GST & Quotation');
+      });
+    }
 
     // Account Controls (Firm-Scoped Reset, Global Wipe)
     $('resetDemoMemosBtn').addEventListener('click', function () {
@@ -447,5 +711,5 @@
     syncForms();
   }
 
-  CMS.settings = { init: init, syncForms: syncForms, renderFirmsList: renderFirmsList, openFirmEditorModal: openFirmEditorModal };
+  CMS.settings = { init: init, syncForms: syncForms, renderFirmsList: renderFirmsList, openFirmEditorModal: openFirmEditorModal, openSeriesQuickModal: openSeriesQuickModal };
 })();

@@ -294,7 +294,7 @@
     $('exportCsvBtn').addEventListener('click', exportCsv);
     $('openPartyStmtBtn').addEventListener('click', function () { openPartyStatement(''); });
     $('khataSyncBtn').addEventListener('click', function () {
-      CMS.drive.connectAndSync(true).then(function () { CMS.showToast('Synced with Google Drive'); })
+      CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Synced with Google Drive'); })
         .catch(function (e) { CMS.showToast(e.message || 'Sync error', 'error'); });
     });
     $('khataDocTypePills').querySelectorAll('button').forEach(function (btn) {

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v36.0 — MULTI-FIRM GOOGLE DRIVE & SHEETS SYNC ENGINE
-   Firm-Isolated Spreadsheets • Write-Before-Clear • Pull-Merge-Push
+   CASH MEMO STUDIO v36.2 — MULTI-FIRM GOOGLE DRIVE & SHEETS SYNC ENGINE
+   Per-Firm Token Cache • Silent Reconnect • 401 Auto-Retry • Write-Before-Clear
    ========================================================================== */
 (function () {
   'use strict';
@@ -8,6 +8,7 @@
   var $ = CMS.$;
   var CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com';
   var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
+  var LAST_EMAIL_KEY = 'cashMemoStudio_LastDriveEmail_v1';
   var accessToken = '';
   var syncInFlight = null;
   var queuedAutoSync = false;
@@ -19,21 +20,59 @@
     return isNaN(t) ? 0 : t;
   }
 
-  function getCachedToken() {
-    try {
-      var raw = sessionStorage.getItem('cashMemoStudio_DriveSession_v1') || localStorage.getItem(CMS.KEYS.DRIVE_TOKEN);
-      if (raw) {
-        var obj = JSON.parse(raw);
-        if (obj && obj.token && (!obj.exp || Date.now() < obj.exp - 60000)) return obj.token;
-      }
-    } catch (e) {}
-    return '';
+  function tokenStorageKey(firmId) {
+    return CMS.firmKey(firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01', 'driveToken');
   }
 
-  function clearCachedToken() {
+  function getTokenInfo(firmId) {
+    try {
+      var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+      var raw = localStorage.getItem(tokenStorageKey(fid)) ||
+        sessionStorage.getItem('cashMemoStudio_DriveSession_' + fid) ||
+        localStorage.getItem(CMS.KEYS.DRIVE_TOKEN);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && obj.token) {
+          var dm = CMS.state && CMS.state.driveMeta;
+          // If this firm has a bound email, ensure fallback global token belongs to the same email (if recorded)
+          if (obj.email && dm && dm.connectedEmail && obj.email.toLowerCase() !== dm.connectedEmail.toLowerCase()) {
+            return null;
+          }
+          if (!obj.exp || Date.now() < obj.exp - 45000) {
+            return obj;
+          }
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function getCachedToken(firmId) {
+    var info = getTokenInfo(firmId);
+    return info ? info.token : '';
+  }
+
+  function saveToken(token, expiresInSec, email) {
+    var fid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+    var exp = Date.now() + ((Number(expiresInSec) || 3500) * 1000);
+    var recEmail = (email || (CMS.state && CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').toLowerCase();
+    var payload = JSON.stringify({ token: token, exp: exp, email: recEmail, firmId: fid });
+    try { sessionStorage.setItem('cashMemoStudio_DriveSession_' + fid, payload); } catch (e) {}
+    CMS.safeSetItem(tokenStorageKey(fid), payload);
+    CMS.safeSetItem(CMS.KEYS.DRIVE_TOKEN, payload);
+    if (recEmail) CMS.safeSetItem(LAST_EMAIL_KEY, recEmail);
+    if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.scheduleRefresh) {
+      CMS.driveAutoReconnect.scheduleRefresh(exp);
+    }
+    return exp;
+  }
+
+  function clearCachedToken(firmId) {
+    var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
     accessToken = '';
+    try { sessionStorage.removeItem('cashMemoStudio_DriveSession_' + fid); } catch (e) {}
     try { sessionStorage.removeItem('cashMemoStudio_DriveSession_v1'); } catch (e) {}
-    CMS.safeRemoveItem(CMS.KEYS.DRIVE_TOKEN);
+    CMS.safeRemoveItem(tokenStorageKey(fid));
   }
 
   function getActiveSheetName() {
@@ -79,7 +118,7 @@
         lastSyncError = '';
         if (dot) dot.className = 'sync-dot ok';
         if (lbl) lbl.textContent = 'Drive (' + count + ')';
-        if (setLbl) setLbl.textContent = firmName + ' — Synced to ' + getActiveSheetName() + ' (' + (dm.connectedEmail || 'Google Drive') + ')';
+        if (setLbl) setLbl.textContent = firmName + ' — Auto-Synced to ' + getActiveSheetName() + ' (' + (dm.connectedEmail || 'Google Drive') + ')';
       }
     } else {
       if (dot) dot.className = 'sync-dot';
@@ -88,7 +127,13 @@
     }
   }
 
-  function requestToken(promptMode, allowCache) {
+  function getHintEmail() {
+    var dm = CMS.state && CMS.state.driveMeta;
+    if (dm && dm.connectedEmail) return dm.connectedEmail;
+    try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function requestToken(promptMode, allowCache, silentOnly) {
     return new Promise(function (resolve, reject) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         reject(new Error('You are offline. Data is saved locally and will sync when online.'));
@@ -102,40 +147,79 @@
         reject(new Error('Google Sign-In is still loading. Try again in a moment.'));
         return;
       }
-      var dm = CMS.state.driveMeta;
-      var hint = (dm && dm.connectedEmail) ? dm.connectedEmail : '';
-      var cfg = { client_id: CLIENT_ID, scope: SCOPES, callback: function () {} };
-      if (hint) { cfg.hint = hint; cfg.login_hint = hint; }
-      var client = google.accounts.oauth2.initTokenClient(cfg);
-      client.callback = function (resp) {
-        if (resp && resp.access_token) {
-          accessToken = resp.access_token;
-          var exp = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
-          var payload = JSON.stringify({ token: accessToken, exp: exp });
-          try { sessionStorage.setItem('cashMemoStudio_DriveSession_v1', payload); } catch (e) {}
-          CMS.safeSetItem(CMS.KEYS.DRIVE_TOKEN, payload);
-          fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-            headers: { Authorization: 'Bearer ' + accessToken }
-          }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
-            if (u && u.email) {
-              CMS.state.driveMeta.connectedEmail = u.email.toLowerCase();
-              CMS.state.driveMeta.permanentlyBound = true;
-              CMS.saveProfile();
-              updateSyncBadge('idle');
-            }
-          }).catch(function () {});
-          resolve(accessToken);
-        } else {
-          reject(new Error((resp && (resp.error_description || resp.error)) || 'Google sign-in cancelled.'));
+      var hint = getHintEmail();
+      var settled = false;
+      var timeoutId = silentOnly ? setTimeout(function () {
+        if (!settled) { settled = true; reject(new Error('Silent reconnect timed out')); }
+      }, 9000) : null;
+
+      var cfg = {
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: function (resp) {
+          if (settled) return;
+          settled = true;
+          if (timeoutId) clearTimeout(timeoutId);
+          if (resp && resp.access_token) {
+            accessToken = resp.access_token;
+            saveToken(accessToken, resp.expires_in, hint);
+            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+              headers: { Authorization: 'Bearer ' + accessToken }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+              if (u && u.email) {
+                var em = u.email.toLowerCase();
+                CMS.state.driveMeta.connectedEmail = em;
+                CMS.state.driveMeta.permanentlyBound = true;
+                CMS.safeSetItem(LAST_EMAIL_KEY, em);
+                saveToken(accessToken, resp.expires_in, em);
+                CMS.saveProfile();
+                updateSyncBadge('idle');
+              }
+            }).catch(function () {});
+            resolve(accessToken);
+          } else {
+            reject(new Error((resp && (resp.error_description || resp.error)) || 'Google sign-in cancelled.'));
+          }
+        },
+        error_callback: function (err) {
+          if (settled) return;
+          settled = true;
+          if (timeoutId) clearTimeout(timeoutId);
+          reject(new Error((err && (err.message || err.type)) || 'Google auth error'));
         }
       };
+      if (hint && promptMode !== 'select_account') {
+        cfg.hint = hint;
+        cfg.login_hint = hint;
+      }
+      var client = google.accounts.oauth2.initTokenClient(cfg);
       var req = { prompt: promptMode != null ? promptMode : '' };
-      if (hint) { req.hint = hint; req.login_hint = hint; }
+      if (hint && promptMode !== 'select_account') {
+        req.hint = hint;
+        req.login_hint = hint;
+      }
       client.requestAccessToken(req);
     });
   }
 
-  function apiFetch(url, options, attempt) {
+  function silentReconnect() {
+    var hint = getHintEmail();
+    if (!hint && !(CMS.state.driveMeta && CMS.state.driveMeta.spreadsheetId)) {
+      return Promise.resolve(false);
+    }
+    var cached = getCachedToken();
+    if (cached) {
+      accessToken = cached;
+      return Promise.resolve(true);
+    }
+    return requestToken('', false, true).then(function () {
+      return true;
+    }).catch(function () {
+      return false;
+    });
+  }
+
+  function apiFetch(url, options, attempt, retriedAuth) {
     var tries = attempt || 0;
     var opts = Object.assign({}, options || {});
     opts.headers = Object.assign({
@@ -146,14 +230,24 @@
     return fetch(url, opts).then(function (res) {
       if (res.status === 401) {
         clearCachedToken();
-        var authErr = new Error('Google session expired. Tap Sync to sign in again.');
-        authErr.code = 'AUTH_EXPIRED';
-        throw authErr;
+        // Transparent silent token renewal & single auto-retry before failing
+        if (!retriedAuth) {
+          return requestToken('', false, true).then(function () {
+            return apiFetch(url, options, tries, true);
+          }).catch(function () {
+            var authErr = new Error('Google session expired. Tap Sync to reconnect.');
+            authErr.code = 'AUTH_EXPIRED';
+            throw authErr;
+          });
+        }
+        var authErr2 = new Error('Google session expired. Tap Sync to reconnect.');
+        authErr2.code = 'AUTH_EXPIRED';
+        throw authErr2;
       }
       if ((res.status === 429 || res.status >= 500) && tries < 2) {
         var delay = (tries + 1) * 900;
         return new Promise(function (resolve) { setTimeout(resolve, delay); })
-          .then(function () { return apiFetch(url, options, tries + 1); });
+          .then(function () { return apiFetch(url, options, tries + 1, retriedAuth); });
       }
       return res.text().then(function (txt) {
         var data = null;
@@ -176,7 +270,7 @@
     }, function () {
       if (tries < 2) {
         return new Promise(function (resolve) { setTimeout(resolve, (tries + 1) * 900); })
-          .then(function () { return apiFetch(url, options, tries + 1); });
+          .then(function () { return apiFetch(url, options, tries + 1, retriedAuth); });
       }
       throw new Error('Network error while contacting Google Drive.');
     });
@@ -221,7 +315,6 @@
     });
   }
 
-  // Merge remote records strictly scoped to the active firmId
   function mergeRemoteData(rows, remoteProfile, expectedFirmId) {
     var activeFid = expectedFirmId || CMS.state.activeFirmId;
     var changed = false;
@@ -235,7 +328,6 @@
       var rec;
       try { rec = JSON.parse(payload); } catch (e) { return; }
       if (!rec || typeof rec !== 'object') return;
-      // Strict firm isolation guard: never import a record stamped with a different firmId
       if (rec.firmId && rec.firmId !== activeFid) return;
       rec.firmId = activeFid;
       rec.memoNo = String(rec.memoNo || key).trim();
@@ -282,6 +374,9 @@
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(remoteProfile.maxSeenClockMs || 0));
         merged.setupDone = true;
+        if (CMS.normalizeDocNumbering) {
+          merged.docNumbering = CMS.normalizeDocNumbering(merged.docNumbering);
+        }
         CMS.state.profile = merged;
         CMS.saveProfile();
       }
@@ -379,14 +474,16 @@
     });
   }
 
-  function runSerializedSync(interactive) {
+  function runSerializedSync(forceAccountPicker) {
     var syncFirmId = CMS.state.activeFirmId;
     if (syncInFlight) {
-      if (!interactive) queuedAutoSync = true;
+      if (!forceAccountPicker) queuedAutoSync = true;
       return syncInFlight;
     }
     updateSyncBadge('busy');
-    syncInFlight = requestToken(interactive ? 'consent' : '', !interactive)
+    var promptMode = forceAccountPicker ? 'select_account' : '';
+    var allowCache = !forceAccountPicker;
+    syncInFlight = requestToken(promptMode, allowCache, false)
       .then(findOrCreateSheet)
       .then(function () { return pullData(syncFirmId); })
       .then(function () { return pushData(syncFirmId); })
@@ -417,8 +514,8 @@
     return syncInFlight;
   }
 
-  function connectAndSync(interactive) {
-    return runSerializedSync(Boolean(interactive));
+  function connectAndSync(forceAccountPicker) {
+    return runSerializedSync(Boolean(forceAccountPicker));
   }
 
   function pushIfConnected() {
@@ -426,18 +523,34 @@
       updateSyncBadge('idle');
       return;
     }
-    var cached = getCachedToken();
-    if (cached) accessToken = cached;
-    if (!accessToken || !CMS.state.driveMeta.spreadsheetId) {
+    var dm = CMS.state.driveMeta;
+    if (!dm || (!dm.spreadsheetId && !dm.connectedEmail)) {
       updateSyncBadge('idle');
       return;
     }
-    runSerializedSync(false).catch(function (err) {
-      updateSyncBadge('error', (err && err.message) || 'Auto-sync failed');
+    var cached = getCachedToken();
+    if (cached) {
+      accessToken = cached;
+      runSerializedSync(false).catch(function (err) {
+        updateSyncBadge('error', (err && err.message) || 'Auto-sync failed');
+      });
+      return;
+    }
+    // Token expired: silently reconnect first, then sync automatically!
+    silentReconnect().then(function (ok) {
+      if (ok) {
+        return runSerializedSync(false);
+      }
+      updateSyncBadge('idle');
+    }).catch(function () {
+      updateSyncBadge('idle');
     });
   }
 
   function signOut() {
+    if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.clearRefreshTimer) {
+      CMS.driveAutoReconnect.clearRefreshTimer();
+    }
     if (accessToken && window.google && google.accounts && google.accounts.oauth2) {
       try { google.accounts.oauth2.revoke(accessToken, function () {}); } catch (e) {}
     }
@@ -459,13 +572,19 @@
   }
 
   function onFirmSwitch() {
+    accessToken = getCachedToken() || '';
     updateSyncBadge('idle');
+    if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.onFirmSwitch) {
+      CMS.driveAutoReconnect.onFirmSwitch();
+    }
   }
 
   CMS.drive = {
     updateSyncBadge: updateSyncBadge,
     connectAndSync: connectAndSync,
     pushIfConnected: pushIfConnected,
+    silentReconnect: silentReconnect,
+    getTokenInfo: getTokenInfo,
     signOut: signOut,
     deleteSpreadsheetIfPossible: deleteSpreadsheetIfPossible,
     onFirmSwitch: onFirmSwitch,

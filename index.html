@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./design-system.css?v=36.1">
-<link rel="stylesheet" href="./app-shell.css?v=36.1">
-<link rel="stylesheet" href="./invoice-sheets.css?v=36.1">
+<link rel="stylesheet" href="./design-system.css?v=36.2">
+<link rel="stylesheet" href="./app-shell.css?v=36.2">
+<link rel="stylesheet" href="./invoice-sheets.css?v=36.2">
 </head>
 <body class="mob-editor-edit">
 
@@ -164,8 +164,11 @@
 
               <div class="grid-2" style="margin-bottom:12px">
                 <div class="field">
-                  <label for="memoNo" id="memoNoLabel">Memo Number</label>
-                  <input id="memoNo" type="text" value="MEMO-2026-01">
+                  <div class="label-with-action">
+                    <label for="memoNo" id="memoNoLabel">Memo Number</label>
+                    <button type="button" class="link-mini-btn" id="quickSeriesBtn" title="Configure prefix, FY &amp; sequence for this mode">Series ⚙</button>
+                  </div>
+                  <input id="memoNo" type="text" value="MEMO-26-27-001">
                 </div>
                 <div class="field">
                   <label for="memoDate">Date</label>
@@ -548,13 +551,72 @@
             <div class="field"><label for="setShopPhone">Business Phone</label><input id="setShopPhone" type="tel" placeholder="9876543210"></div>
             <div class="field"><label for="setShopEmail">Business Email</label><input id="setShopEmail" type="email" placeholder="billing@yourfirm.com"></div>
           </div>
-          <div class="grid-3" style="margin-bottom:12px">
-            <div class="field"><label for="setMemoPrefix">Cash Memo Prefix</label><input id="setMemoPrefix" type="text" value="MEMO" style="text-transform:uppercase"></div>
-            <div class="field"><label for="setGstPrefix">GST Invoice Prefix</label><input id="setGstPrefix" type="text" value="GST" style="text-transform:uppercase"></div>
-            <div class="field"><label for="setQuotePrefix">Quotation Prefix</label><input id="setQuotePrefix" type="text" value="QUO" style="text-transform:uppercase"></div>
-          </div>
           <div class="field" style="margin-bottom:16px"><label for="setFooterText">Footer Message</label><input id="setFooterText" type="text"></div>
           <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">Save Business Profile</button>
+
+          <!-- Per-Firm, Per-Mode Indian FY Document Numbering Series -->
+          <div class="series-control-box" id="docSeriesBox">
+            <div class="card-head" style="margin-bottom:10px">
+              <div>
+                <div class="card-title">Document Numbering &amp; Indian FY Series</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Set completely separate prefix, April–March FY format, separator &amp; next number for each mode of this firm</div>
+              </div>
+              <span class="series-preview-pill" id="serLivePreview">Next: MEMO-26-27-001</span>
+            </div>
+
+            <div class="segmented" id="docSeriesModeSegment" style="margin-bottom:12px">
+              <button type="button" class="active" data-smode="cash_memo">Cash Memo</button>
+              <button type="button" data-smode="gst">GST Invoice</button>
+              <button type="button" data-smode="quotation">Quotation</button>
+            </div>
+
+            <div class="grid-3" style="margin-bottom:10px">
+              <div class="field">
+                <label for="serPrefix">Prefix (e.g. MEMO, INV, BBS)</label>
+                <input id="serPrefix" type="text" value="MEMO" placeholder="MEMO" style="text-transform:uppercase">
+              </div>
+              <div class="field">
+                <label for="serYearFormat">Financial Year / Year</label>
+                <select id="serYearFormat">
+                  <option value="fy_short">Indian FY (26-27)</option>
+                  <option value="fy_long">Indian FY Full (2026-27)</option>
+                  <option value="cal_year">Calendar Year (2026)</option>
+                  <option value="none">No Year (Custom)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="serSeparator">Separator</label>
+                <select id="serSeparator">
+                  <option value="-">Hyphen (-)</option>
+                  <option value="/">Slash (/)</option>
+                  <option value="_">Underscore (_)</option>
+                  <option value="">None</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field">
+                <label for="serNextNumber">Next Sequence Number</label>
+                <input id="serNextNumber" type="number" min="1" step="1" value="1">
+              </div>
+              <div class="field">
+                <label for="serPadLength">Number Digits (Zero Padding)</label>
+                <select id="serPadLength">
+                  <option value="1">1 digit (1, 2, 10)</option>
+                  <option value="2">2 digits (01, 02, 10)</option>
+                  <option value="3" selected>3 digits (001, 002, 010)</option>
+                  <option value="4">4 digits (0001, 0002)</option>
+                  <option value="5">5 digits (00001)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="saveDocSeriesBtn">Save Series for Selected Mode</button>
+              <button type="button" class="btn btn-sm" id="resetSeriesOneBtn">Reset Counter to 1 (New FY)</button>
+            </div>
+          </div>
         </div>
 
         <!-- GST & Bank Setup -->
@@ -630,39 +692,78 @@
           </div>
         </div>
 
-        <!-- Logo, QR & Signature -->
-        <div class="grid-2 settings-panel" id="stab_branding" hidden style="max-width:860px">
-          <div class="card">
-            <div class="card-head"><div class="card-title">Business Logo</div></div>
-            <div class="field" style="margin-bottom:10px">
-              <label for="logoUpload">Upload Firm Logo (Appears on Cash Memo, GST &amp; Quotation)</label>
-              <input id="logoUpload" type="file" accept="image/*">
+        <!-- Logo, QR & Signature (Per-Firm & Per-Mode Independent Controls) -->
+        <div class="settings-panel" id="stab_branding" hidden style="max-width:860px">
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-head" style="margin-bottom:10px">
+              <div>
+                <div class="card-title">Mode-Wise Branding Controls (Logo, QR &amp; Signature)</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Configure separate Logo, Payment QR, UPI ID &amp; Signature independently for Cash Memo, GST Invoice &amp; Quotation</div>
+              </div>
+              <span class="badge badge-primary" id="brandActiveModeBadge">Cash Memo</span>
             </div>
-            <div id="settingsLogoPreview" style="border:1px dashed var(--border-strong);border-radius:10px;min-height:76px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:10px">
-              <span class="muted">No business logo uploaded</span>
+            <div class="segmented" id="brandModeSegment">
+              <button type="button" class="active" data-bmode="cash_memo">Cash Memo</button>
+              <button type="button" data-bmode="gst">GST Invoice</button>
+              <button type="button" data-bmode="quotation">Quotation</button>
             </div>
-            <button type="button" class="btn btn-sm btn-danger" id="clearLogoBtn" hidden>Remove Logo</button>
-          </div>
-          <div class="card">
-            <div class="card-head"><div class="card-title">Payment QR Settings</div></div>
-            <div class="field" style="margin-bottom:12px">
-              <label for="qrUpload">Custom UPI QR Image (Optional)</label>
-              <input id="qrUpload" type="file" accept="image/*">
-            </div>
-            <button type="button" class="btn btn-sm btn-ghost" id="clearQrBtn" hidden style="margin-bottom:10px">Reset to Auto UPI QR</button>
-            <p class="muted" style="font-size:12px;margin:4px 0 0;line-height:1.5">Tip: Lock exact UPI QR amount directly inside the Bill Editor under <strong>Totals &amp; Payment</strong>.</p>
           </div>
 
-          <div class="card">
-            <div class="card-head"><div class="card-title">Authorized Signature</div></div>
-            <div class="field" style="margin-bottom:10px">
-              <label for="signatureUpload">Upload Signature Image</label>
-              <input id="signatureUpload" type="file" accept="image/*">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Business Logo</div>
+                <label class="check-label" style="margin:0"><input id="brandShowLogo" type="checkbox" checked><span>Show</span></label>
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label for="logoUpload" id="logoUploadLabel">Upload Logo for Cash Memo</label>
+                <input id="logoUpload" type="file" accept="image/*">
+              </div>
+              <div id="settingsLogoPreview" style="border:1px dashed var(--border-strong);border-radius:10px;min-height:76px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:10px">
+                <span class="muted">No logo uploaded for this mode</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-sm btn-danger" id="clearLogoBtn" hidden>Remove Logo</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="copyLogoAllModesBtn">Apply to All 3 Modes</button>
+              </div>
             </div>
-            <div id="settingsSigPreview" style="border:1px dashed var(--border-strong);border-radius:10px;min-height:76px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:10px">
-              <span class="muted">No signature uploaded</span>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Payment QR &amp; UPI</div>
+                <label class="check-label" style="margin:0"><input id="brandShowQr" type="checkbox" checked><span>Show</span></label>
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label for="brandModeUpi" id="brandModeUpiLabel">UPI ID for Cash Memo (Auto QR)</label>
+                <input id="brandModeUpi" type="text" placeholder="e.g. yourshop@upi (blank = no auto QR)">
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label for="qrUpload">Custom QR Image (Optional — overrides auto UPI QR)</label>
+                <input id="qrUpload" type="file" accept="image/*">
+              </div>
+              <div id="settingsQrPreview" style="border:1px dashed var(--border-strong);border-radius:10px;min-height:66px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:10px">
+                <span class="muted">Auto UPI QR active (or no custom QR)</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" id="clearQrBtn" hidden>Remove Custom QR</button>
             </div>
-            <button type="button" class="btn btn-sm btn-danger" id="clearSigBtn" hidden>Remove Signature</button>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Authorized Signature</div>
+                <label class="check-label" style="margin:0"><input id="brandShowSig" type="checkbox" checked><span>Show</span></label>
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label for="signatureUpload" id="sigUploadLabel">Upload Signature for Cash Memo</label>
+                <input id="signatureUpload" type="file" accept="image/*">
+              </div>
+              <div id="settingsSigPreview" style="border:1px dashed var(--border-strong);border-radius:10px;min-height:76px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:10px">
+                <span class="muted">No signature uploaded for this mode</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-sm btn-danger" id="clearSigBtn" hidden>Remove Signature</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="copySigAllModesBtn">Apply to All 3 Modes</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -689,7 +790,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v36.1-MULTIFIRM</span>
+            <span>Build: CMS-v36.2-MULTIFIRM</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -849,15 +950,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 
 <!-- Modular Reconstructed Application Scripts -->
-<script src="./store.js?v=36.1"></script>
-<script src="./license.js?v=36.1"></script>
-<script src="./drive-sync.js?v=36.1"></script>
-<script src="./designer.js?v=36.1"></script>
-<script src="./thermal.js?v=36.1"></script>
-<script src="./editor.js?v=36.1"></script>
-<script src="./khata.js?v=36.1"></script>
-<script src="./catalog.js?v=36.1"></script>
-<script src="./settings.js?v=36.1"></script>
-<script src="./app.js?v=36.1"></script>
+<script src="./store.js?v=36.2"></script>
+<script src="./license.js?v=36.2"></script>
+<script src="./drive-sync.js?v=36.2"></script>
+<script src="./drive-auto-reconnect.js?v=36.2"></script>
+<script src="./designer.js?v=36.2"></script>
+<script src="./thermal.js?v=36.2"></script>
+<script src="./editor.js?v=36.2"></script>
+<script src="./khata.js?v=36.2"></script>
+<script src="./catalog.js?v=36.2"></script>
+<script src="./settings.js?v=36.2"></script>
+<script src="./app.js?v=36.2"></script>
 </body>
 </html>

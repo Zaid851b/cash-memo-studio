@@ -194,13 +194,14 @@
     });
   }
 
-  function applyTheme(mode) {
+  function applyTheme(mode, skipSave) {
     var dark = mode === 'dark';
     document.body.classList.toggle('theme-dark', dark);
-    $('themeToggleBtn').textContent = dark ? '☀️' : '🌙';
-    try { localStorage.setItem(CMS.KEYS.THEME, dark ? 'dark' : 'light'); } catch (e) {}
+    if ($('themeToggleBtn')) $('themeToggleBtn').textContent = dark ? '☀️' : '🌙';
+    if (!skipSave && CMS.saveTheme) CMS.saveTheme(dark ? 'dark' : 'light');
   }
 
+  CMS.applyTheme = applyTheme;
   CMS.switchView = switchView;
   CMS.applyProfileToUI = applyProfileToUI;
   CMS.refreshDashboard = refreshDashboard;
@@ -224,7 +225,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    applyTheme(localStorage.getItem(CMS.KEYS.THEME) || 'light');
+    applyTheme(CMS.state.theme || localStorage.getItem(CMS.KEYS.THEME) || 'light', true);
 
     // Navigation bindings
     document.querySelectorAll('[data-view]').forEach(function (btn) {
@@ -236,7 +237,7 @@
     if ($('sidebarBrandSwitcher')) $('sidebarBrandSwitcher').addEventListener('click', openFirmSwitcherModal);
     $('themeToggleBtn').addEventListener('click', function () { applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark'); });
     $('topSyncPill').addEventListener('click', function () {
-      CMS.drive.connectAndSync(true).then(function () { CMS.showToast('Synced with Google Drive'); })
+      CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Synced with Google Drive'); })
         .catch(function (e) { CMS.showToast(e.message || 'Drive sync cancelled', 'error'); });
     });
 
@@ -305,6 +306,7 @@
     CMS.khata.init();
     CMS.editor.init();
     CMS.license.init();
+    if (CMS.driveAutoReconnect) CMS.driveAutoReconnect.init();
     applyProfileToUI();
     refreshDashboard();
     if (CMS.state.corruptedKeys && CMS.state.corruptedKeys.length) {

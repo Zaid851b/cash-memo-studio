@@ -31,70 +31,91 @@
     return { cls: 'desc-wrap-3', slots: 3 };
   }
 
-  function getDocPrefix(mode) {
-    var numCfg = (CMS.state.profile && CMS.state.profile.docNumbering) || CMS.DEFAULT_DOC_NUMBERING || { memoPrefix: 'MEMO', gstPrefix: 'GST', quotePrefix: 'QUO', startNo: 1, padLength: 3 };
-    if (mode === 'gst') return String(numCfg.gstPrefix || 'GST').trim().toUpperCase();
-    if (mode === 'quotation') return String(numCfg.quotePrefix || 'QUO').trim().toUpperCase();
-    return String(numCfg.memoPrefix || 'MEMO').trim().toUpperCase();
+  function getModeSeriesConfig(mode) {
+    var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+    var full = CMS.normalizeDocNumbering
+      ? CMS.normalizeDocNumbering(CMS.state.profile && CMS.state.profile.docNumbering)
+      : (CMS.DEFAULT_DOC_NUMBERING || { modes: {} });
+    if (CMS.state.profile) CMS.state.profile.docNumbering = full;
+    return full.modes[m];
   }
 
-  function getDocNumConfig() {
-    var numCfg = (CMS.state.profile && CMS.state.profile.docNumbering) || CMS.DEFAULT_DOC_NUMBERING || { memoPrefix: 'MEMO', gstPrefix: 'GST', quotePrefix: 'QUO', startNo: 1, padLength: 3 };
-    var start = Math.max(1, parseInt(numCfg.startNo, 10) || 1);
-    var pad = Math.max(2, Math.min(6, parseInt(numCfg.padLength, 10) || 3));
-    return { start: start, pad: pad };
+  function buildSeriesBase(mode, cfgOverride) {
+    var cfg = cfgOverride || getModeSeriesConfig(mode);
+    var prefix = String(cfg.prefix != null ? cfg.prefix : '').trim().toUpperCase();
+    var sep = cfg.separator != null ? String(cfg.separator) : '-';
+    var yrToken = CMS.getIndianFy ? CMS.getIndianFy(new Date(), cfg.yearFormat || 'fy_short') : '';
+    var parts = [];
+    if (prefix) parts.push(prefix.replace(/[-/_]+$/, ''));
+    if (yrToken) parts.push(yrToken);
+    if (!parts.length) return '';
+    return parts.join(sep) + sep;
   }
 
-  function defaultDocNo(mode) {
+  function formatDocNumber(base, num, padLength) {
+    var pad = Math.max(1, Math.min(6, parseInt(padLength, 10) || 3));
+    return base + String(Math.max(1, parseInt(num, 10) || 1)).padStart(pad, '0');
+  }
+
+  function defaultDocNo(mode, cfgOverride) {
     var m = mode || CMS.state.docMode || 'cash_memo';
-    var yr = new Date().getFullYear();
-    var cfg = getDocNumConfig();
-    return getDocPrefix(m) + '-' + yr + '-' + String(cfg.start).padStart(cfg.pad, '0');
+    var cfg = cfgOverride || getModeSeriesConfig(m);
+    return formatDocNumber(buildSeriesBase(m, cfg), cfg.nextNumber || 1, cfg.padLength || 3);
   }
 
-  function getNextDocNo(mode) {
-    var m = mode || CMS.state.docMode || 'cash_memo';
+  function getNextDocNo(mode, cfgOverride) {
+    var m = (mode === 'gst' || mode === 'quotation') ? mode : (CMS.state.docMode || 'cash_memo');
     var activeFirmId = CMS.state.activeFirmId || '';
-    var yr = new Date().getFullYear();
-    var cfg = getDocNumConfig();
-    var expectedPrefix = getDocPrefix(m);
-    var maxNum = -1;
-    var bestPad = cfg.pad;
-    var bestBase = expectedPrefix + '-' + yr + '-';
+    var cfg = cfgOverride || getModeSeriesConfig(m);
+    var base = buildSeriesBase(m, cfg);
+    var baseUpper = base.toUpperCase();
+    var pad = Math.max(1, Math.min(6, parseInt(cfg.padLength, 10) || 3));
+    var configuredNext = Math.max(1, parseInt(cfg.nextNumber, 10) || 1);
+    var maxMatchingNum = -1;
 
+    // Scan ONLY saved bills in active firm + same mode + exact same current series base
+    // Old Financial Year or old prefix bills never hijack or corrupt the user's current series!
     Object.values(CMS.state.memos || {}).forEach(function (rec) {
       if (!rec || !rec.memoNo) return;
       if (rec.firmId && activeFirmId && rec.firmId !== activeFirmId) return;
       if (CMS.getDocType(rec) !== m) return;
       var no = String(rec.memoNo).trim();
-      var match = no.match(/^(.*?)(\d+)$/);
-      if (!match) return;
-      var base = match[1];
-      var digits = match[2];
-      var num = parseInt(digits, 10);
-      if (isNaN(num)) return;
-      if (num > maxNum) {
-        maxNum = num;
-        var detectedPad = Math.max(2, Math.min(6, digits.length));
-        if (base && base.toUpperCase().indexOf(expectedPrefix) === 0) {
-          bestBase = base;
-          bestPad = detectedPad;
-        } else {
-          bestBase = expectedPrefix + '-' + yr + '-';
-          bestPad = Math.max(cfg.pad, detectedPad);
-        }
+      if (baseUpper) {
+        if (no.toUpperCase().indexOf(baseUpper) !== 0) return;
+        var tail = no.slice(base.length);
+        if (!/^\d+$/.test(tail)) return;
+        var num = parseInt(tail, 10);
+        if (!isNaN(num) && num > maxMatchingNum) maxMatchingNum = num;
+      } else {
+        if (!/^\d+$/.test(no)) return;
+        var pureNum = parseInt(no, 10);
+        if (!isNaN(pureNum) && pureNum > maxMatchingNum) maxMatchingNum = pureNum;
       }
     });
 
-    var nextNum = maxNum >= 0 ? Math.max(maxNum + 1, cfg.start) : cfg.start;
-    var padWidth = maxNum >= 0 ? bestPad : cfg.pad;
-    var cand = bestBase + String(nextNum).padStart(padWidth, '0');
+    var nextNum = maxMatchingNum >= 0 ? Math.max(configuredNext, maxMatchingNum + 1) : configuredNext;
+    var cand = formatDocNumber(base, nextNum, pad);
     var guard = 0;
     while (CMS.state.memos && CMS.state.memos[cand] && guard++ < 1000) {
       nextNum++;
-      cand = bestBase + String(nextNum).padStart(padWidth, '0');
+      cand = formatDocNumber(base, nextNum, pad);
     }
     return cand;
+  }
+
+  function advanceSeriesAfterSave(mode, savedMemoNo) {
+    var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+    var cfg = getModeSeriesConfig(m);
+    var base = buildSeriesBase(m, cfg);
+    var no = String(savedMemoNo || '').trim();
+    var tail = base ? (no.toUpperCase().indexOf(base.toUpperCase()) === 0 ? no.slice(base.length) : '') : no;
+    if (/^\d+$/.test(tail)) {
+      var savedNum = parseInt(tail, 10);
+      if (!isNaN(savedNum) && savedNum >= (cfg.nextNumber || 1)) {
+        cfg.nextNumber = savedNum + 1;
+        CMS.saveProfile();
+      }
+    }
   }
 
   function computeTotals() {
@@ -144,36 +165,33 @@
     };
   }
 
-  function getUpiQrUrl(payableTotal, forGst) {
-    if (forGst) {
-      var gstUpi = (CMS.state.gstCfg.gstUpiId || '').trim();
-      if (!gstUpi) return '';
-      var gCleanNo = ($('memoNo').value.trim() || 'GST').replace(/[^a-zA-Z0-9-]/g, '');
-      var gParts = [
-        'pa=' + encodeURIComponent(gstUpi),
-        'pn=' + encodeURIComponent((CMS.state.gstCfg.supplierName || CMS.state.profile.shopName || 'Merchant').trim()),
-        'tn=' + encodeURIComponent(gCleanNo),
-        'cu=INR'
-      ];
-      if ($('lockQrAmount') && $('lockQrAmount').checked) {
-        var gRaw = $('qrAmountOverride').value;
-        var gAmt = gRaw === '' ? payableTotal : Number(gRaw);
-        if (!Number.isFinite(gAmt) || gAmt < 0) gAmt = payableTotal;
-        gParts.push('am=' + gAmt.toFixed(2));
-      }
-      return CMS.generateQrDataUrl('upi://pay?' + gParts.join('&'));
-    }
-    if (CMS.state.customQr && CMS.isSafeImageDataUrl(CMS.state.customQr)) return CMS.state.customQr;
-    var upi = (CMS.state.profile.upiId || '').trim();
+  function getModeUpiId(mode) {
+    var mb = CMS.getModeBranding ? CMS.getModeBranding(mode) : null;
+    if (mb && mb.upiId) return mb.upiId.trim();
+    if (mode === 'gst') return (CMS.state.gstCfg.gstUpiId || '').trim();
+    if (mode === 'cash_memo') return (CMS.state.profile.upiId || '').trim();
+    return '';
+  }
+
+  function getUpiQrUrl(payableTotal, modeOrForGst) {
+    var mode = modeOrForGst === true ? 'gst' : ((modeOrForGst === 'gst' || modeOrForGst === 'quotation' || modeOrForGst === 'cash_memo') ? modeOrForGst : 'cash_memo');
+    var mb = CMS.getModeBranding ? CMS.getModeBranding(mode) : { showQr: true, customQr: '', upiId: '' };
+    if (mb && mb.showQr === false) return '';
+    if (mb && mb.customQr && CMS.isSafeImageDataUrl(mb.customQr)) return mb.customQr;
+
+    var upi = getModeUpiId(mode);
     if (!upi) return '';
-    var cleanNo = ($('memoNo').value.trim() || 'MEMO').replace(/[^a-zA-Z0-9-]/g, '');
+    var cleanNo = ($('memoNo').value.trim() || mode.toUpperCase()).replace(/[^a-zA-Z0-9-]/g, '');
+    var payee = mode === 'gst'
+      ? (CMS.state.gstCfg.supplierName || CMS.state.profile.shopName || 'Merchant').trim()
+      : (CMS.state.profile.accountName || CMS.state.profile.shopName || 'Merchant').trim();
     var parts = [
       'pa=' + encodeURIComponent(upi),
-      'pn=' + encodeURIComponent((CMS.state.profile.accountName || CMS.state.profile.shopName || 'Merchant').trim()),
+      'pn=' + encodeURIComponent(payee),
       'tn=' + encodeURIComponent(cleanNo),
       'cu=INR'
     ];
-    if ($('lockQrAmount') && $('lockQrAmount').checked) {
+    if (mode !== 'quotation' && $('lockQrAmount') && $('lockQrAmount').checked) {
       var raw = $('qrAmountOverride').value;
       var amt = raw === '' ? payableTotal : Number(raw);
       if (!Number.isFinite(amt) || amt < 0) amt = payableTotal;
@@ -301,7 +319,11 @@
     var client = $('clientName').value.trim(), loc = $('location').value.trim(), mobile = $('clientMobile').value.trim();
     var pages = buildPaginatedChunks(calc.activeItems, calc.lastPageRowCapacity);
     var totalPages = pages.length;
-    var qrSrc = getUpiQrUrl(calc.balanceDue);
+    var mb = CMS.getModeBranding ? CMS.getModeBranding('cash_memo') : { showLogo: true, logo: CMS.state.logo, showQr: true, showSig: true, signature: CMS.state.signature };
+    var cmLogo = (mb.showLogo && CMS.isSafeImageDataUrl(mb.logo)) ? mb.logo : '';
+    var cmSig = (mb.showSig && CMS.isSafeImageDataUrl(mb.signature)) ? mb.signature : '';
+    var cmUpi = getModeUpiId('cash_memo');
+    var qrSrc = getUpiQrUrl(calc.balanceDue, 'cash_memo');
     var stampHtml = calc.status === 'paid' ? '<div><span class="status-stamp paid">PAID</span></div>'
       : (calc.status === 'unpaid' ? '<div><span class="status-stamp unpaid">UNPAID</span></div>'
       : (calc.status === 'partial' ? '<div><span class="status-stamp ' + (calc.isOverpaid ? 'paid' : 'partial') + '">' + (calc.isOverpaid ? 'JAMA' : 'PARTIAL') + '</span></div>' : ''));
@@ -348,10 +370,10 @@
         }).join('');
       }
 
-      var payHtml = (isLast && calc.status !== 'paid' && (qrSrc || p.upiId))
+      var payHtml = (isLast && mb.showQr && calc.status !== 'paid' && (qrSrc || cmUpi))
         ? '<div class="payment">' + (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '') +
           '<div><div class="pay-title">SCAN &amp; PAY VIA UPI</div><div class="pay-sub">GPay, PhonePe, Paytm or any UPI app</div>' +
-          (p.upiId ? '<div class="upi-id">UPI: ' + CMS.esc(p.upiId) + '</div>' : '') +
+          (cmUpi ? '<div class="upi-id">UPI: ' + CMS.esc(cmUpi) + '</div>' : '') +
           (p.accountName ? '<div class="account-name">' + CMS.esc(p.accountName.toUpperCase()) + '</div>' : '') + '</div></div>'
         : '';
       var sealHtml = isLast && (calc.status === 'paid' || calc.status === 'unpaid') ? '<div class="status-seal ' + calc.status + '">' + calc.status.toUpperCase() + '</div>' : '';
@@ -360,7 +382,7 @@
       return '<div class="sheet-scaler"><section class="invoice-sheet" data-page="' + pNum + '">' +
         '<div class="top-accent"><svg viewBox="0 0 794 28" preserveAspectRatio="none"><rect width="794" height="28" fill="#e2e9f2"/><polygon points="0,0 474,0 446,28 0,28" fill="#c59b27"/><polygon points="0,0 462,0 434,28 0,28" fill="#081b33"/></svg></div>' +
         '<div class="invoice-content">' +
-          '<div class="header-block">' + (CMS.isSafeImageDataUrl(CMS.state.logo) ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + CMS.state.logo + '" alt="Logo"></div>' : '') + '<h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
+          '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
             (p.shopSub ? '<div class="brand-sub">' + CMS.esc(p.shopSub.toUpperCase()) + '</div>' : '') +
             '<div class="subtitle-wrap"><span class="subtitle-line"></span><div class="subtitle">' + CMS.esc((p.docTitle || 'CASH MEMO').toUpperCase()) + '</div><span class="subtitle-line right"></span></div></div>' +
           '<div class="info-card"><div class="customer"><h3>BILL TO</h3>' +
@@ -372,7 +394,7 @@
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
           '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
           termsHtml + payHtml + sealHtml +
-          '<div class="signature"><div class="signature-image">' + (CMS.isSafeImageDataUrl(CMS.state.signature) ? '<img src="' + CMS.state.signature + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' +
+          (mb.showSig ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' : '') +
           '<div class="footer">' + CMS.esc(p.footerText || 'Thank you for your business!') + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
     }).join('');
@@ -402,9 +424,12 @@
     var supPan = g.supplierPan || CMS.extractPanFromGstin(g.supplierGstin);
     var buyPan = m.buyerPan || CMS.extractPanFromGstin(m.buyerGstin);
     var buyState = m.buyerState || CMS.extractStateFromGstin(m.buyerGstin) || g.supplierState;
-    var qrSrc = calc.status !== 'paid' ? getUpiQrUrl(calc.balanceDue, true) : '';
+    var gMb = CMS.getModeBranding ? CMS.getModeBranding('gst') : { showLogo: true, logo: CMS.state.logo, showQr: true, showSig: true, signature: CMS.state.signature };
+    var gstLogo = (gMb.showLogo && CMS.isSafeImageDataUrl(gMb.logo)) ? gMb.logo : '';
+    var gstUpiDisplay = getModeUpiId('gst');
+    var qrSrc = (gMb.showQr && calc.status !== 'paid') ? getUpiQrUrl(calc.balanceDue, 'gst') : '';
     var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
-    var safeSig = CMS.isSafeImageDataUrl(CMS.state.signature) ? CMS.state.signature : '';
+    var safeSig = (gMb.showSig && CMS.isSafeImageDataUrl(gMb.signature)) ? gMb.signature : '';
 
     var pages = paginateSimpleItems(calc.activeItems, 12);
     var totalPages = pages.length;
@@ -445,7 +470,7 @@
         ? '<div>' +
             '<div class="gst-bottom-grid"><div class="gst-bottom-left">' +
               '<div class="gst-sub-block"><div class="gst-block-head">Supplier Details</div><div class="gst-kv-row"><span>GSTIN</span><span>: ' + CMS.esc(g.supplierGstin) + '</span></div><div class="gst-kv-row"><span>State</span><span>: ' + CMS.esc(g.supplierState) + '</span></div>' + (supPan ? '<div class="gst-kv-row"><span>PAN</span><span>: ' + CMS.esc(supPan) + '</span></div>' : '') + '</div>' +
-              '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div>' + (g.gstUpiId ? '<div class="gst-kv-row"><span>UPI ID</span><span>: ' + CMS.esc(g.gstUpiId) + '</span></div>' : '') + '</div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>' : '') + '</div></div>' +
+              '<div class="gst-sub-block"><div class="gst-block-head">Bank Details</div><div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '"><div><div class="gst-kv-row"><span>Bank</span><span>: ' + CMS.esc(g.bankName) + '</span></div><div class="gst-kv-row"><span>Branch</span><span>: ' + CMS.esc(g.bankBranch) + '</span></div><div class="gst-kv-row"><span>A/c No</span><span>: ' + CMS.esc(g.bankAcNo) + '</span></div><div class="gst-kv-row"><span>IFSC</span><span>: ' + CMS.esc(g.bankIfsc) + '</span></div>' + (gMb.showQr && gstUpiDisplay ? '<div class="gst-kv-row"><span>UPI ID</span><span>: ' + CMS.esc(gstUpiDisplay) + '</span></div>' : '') + '</div>' + (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;margin-top:2px">Scan to Pay</div></div>' : '') + '</div></div>' +
               '<div class="gst-sub-block" style="font-weight:800">In Words: ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' +
               '<div class="gst-sub-block" style="display:flex;justify-content:space-between;font-weight:700"><span>Credit Days: ' + CMS.esc(g.creditDays || '0') + '</span><span>Terms: ' + CMS.esc(g.paymentTerms || '') + '</span></div>' +
             '</div><div class="gst-bottom-right"><div>' +
@@ -464,7 +489,7 @@
 
       return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
         '<div>' +
-          '<div class="gst-top-header">' + (CMS.isSafeImageDataUrl(CMS.state.logo) ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + CMS.state.logo + '" alt="Logo"></div>' : '') + '<div class="gst-co-name">' + CMS.esc(supName) + '</div><div class="gst-co-addr">' + CMS.esc(supAddr) + '</div>' +
+          '<div class="gst-top-header">' + (gstLogo ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + gstLogo + '" alt="Logo"></div>' : '') + '<div class="gst-co-name">' + CMS.esc(supName) + '</div><div class="gst-co-addr">' + CMS.esc(supAddr) + '</div>' +
             (g.supplierGstin ? '<div class="gst-co-gst-line">GSTIN : ' + CMS.esc(g.supplierGstin) + '</div>' : '') + '</div>' +
           '<div class="gst-title-bar"><span>' + CMS.esc(g.jurisdiction || '') + '</span><span class="gst-title-main">Tax Invoice</span><span style="text-align:right">' + CMS.esc(m.copyLabel) + (totalPages > 1 ? ' (P' + pNum + '/' + totalPages + ')' : '') + '</span></div>' +
           '<div class="gst-party-meta-grid">' +
@@ -489,6 +514,11 @@
 
   function renderQuotationSheet(calc) {
     var p = CMS.state.profile, qm = CMS.state.quoteMeta;
+    var qMb = CMS.getModeBranding ? CMS.getModeBranding('quotation') : { showLogo: true, logo: CMS.state.logo, showQr: false, showSig: true, signature: CMS.state.signature };
+    var qLogo = (qMb.showLogo && CMS.isSafeImageDataUrl(qMb.logo)) ? qMb.logo : '';
+    var qQr = qMb.showQr ? getUpiQrUrl(calc.netTotal, 'quotation') : '';
+    var qUpi = qMb.showQr ? getModeUpiId('quotation') : '';
+    var qSig = (qMb.showSig && CMS.isSafeImageDataUrl(qMb.signature)) ? qMb.signature : '';
     var pages = paginateSimpleItems(calc.activeItems, 14);
     var totalPages = pages.length;
     var runningSr = 0;
@@ -519,12 +549,21 @@
         summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Page ' + pNum + ' Subtotal (Continued on Page ' + (pNum + 1) + ')</td><td style="text-align:right">₹ ' + CMS.money(pageSub) + '</td></tr>';
       }
 
+      var qQrBlock = (qQr || qUpi)
+        ? '<div class="gst-pay-qr-mini" style="text-align:center">' + (qQr ? '<img src="' + qQr + '" alt="UPI QR">' : '') + (qUpi ? '<div style="font-size:8px;font-weight:700;margin-top:2px">' + CMS.esc(qUpi) + '</div>' : '') + '</div>'
+        : '';
+      var qSigBlock = qMb.showSig
+        ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div>'
+        : '';
       var bottomHtml = isLast
-        ? '<div style="border:1.5px solid #1e293b;padding:8px;font-size:10.5px"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>'
+        ? '<div style="border:1.5px solid #1e293b;padding:8px;font-size:10.5px;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
+            '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
+            qQrBlock + qSigBlock +
+          '</div>'
         : '<div class="gst-cert-bar">Page ' + pNum + ' of ' + totalPages + ' — Continued on next page</div>';
 
       return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
-        '<div><div class="gst-top-header">' + (CMS.isSafeImageDataUrl(CMS.state.logo) ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + CMS.state.logo + '" alt="Logo"></div>' : '') + '<div class="gst-co-name">' + CMS.esc(p.shopName) + '</div><div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div></div>' +
+        '<div><div class="gst-top-header">' + (qLogo ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + qLogo + '" alt="Logo"></div>' : '') + '<div class="gst-co-name">' + CMS.esc(p.shopName) + '</div><div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div></div>' +
         '<div class="gst-title-bar"><span>Validity: ' + CMS.esc(qm.validityDays) + '</span><span class="gst-title-main">QUOTATION / ESTIMATE</span><span style="text-align:right">' + (totalPages > 1 ? 'Page ' + pNum + ' of ' + totalPages : 'Valid Offer') + '</span></div>' +
         '<div class="gst-party-meta-grid"><div class="gst-receiver-cell"><div class="gst-receiver-head">Prepared For</div><div style="font-weight:800">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div><div style="font-size:10px">' + CMS.esc($('location').value) + ' ' + CMS.esc($('clientMobile').value) + '</div></div>' +
         '<div class="gst-invoice-meta-cell"><div class="gst-meta-line"><span>Quote No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div><div class="gst-meta-line"><span>Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div><div class="gst-meta-line"><span>Validity</span><span>: ' + CMS.esc(qm.validityDays) + '</span></div></div></div></div>' +
@@ -696,12 +735,16 @@
     };
 
     delete CMS.state.deletedTombstones[memoNo];
+    var wasEditingOld = Boolean(CMS.state.isEditingExisting);
     CMS.state.memos[memoNo] = snap;
     CMS.state.activeSavedKey = memoNo;
     CMS.state.pendingSync = true;
     hasUnsaved = false;
     clearRecoveryDraft();
     CMS.saveMemos();
+    if (!wasEditingOld) {
+      advanceSeriesAfterSave(CMS.state.docMode, memoNo);
+    }
     updateEditBanner();
     updateDraftUI();
     CMS.drive.updateSyncBadge('idle');
@@ -1082,6 +1125,14 @@
     });
 
     // Memo Note modal
+    if ($('quickSeriesBtn')) {
+      $('quickSeriesBtn').addEventListener('click', function () {
+        if (CMS.settings && CMS.settings.openSeriesQuickModal) {
+          CMS.settings.openSeriesQuickModal(CMS.state.docMode);
+        }
+      });
+    }
+
     $('openTermsNoteBtn').addEventListener('click', function () {
       CMS.openGenericModal('Memo Note / LR Remarks',
         '<div class="field"><label>Note printed on Cash Memo</label><input id="modalTermsInp" type="text" value="' + CMS.esc(CMS.state.termsNote) + '" placeholder="e.g. Goods once sold will not be taken back"></div>',
@@ -1195,6 +1246,15 @@
     flushSave: flushSave,
     fitPreviewSheets: fitPreviewSheets,
     getNextDocNo: getNextDocNo,
+    getModeSeriesConfig: getModeSeriesConfig,
+    buildSeriesBase: buildSeriesBase,
+    formatDocNumber: formatDocNumber,
+    refreshDraftDocNo: function () {
+      if (!CMS.state.isEditingExisting && !CMS.state.activeSavedKey && $('memoNo')) {
+        $('memoNo').value = getNextDocNo(CMS.state.docMode);
+        renderPreview(false);
+      }
+    },
     updateEditBanner: updateEditBanner,
     setQrOverrideEdited: function (v) { qrOverrideEdited = Boolean(v); }
   };

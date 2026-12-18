@@ -1,5 +1,26 @@
 # Changelog — Cash Memo Studio
 
+## v36.2 — Indian FY Document Series, Silent Drive Auto-Reconnect, Mode-Wise Branding & Full Firm Isolation (2026-12-18)
+### Added & Improved
+- **Complete Per-Firm & Per-Mode Document Numbering Control (`store.js`, `editor.js`, `settings.js`, `index.html`):**
+  - Independent numbering series for **Cash Memo**, **GST Invoice**, and **Quotation** inside each firm (`profile.docNumbering.modes`).
+  - Full **Indian Financial Year (April–March)** format support: `fy_short` (`26-27`), `fy_long` (`2026-27`), `cal_year` (`2026`), or `none` (custom prefix only).
+  - User-controlled **Prefix**, **Separator** (`-`, `/`, `_`, or none), **Next Sequence Number**, **Digit Zero-Padding** (`1`–`5`), **Reset Counter to 1 (New FY)** button, live next-number preview, and a quick `Series ⚙` button directly inside the Bill Editor.
+  - Strict current-series base matching ensures old Financial Year bills never corrupt or hijack a new FY sequence, editing older bills never regresses the counter, and discarded drafts never waste numbers.
+- **Silent Google Drive Auto-Reconnect (`drive-auto-reconnect.js`, `drive-sync.js`, `app.js`, `settings.js`, `khata.js`):**
+  - Added dedicated `drive-auto-reconnect.js` module for automatic background session hydration on app startup, network reconnect (`online`), tab focus (`visibilitychange`), and firm switch (`onFirmSwitch`).
+  - Proactive pre-expiry silent token refresh (5 minutes before 1-hour OAuth expiry) + transparent HTTP `401` silent retry inside `apiFetch()`.
+  - Removed forced `prompt: 'consent'` from Topbar Sync, Khata Sync, and Settings Sync Now so connected users never face repeated account choosers or login prompts.
+- **Independent Mode-Wise Logo, QR & Signature Controls (`store.js`, `settings.js`, `editor.js`, `thermal.js`, `index.html`):**
+  - Added `cms_firm_<firmId>__modeBranding` with a 3-mode switcher (**Cash Memo | GST Invoice | Quotation**) under **Settings → Logo, QR & Signature**.
+  - Independently toggle Show/Hide and upload separate **Business Logo**, **Payment QR / UPI ID / Custom QR**, and **Authorized Signature** for each mode, per firm, with optional 1-click "Apply to All 3 Modes".
+- **100% Per-Firm Settings Isolation (`store.js`, `app.js`, `drive-sync.js`):**
+  - Isolated per-firm `modeBranding`, `docNumbering.modes`, `theme` (Light/Dark), and `driveToken` alongside existing firm-scoped bills, parties, catalog, GST/Bank config, designer theme, and Drive sheet metadata—including full JSON backup & restore support.
+- **Cache & Version Bump (`index.html`, `store.js`, `sw.js`):**
+  - Bumped asset query params to `?v=36.2`, `BUILD_VERSION` to `CMS-BUILD-2026.12.18.02-V36.2-MULTIFIRM`, and Service Worker cache to `cms-studio-v36.2` (including `drive-auto-reconnect.js`).
+
+---
+
 ## v36.1 — Mobile Header Concept 4, Sequence Engine, Draft Mode & Edit Banner Fix (2026-12-18)
 ### Improved & Fixed
 - **Mobile Header Redesign — Concept 4 (`index.html`, `app-shell.css`, `app.js`, `invoice-sheets.css`):**

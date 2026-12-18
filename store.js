@@ -36,8 +36,9 @@
 
   var FIRM_MODULES = [
     'memos', 'deletedTombstones', 'pendingSync', 'profile', 'driveMeta',
-    'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta', 'docMode',
-    'logo', 'signature', 'customQr', 'termsNote', 'qrLockDefault'
+    'driveToken', 'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta',
+    'docMode', 'logo', 'signature', 'customQr', 'modeBranding', 'theme',
+    'termsNote', 'qrLockDefault'
   ];
 
   var GST_STATES = {
@@ -56,13 +57,114 @@
     '37': '37 - Andhra Pradesh', '38': '38 - Ladakh'
   };
 
+  function getIndianFy(dateObj, format) {
+    var d = dateObj instanceof Date ? dateObj : new Date();
+    var yr = d.getFullYear();
+    var m = d.getMonth(); // 0 = Jan, 3 = April
+    var fyStart = m >= 3 ? yr : (yr - 1);
+    var fyEnd = fyStart + 1;
+    if (format === 'fy_short') return String(fyStart).slice(-2) + '-' + String(fyEnd).slice(-2);
+    if (format === 'fy_long') return fyStart + '-' + String(fyEnd).slice(-2);
+    if (format === 'cal_year') return String(yr);
+    return '';
+  }
+
+  function defaultModeSeries(mode, fallbackPrefix) {
+    var pref = fallbackPrefix || (mode === 'gst' ? 'GST' : (mode === 'quotation' ? 'QUO' : 'MEMO'));
+    return {
+      prefix: String(pref).trim().toUpperCase(),
+      yearFormat: 'fy_short',
+      separator: '-',
+      nextNumber: 1,
+      padLength: 3
+    };
+  }
+
   var DEFAULT_DOC_NUMBERING = {
     memoPrefix: 'MEMO',
     gstPrefix: 'GST',
     quotePrefix: 'QUO',
     startNo: 1,
-    padLength: 3
+    padLength: 3,
+    modes: {
+      cash_memo: defaultModeSeries('cash_memo', 'MEMO'),
+      gst: defaultModeSeries('gst', 'GST'),
+      quotation: defaultModeSeries('quotation', 'QUO')
+    }
   };
+
+  function normalizeDocNumbering(raw) {
+    var r = (raw && typeof raw === 'object') ? raw : {};
+    var memoP = String(r.memoPrefix || 'MEMO').trim().toUpperCase();
+    var gstP = String(r.gstPrefix || 'GST').trim().toUpperCase();
+    var quoP = String(r.quotePrefix || 'QUO').trim().toUpperCase();
+    var baseStart = Math.max(1, parseInt(r.startNo, 10) || 1);
+    var basePad = Math.max(1, Math.min(6, parseInt(r.padLength, 10) || 3));
+    var rm = (r.modes && typeof r.modes === 'object') ? r.modes : {};
+
+    function normMode(mode, defPref) {
+      var src = (rm[mode] && typeof rm[mode] === 'object') ? rm[mode] : {};
+      var yf = src.yearFormat;
+      if (['fy_short', 'fy_long', 'cal_year', 'none'].indexOf(yf) === -1) {
+        yf = 'fy_short';
+      }
+      var sep = src.separator != null ? String(src.separator) : '-';
+      if (['-', '/', '_', ''].indexOf(sep) === -1) sep = '-';
+      return {
+        prefix: src.prefix != null ? String(src.prefix).trim().toUpperCase() : defPref,
+        yearFormat: yf,
+        separator: sep,
+        nextNumber: Math.max(1, parseInt(src.nextNumber, 10) || baseStart),
+        padLength: Math.max(1, Math.min(6, parseInt(src.padLength, 10) || basePad))
+      };
+    }
+
+    var modes = {
+      cash_memo: normMode('cash_memo', memoP),
+      gst: normMode('gst', gstP),
+      quotation: normMode('quotation', quoP)
+    };
+    return {
+      memoPrefix: modes.cash_memo.prefix || 'MEMO',
+      gstPrefix: modes.gst.prefix || 'GST',
+      quotePrefix: modes.quotation.prefix || 'QUO',
+      startNo: baseStart,
+      padLength: basePad,
+      modes: modes
+    };
+  }
+
+  function defaultModeBranding(legacyLogo, legacyQr, legacySig, profile, gstCfg) {
+    var lLogo = isSafeImageDataUrl(legacyLogo) ? legacyLogo : '';
+    var lQr = isSafeImageDataUrl(legacyQr) ? legacyQr : '';
+    var lSig = isSafeImageDataUrl(legacySig) ? legacySig : '';
+    var pUpi = (profile && profile.upiId) ? String(profile.upiId).trim() : '';
+    var gUpi = (gstCfg && gstCfg.gstUpiId) ? String(gstCfg.gstUpiId).trim() : '';
+    return {
+      cash_memo: { showLogo: true, logo: lLogo, showQr: true, customQr: lQr, upiId: pUpi, showSig: true, signature: lSig },
+      gst:       { showLogo: true, logo: lLogo, showQr: true, customQr: '',  upiId: gUpi, showSig: true, signature: lSig },
+      quotation: { showLogo: true, logo: lLogo, showQr: false, customQr: '', upiId: '',   showSig: true, signature: lSig }
+    };
+  }
+
+  function normalizeModeBranding(raw, legacyLogo, legacyQr, legacySig, profile, gstCfg) {
+    var def = defaultModeBranding(legacyLogo, legacyQr, legacySig, profile, gstCfg);
+    if (!raw || typeof raw !== 'object') return def;
+    var out = {};
+    ['cash_memo', 'gst', 'quotation'].forEach(function (m) {
+      var src = (raw[m] && typeof raw[m] === 'object') ? raw[m] : {};
+      out[m] = {
+        showLogo: typeof src.showLogo === 'boolean' ? src.showLogo : def[m].showLogo,
+        logo: typeof src.logo === 'string' ? (isSafeImageDataUrl(src.logo) ? src.logo : '') : def[m].logo,
+        showQr: typeof src.showQr === 'boolean' ? src.showQr : def[m].showQr,
+        customQr: typeof src.customQr === 'string' ? (isSafeImageDataUrl(src.customQr) ? src.customQr : '') : def[m].customQr,
+        upiId: typeof src.upiId === 'string' ? src.upiId.trim() : def[m].upiId,
+        showSig: typeof src.showSig === 'boolean' ? src.showSig : def[m].showSig,
+        signature: typeof src.signature === 'string' ? (isSafeImageDataUrl(src.signature) ? src.signature : '') : def[m].signature
+      };
+    });
+    return out;
+  }
 
   var DEFAULT_PROFILE = {
     setupDone: false,
@@ -459,6 +561,12 @@
     else safeRemoveItem(firmKey(firmId, 'signature'));
     if (bundle.customQr && isSafeImageDataUrl(bundle.customQr)) ok = safeSetItem(firmKey(firmId, 'customQr'), bundle.customQr) && ok;
     else safeRemoveItem(firmKey(firmId, 'customQr'));
+    if (bundle.modeBranding && typeof bundle.modeBranding === 'object') {
+      ok = safeSetItem(firmKey(firmId, 'modeBranding'), JSON.stringify(bundle.modeBranding)) && ok;
+    }
+    if (bundle.theme === 'dark' || bundle.theme === 'light') {
+      ok = safeSetItem(firmKey(firmId, 'theme'), bundle.theme) && ok;
+    }
     ok = safeSetItem(firmKey(firmId, 'termsNote'), bundle.termsNote || '') && ok;
     ok = safeSetItem(firmKey(firmId, 'qrLockDefault'), bundle.qrLockDefault ? '1' : '0') && ok;
     return ok;
@@ -475,7 +583,7 @@
     });
     var rawProfile = safeJsonParse(localStorage.getItem(firmKey(firmId, 'profile')), {}, firmKey(firmId, 'profile'));
     var profile = Object.assign({}, DEFAULT_PROFILE, rawProfile);
-    profile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, (rawProfile && rawProfile.docNumbering) || {});
+    profile.docNumbering = normalizeDocNumbering(rawProfile && rawProfile.docNumbering);
     applyGlobalLicenseToProfile(profile);
 
     var driveMeta = Object.assign(
@@ -497,6 +605,11 @@
     var rawQr = localStorage.getItem(firmKey(firmId, 'customQr')) || '';
     var rawSig = localStorage.getItem(firmKey(firmId, 'signature')) || '';
 
+    var rawModeBranding = safeJsonParse(localStorage.getItem(firmKey(firmId, 'modeBranding')), null, firmKey(firmId, 'modeBranding'));
+    var modeBranding = normalizeModeBranding(rawModeBranding, rawLogo, rawQr, rawSig, profile, gstCfg);
+    var firmTheme = localStorage.getItem(firmKey(firmId, 'theme')) || localStorage.getItem(KEYS.THEME) || 'light';
+    if (firmTheme !== 'dark' && firmTheme !== 'light') firmTheme = 'light';
+
     return {
       firmId: firmId,
       memos: memos,
@@ -512,6 +625,8 @@
       logo: isSafeImageDataUrl(rawLogo) ? rawLogo : '',
       customQr: isSafeImageDataUrl(rawQr) ? rawQr : '',
       signature: isSafeImageDataUrl(rawSig) ? rawSig : '',
+      modeBranding: modeBranding,
+      theme: firmTheme,
       termsNote: localStorage.getItem(firmKey(firmId, 'termsNote')) || '',
       qrLockDefault: localStorage.getItem(firmKey(firmId, 'qrLockDefault')) === '1',
       pendingSync: localStorage.getItem(firmKey(firmId, 'pendingSync')) === '1'
@@ -657,6 +772,8 @@
     st.logo = data.logo;
     st.customQr = data.customQr;
     st.signature = data.signature;
+    st.modeBranding = data.modeBranding;
+    st.theme = data.theme;
     st.termsNote = data.termsNote;
     st.qrLockDefault = data.qrLockDefault;
     st.pendingSync = data.pendingSync;
@@ -674,7 +791,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.18.01-V36.1-MULTIFIRM',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.18.02-V36.2-MULTIFIRM',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -696,6 +813,8 @@
       logo: initialData.logo,
       customQr: initialData.customQr,
       signature: initialData.signature,
+      modeBranding: initialData.modeBranding,
+      theme: initialData.theme,
       termsNote: initialData.termsNote,
       qrLockDefault: initialData.qrLockDefault,
       pendingSync: initialData.pendingSync,
@@ -719,6 +838,26 @@
     showToast: showToast, openGenericModal: openGenericModal, closeModal: closeModal,
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
     firmKey: firmKey,
+    getIndianFy: getIndianFy,
+    normalizeDocNumbering: normalizeDocNumbering,
+    normalizeModeBranding: normalizeModeBranding,
+    getModeBranding: function (mode) {
+      var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+      if (!this.state.modeBranding || !this.state.modeBranding[m]) {
+        this.state.modeBranding = normalizeModeBranding(this.state.modeBranding, this.state.logo, this.state.customQr, this.state.signature, this.state.profile, this.state.gstCfg);
+      }
+      return this.state.modeBranding[m];
+    },
+    saveModeBranding: function () {
+      var fid = this.state.activeFirmId;
+      return safeSetItem(firmKey(fid, 'modeBranding'), JSON.stringify(this.state.modeBranding || {}));
+    },
+    saveTheme: function (mode) {
+      var t = mode === 'dark' ? 'dark' : 'light';
+      this.state.theme = t;
+      safeSetItem(KEYS.THEME, t);
+      return safeSetItem(firmKey(this.state.activeFirmId, 'theme'), t);
+    },
     saveProfile: function () {
       var fid = this.state.activeFirmId;
       this.state.profile.updatedAt = new Date().toISOString();
@@ -828,7 +967,7 @@
           email: email,
           address: address,
           signSub: 'For, ' + name,
-          docNumbering: Object.assign({}, DEFAULT_DOC_NUMBERING, o.docNumbering || {}),
+          docNumbering: normalizeDocNumbering(o.docNumbering),
           updatedAt: now
         });
         applyGlobalLicenseToProfile(newProfile);
@@ -914,7 +1053,7 @@
           bundle.gstCfg.supplierState = f.state;
         }
         if (u.docNumbering && typeof u.docNumbering === 'object') {
-          bundle.profile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, bundle.profile.docNumbering || {}, u.docNumbering);
+          bundle.profile.docNumbering = normalizeDocNumbering(Object.assign({}, bundle.profile.docNumbering || {}, u.docNumbering));
         }
         f.updatedAt = new Date().toISOString();
         bundle.profile.updatedAt = f.updatedAt;
@@ -960,6 +1099,7 @@
         saveRegistry();
         hydrateStateForFirm(firmId);
         if (window.CMS.drive && window.CMS.drive.onFirmSwitch) window.CMS.drive.onFirmSwitch();
+        if (window.CMS.applyTheme) window.CMS.applyTheme(window.CMS.state.theme || 'light', true);
         if (window.CMS.applyProfileToUI) window.CMS.applyProfileToUI();
         if (window.CMS.settings && window.CMS.settings.syncForms) window.CMS.settings.syncForms();
         if (window.CMS.designer && window.CMS.designer.applyToSheets) window.CMS.designer.applyToSheets();
@@ -985,6 +1125,8 @@
           logo: window.CMS.state.logo,
           customQr: window.CMS.state.customQr,
           signature: window.CMS.state.signature,
+          modeBranding: window.CMS.state.modeBranding,
+          theme: window.CMS.state.theme,
           memos: window.CMS.state.memos
         } : readFirmBundle(fid);
 
@@ -1013,6 +1155,8 @@
           logo: bundle.logo,
           customQr: bundle.customQr,
           signature: bundle.signature,
+          modeBranding: bundle.modeBranding,
+          theme: bundle.theme,
           memos: bundle.memos
         };
       },
@@ -1100,6 +1244,8 @@
           logo: (parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo,
           customQr: (parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : existing.customQr,
           signature: (parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : existing.signature,
+          modeBranding: parsed.modeBranding ? normalizeModeBranding(parsed.modeBranding, existing.logo, existing.customQr, existing.signature, mergedProfile, existing.gstCfg) : existing.modeBranding,
+          theme: (parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : existing.theme,
           termsNote: typeof parsed.termsNote === 'string' ? parsed.termsNote : existing.termsNote,
           qrLockDefault: typeof parsed.qrLockDefault === 'boolean' ? parsed.qrLockDefault : existing.qrLockDefault
         };
