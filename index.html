@@ -508,6 +508,36 @@
         </div>
       </section>
 
+
+      <!-- v37.0-part2 Dedicated SaaS Sections (Wired in Part 2/3/4) -->
+      <section class="view-section" id="viewQuotations" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Quotations &amp; Estimates</div>
+            <button type="button" class="btn btn-primary btn-sm" id="qCreateNewBtn">+ New Quotation</button>
+          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Quote No</th><th>Date</th><th>Party</th><th class="text-right">Estimate</th><th class="text-right">Action</th></tr></thead><tbody id="quotesTableBody"></tbody></table></div>
+        </div>
+      </section>
+      <section class="view-section" id="viewCustomers" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Customers Directory</div><button type="button" class="btn btn-sm" id="custOpenCatalogBtn">Manage in Catalog</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Customer</th><th>Location</th><th>Mobile</th><th>GSTIN</th></tr></thead><tbody id="customersTableBody"></tbody></table></div></div>
+      </section>
+      <section class="view-section" id="viewSuppliers" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Suppliers Directory</div><span class="badge badge-muted">Part 3 Ledger Wiring</span></div><div id="suppliersEmptyHost" class="empty-state"><h4>Supplier Profiles Ready</h4><p>Supplier records will link directly to Purchase bills in Part 3.</p></div></div>
+      </section>
+      <section class="view-section" id="viewInventory" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Inventory &amp; Stock Alerts</div><button type="button" class="btn btn-sm" id="invOpenCatalogBtn">Open Rate Book</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Item</th><th>HSN</th><th>Unit</th><th class="text-right">Rate</th></tr></thead><tbody id="inventoryTableBody"></tbody></table></div></div>
+      </section>
+      <section class="view-section" id="viewPurchases" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Purchases Register</div><span class="badge badge-muted">Part 3 Wiring</span></div><div class="empty-state"><h4>Purchase Ledger Coming in Part 3</h4><p>Dashboard purchase totals currently reflect live firm records (0 recorded entries).</p></div></div>
+      </section>
+      <section class="view-section" id="viewExpenses" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Operating Expenses</div><span class="badge badge-muted">Part 3 Wiring</span></div><div class="empty-state"><h4>Expense Tracking Coming in Part 3</h4><p>Track freight, packing, and shop expenses with full Khata impact.</p></div></div>
+      </section>
+      <section class="view-section" id="viewReports" hidden>
+        <div class="card"><div class="card-head"><div class="card-title">Financial &amp; GST Reports</div><button type="button" class="btn btn-sm btn-primary" id="repExportCsvBtn">Export CSV</button></div><div id="reportsSummaryGrid" class="kpi-grid"></div></div>
+      </section>
+
       <!-- ================= VIEW 5: SETTINGS ================= -->
       <section class="view-section" id="viewSettings" hidden>
         <div class="settings-tabs" id="settingsTabs">
@@ -817,7 +847,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v36.8-CF-PINLOCK</span>
+            <span>Build: CMS-v37.0-PART5-SECURITY</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -827,6 +857,18 @@
 </div>
 
 <!-- ================= MOBILE BOTTOM NAVIGATION ================= -->
+<div class="mobile-more-sheet" id="mobileMoreSheet" hidden>
+  <button type="button" class="btn btn-sm" data-view="quotations">Quotations</button>
+  <button type="button" class="btn btn-sm" data-view="customers">Customers</button>
+  <button type="button" class="btn btn-sm" data-view="suppliers">Suppliers</button>
+  <button type="button" class="btn btn-sm" data-view="inventory">Inventory</button>
+  <button type="button" class="btn btn-sm" data-view="purchases">Purchases</button>
+  <button type="button" class="btn btn-sm" data-view="expenses">Expenses</button>
+  <button type="button" class="btn btn-sm" data-view="reports">Reports</button>
+  <button type="button" class="btn btn-sm" data-view="settings">Settings</button>
+  <button type="button" class="btn btn-sm btn-ghost" id="closeMobileMoreBtn">Close</button>
+</div>
+
 <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
   <button type="button" class="mob-nav-btn" data-view="dashboard">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
@@ -990,6 +1032,10 @@
 <script src="./catalog.js?v=36.8"></script>
 <script src="./settings.js?v=36.8"></script>
 <script src="./app.js?v=36.8"></script>
+<script src="./saas-v37.js?v=37.0"></script>
+<script src="./bearing-inventory-v37.js?v=37.0"></script>
+<script src="./accounting-v37.js?v=37.0"></script>
+<script src="./security-backup-v37.js?v=37.0"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">

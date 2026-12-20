@@ -1161,3 +1161,28 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* v37.0-part2 Navigation & Dashboard Grid */
+.sidebar-nav { overflow-y: auto; max-height: calc(100vh - 185px); padding-right: 2px; }
+.nav-section-label {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); padding: 10px 12px 4px;
+}
+.kpi-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.alerts-list { display: flex; flex-direction: column; gap: 8px; }
+.alert-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface-subtle); font-size: 13px;
+}
+.mobile-more-sheet {
+  position: fixed; left: 0; right: 0; bottom: 64px; z-index: 470;
+  background: var(--surface); border-top: 1px solid var(--border);
+  border-radius: 18px 18px 0 0; box-shadow: var(--shadow-lg);
+  padding: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+@media (max-width: 960px) {
+  .kpi-grid-3 { grid-template-columns: 1fr; }
+  .mobile-bottom-nav { grid-template-columns: repeat(5, 1fr); }
+  .workspace-container { overflow-x: clip; }
+}

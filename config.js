@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v36.5 — FRONTEND CONFIGURATION (config.js)
+   CASH MEMO STUDIO v37.0 (Foundation) — FRONTEND CONFIGURATION (config.js)
    ==========================================================================
    BEGINNER SETUP STEP:
    Paste your live Cloudflare Worker URL inside the quotes below.

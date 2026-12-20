@@ -551,3 +551,24 @@ body.theme-dark .btn-primary { color: #042f2e; font-weight: 700; }
 }
 
 .badge-quote { background: var(--surface-3); color: var(--ink-2); }
+
+/* v37.0-part2 SaaS Design Tokens */
+:root {
+  --surface-elevated: var(--surface);
+  --ring: 0 0 0 3px var(--primary-soft);
+  --nav-w: 256px;
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--border) 50%, var(--surface-subtle) 75%);
+  background-size: 200% 100%;
+  animation: cmsShimmer 1.3s infinite linear;
+  border-radius: var(--radius-sm);
+}
+@keyframes cmsShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.badge-muted { background: var(--surface-subtle); color: var(--muted); border: 1px solid var(--border); }
+.alert-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+  background: var(--surface-subtle); font-size: 13px;
+}
+.alert-banner.is-warn { background: var(--warning-bg); border-color: rgba(180,83,9,0.3); color: var(--warning); }
