@@ -971,6 +971,16 @@ table.gst-items-table tr.gst-total-bar td {
   .sheet-scaler { width: 794px !important; height: 1058px !important; page-break-after: always; break-after: page; }
   .sheet-scaler:last-child { page-break-after: auto; break-after: auto; }
   .invoice-sheet { box-shadow: none !important; transform: none !important; margin: 0 !important; }
+  /* Dedicated print modes for Profit & Loss Reports and Bearing QR Shelf Label */
+  body.printing-report #viewEditor { display: none !important; }
+  body.printing-report #viewReports { display: block !important; width: 100% !important; }
+  body.printing-report #viewReports .btn,
+  body.printing-report #viewReports button { display: none !important; }
+  body.printing-modal #viewEditor { display: none !important; }
+  body.printing-modal #genericModal { display: flex !important; position: static !important; background: transparent !important; padding: 0 !important; }
+  body.printing-modal #genericModal .modal-head,
+  body.printing-modal #genericModal .modal-foot { display: none !important; }
+  body.printing-modal #genericModal .modal-panel { box-shadow: none !important; border: 0 !important; max-width: 100% !important; }
 }
 
 

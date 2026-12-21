@@ -1,8 +1,8 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v38.1 — PWA SERVICE WORKER (sw.js)
+   CASH MEMO STUDIO v38.2 — PWA SERVICE WORKER (sw.js)
    100% Offline Static Shell + Export Libs + PNG Icons • Bypasses Google APIs
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v38.1';
+var CACHE_NAME = 'cms-studio-v38.2';
 var STATIC_ASSETS = [
   './',
   './index.html',
@@ -12,29 +12,29 @@ var STATIC_ASSETS = [
   './icons/icon-512.png',
   './privacy.html',
   './terms.html',
-  './css/design-system.css?v=38.1',
-  './css/app-shell.css?v=38.1',
-  './css/invoice-sheets.css?v=38.1',
-  './lib/qrcode.min.js?v=38.1',
-  './lib/html2canvas.min.js?v=38.1',
-  './js/core/store.js?v=38.1',
-  './js/core/license.js?v=38.1',
-  './js/core/drive-sync.js?v=38.1',
-  './js/core/drive-auto-reconnect.js?v=38.1',
-  './js/core/config.js?v=38.1',
-  './js/core/pin-lock.js?v=38.1',
-  './js/billing/designer.js?v=38.1',
-  './js/billing/thermal.js?v=38.1',
-  './js/billing/editor.js?v=38.1',
-  './js/business/khata.js?v=38.1',
-  './js/business/catalog.js?v=38.1',
-  './js/business/party-pricing.js?v=38.1',
-  './js/app/settings.js?v=38.1',
-  './js/app/app.js?v=38.1',
-  './js/app/saas-shell.js?v=38.1',
-  './js/business/bearing-inventory.js?v=38.1',
-  './js/business/accounting.js?v=38.1',
-  './js/app/security-backup.js?v=38.1'
+  './css/design-system.css?v=38.2',
+  './css/app-shell.css?v=38.2',
+  './css/invoice-sheets.css?v=38.2',
+  './lib/qrcode.min.js?v=38.2',
+  './lib/html2canvas.min.js?v=38.2',
+  './js/core/store.js?v=38.2',
+  './js/core/license.js?v=38.2',
+  './js/core/drive-sync.js?v=38.2',
+  './js/core/drive-auto-reconnect.js?v=38.2',
+  './js/core/config.js?v=38.2',
+  './js/core/pin-lock.js?v=38.2',
+  './js/billing/designer.js?v=38.2',
+  './js/billing/thermal.js?v=38.2',
+  './js/billing/editor.js?v=38.2',
+  './js/business/khata.js?v=38.2',
+  './js/business/catalog.js?v=38.2',
+  './js/business/party-pricing.js?v=38.2',
+  './js/app/settings.js?v=38.2',
+  './js/app/app.js?v=38.2',
+  './js/app/saas-shell.js?v=38.2',
+  './js/business/bearing-inventory.js?v=38.2',
+  './js/business/accounting.js?v=38.2',
+  './js/app/security-backup.js?v=38.2'
 ];
 
 self.addEventListener('install', function (event) {

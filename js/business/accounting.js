@@ -178,7 +178,7 @@
         '<div class="card-head"><div class="card-title">Profit &amp; Loss Statement (Accrual Revenue Basis)</div>' +
           '<div style="display:flex;gap:6px"><span class="badge badge-warning">Estimated COGS</span>' +
           '<button type="button" class="btn btn-sm" id="plExportCsvBtn">Export CSV</button>' +
-          '<button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print PDF</button></div></div>' +
+          '<button type="button" class="btn btn-sm btn-primary" id="plPrintPdfBtn">Print PDF</button></div></div>' +
         '<div class="totals-summary-box">' +
           '<div class="totals-row"><span>Sales Revenue (Excl. Quotations)</span><strong>₹' + CMS.money(pl.salesRevenue) + '</strong></div>' +
           '<div class="totals-row"><span>GST Collected (on GST Invoices)</span><span>₹' + CMS.money(pl.gstCollected) + '</span></div>' +
@@ -192,6 +192,15 @@
         '<div class="muted" style="margin-top:8px;font-size:12px">Active Inventory Lot Valuation: <strong>₹' + CMS.money(pl.stockValuation) + '</strong> • Revenue excludes unbilled quotations and is never computed from cash receipts alone.</div>' +
       '</div>';
 
+    if ($('plPrintPdfBtn')) {
+      $('plPrintPdfBtn').addEventListener('click', function () {
+        document.body.classList.add('printing-report');
+        setTimeout(function () {
+          window.print();
+          setTimeout(function () { document.body.classList.remove('printing-report'); }, 400);
+        }, 60);
+      });
+    }
     if ($('plExportCsvBtn')) {
       $('plExportCsvBtn').addEventListener('click', function () {
         exportReportCsv('Profit_And_Loss_' + new Date().toISOString().slice(0, 10) + '.csv',
@@ -222,7 +231,7 @@
     getSalesReturns: getSalesReturns,
     recordSalesReturn: function (partyName, amount, note) {
       var arr = getSalesReturns();
-      arr.unshift({ id: 'SRET-' + Date.now().toString(36).toUpperCase(), date: CMS.today(), partyName: partyName, amount: Number(amount) || 0, note: note || '' });
+      arr.unshift({ id: 'SRET-' + Date.now().toString(36).toUpperCase(), date: CMS.today(), ts: new Date().toISOString(), partyName: partyName, amount: Number(amount) || 0, note: note || '' });
       saveSalesReturns(arr);
       appendJournal({ txId: 'SR_' + arr[0].id, type: 'SALES_RETURN', party: partyName, credit: Number(amount) || 0, debit: 0, ref: arr[0].id });
       return arr[0];
@@ -230,7 +239,7 @@
     getPayments: getPayments,
     recordPaymentReceipt: function (partyType, partyName, amount, mode) {
       var arr = getPayments();
-      var r = { id: 'RCPT-' + Date.now().toString(36).toUpperCase(), date: CMS.today(), partyType: partyType || 'customer', partyName: partyName, amount: Number(amount) || 0, mode: mode || 'UPI' };
+      var r = { id: 'RCPT-' + Date.now().toString(36).toUpperCase(), date: CMS.today(), ts: new Date().toISOString(), partyType: partyType || 'customer', partyName: partyName, amount: Number(amount) || 0, mode: mode || 'UPI' };
       arr.unshift(r);
       savePayments(arr);
       appendJournal({ txId: 'PAY_' + r.id, type: 'PAYMENT', party: partyName, credit: r.partyType === 'customer' ? r.amount : 0, debit: r.partyType === 'supplier' ? r.amount : 0, ref: r.id });

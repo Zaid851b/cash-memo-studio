@@ -104,7 +104,7 @@
     } : {};
     var pkg = Object.assign({}, base, {
       schemaVersion: 3,
-      appVersion: 'v37.0-part5',
+      appVersion: (CMS && CMS.BUILD_VERSION) || 'v38.2',
       firmId: fid,
       bearingSuite: suite,
       accounting: acct

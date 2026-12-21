@@ -405,7 +405,16 @@
       '<div style="font-weight:800;font-size:16px;margin-top:6px">' + CMS.esc(b.brand + ' ' + b.partNo) + '</div>' +
       '<div class="muted">' + CMS.esc(b.condition + (b.rackLocation ? ' • Rack: ' + b.rackLocation : '')) + '</div>' +
       '<div class="mono" style="margin-top:4px">*' + CMS.esc(b.partNo) + '*</div></div>';
-    CMS.openGenericModal('Barcode / QR Shelf Label', body, '<button type="button" class="btn btn-primary" onclick="window.print()">Print Label</button>', 'modal-sm');
+    CMS.openGenericModal('Barcode / QR Shelf Label', body, '<button type="button" class="btn btn-primary" id="shelfLabelPrintBtn">Print Label</button>', 'modal-sm');
+    if ($('shelfLabelPrintBtn')) {
+      $('shelfLabelPrintBtn').addEventListener('click', function () {
+        document.body.classList.add('printing-modal');
+        setTimeout(function () {
+          window.print();
+          setTimeout(function () { document.body.classList.remove('printing-modal'); }, 400);
+        }, 60);
+      });
+    }
   }
 
   function renderInventorySection() {
