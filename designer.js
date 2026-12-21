@@ -6,6 +6,16 @@
   var CMS = window.CMS;
   var $ = CMS.$;
 
+  
+  var DESIGN_IDENTITIES = [
+    { id: 'corporate', name: '1. Premium Corporate', preset: 'royal-gold', headerStyle: 'ribbon', fontFamily: 'modern', tableStyle: 'zebra', totalStyle: 'navy' },
+    { id: 'minimal', name: '2. Modern Minimal', preset: 'slate-modern', headerStyle: 'minimal', fontFamily: 'modern', tableStyle: 'minimal', totalStyle: 'navy' },
+    { id: 'classic', name: '3. Classic Commercial', preset: 'royal-gold', headerStyle: 'classic-frame', fontFamily: 'classic', tableStyle: 'grid', totalStyle: 'navy' },
+    { id: 'industrial', name: '4. Industrial Professional', preset: 'emerald-pro', headerStyle: 'banner', fontFamily: 'industrial', tableStyle: 'grid', totalStyle: 'navy' },
+    { id: 'executive', name: '5. Elegant Executive', preset: 'teal-luxury', headerStyle: 'minimal', fontFamily: 'editorial', tableStyle: 'zebra', totalStyle: 'gold' }
+  ];
+  CMS.DESIGN_IDENTITIES = DESIGN_IDENTITIES;
+
   var PRESETS = [
     { id: 'royal-gold', name: 'Royal Navy & Gold', primary: '#081b33', secondary: '#102c52', accent: '#c59b27' },
     { id: 'emerald-pro', name: 'Emerald Corporate', primary: '#064e3b', secondary: '#065f46', accent: '#10b981' },
@@ -43,7 +53,8 @@
         'memo-total-navy', 'memo-total-gold',
         'memo-corner-sharp', 'memo-corner-soft', 'memo-corner-pill',
         'memo-align-center', 'memo-align-left',
-        'hide-memo-qr', 'hide-memo-sig', 'hide-memo-sub'
+        'hide-memo-qr', 'hide-memo-sig', 'hide-memo-sub',
+        'memo-design-corporate', 'memo-design-minimal', 'memo-design-classic', 'memo-design-industrial', 'memo-design-executive'
       );
       sh.classList.add('memo-font-' + cfg.fontFamily, 'memo-style-' + cfg.headerStyle, 'memo-tbl-' + cfg.tableStyle, 'memo-total-' + cfg.totalStyle, 'memo-corner-' + cfg.cornerStyle, 'memo-align-' + cfg.headerAlign);
       if (!cfg.showQr) sh.classList.add('hide-memo-qr');
