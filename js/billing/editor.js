@@ -425,8 +425,74 @@
     return pages;
   }
 
+  function paginateDocumentItems(items, midPageCap, lastPageCap) {
+    if (!items.length) return [{ items: [], slotsUsed: 0, capacity: lastPageCap, isLast: true }];
+    var enriched = items.map(function (it) {
+      var len = String(it.description || '').length;
+      var slots = len > 74 ? 3 : (len > 38 ? 2 : 1);
+      return { item: it, slots: slots };
+    });
+
+    var pages = [], cur = [], used = 0;
+    enriched.forEach(function (entry) {
+      if (used + entry.slots > midPageCap && cur.length) {
+        pages.push({ items: cur, slotsUsed: used, capacity: midPageCap, isLast: false });
+        cur = []; used = 0;
+      }
+      cur.push(entry);
+      used += entry.slots;
+    });
+    if (cur.length) pages.push({ items: cur, slotsUsed: used, capacity: lastPageCap, isLast: true });
+
+    // If the last page exceeds lastPageCap (because last page carries Supplier/Bank/Terms/Sign),
+    // cleanly spill overflow items onto a new final page so nothing ever clips or overlaps.
+    var last = pages[pages.length - 1];
+    if (last && last.slotsUsed > lastPageCap) {
+      var overflow = [], overflowSlots = 0;
+      while (last.items.length > 1 && last.slotsUsed > lastPageCap) {
+        var popped = last.items.pop();
+        last.slotsUsed -= popped.slots;
+        overflow.unshift(popped);
+        overflowSlots += popped.slots;
+      }
+      last.capacity = midPageCap;
+      last.isLast = false;
+      if (overflow.length) {
+        pages.push({ items: overflow, slotsUsed: overflowSlots, capacity: lastPageCap, isLast: true });
+      }
+    }
+    return pages;
+  }
+
+  function computeGstCapacities(calc, dCfg, hsnRowCount) {
+    var density = dCfg.rowDensity || 'normal';
+    var midCap = density === 'compact' ? 30 : (density === 'spacious' ? 20 : 25);
+    var lastCap = density === 'compact' ? 20 : (density === 'spacious' ? 13 : 17);
+
+    // Reserve exact vertical slots for optional sections on the final page
+    if (dCfg.showHsnSummary !== false && hsnRowCount > 0) {
+      lastCap -= hsnRowCount >= 3 ? 3 : 2;
+    }
+    if (dCfg.showBankDetails === false) lastCap += 3;
+    if (dCfg.showTerms === false) lastCap += 1;
+    if (dCfg.showDeclaration === false) lastCap += 1;
+    if (dCfg.headerAlign === 'center') lastCap -= 2;
+    if (calc.isPartial) lastCap -= 1;
+    if (calc.appliedDiscount > 0) lastCap -= 1;
+
+    return {
+      midCap: Math.max(12, midCap),
+      lastCap: Math.max(6, Math.min(midCap - 2, lastCap))
+    };
+  }
+
   function renderGstSheet(calc) {
     var g = CMS.state.gstCfg, m = CMS.state.gstBillMeta, p = CMS.state.profile;
+    var dCfg = CMS.state.designCfg || {};
+    var showHsn = dCfg.showHsnSummary !== false;
+    var showBank = dCfg.showBankDetails !== false;
+    var showTerms = dCfg.showTerms !== false;
+    var showDecl = dCfg.showDeclaration !== false;
     var supName = g.supplierName || p.shopName || 'YOUR COMPANY NAME';
     var supAddr = g.supplierAddr || p.shopSub || '';
     var supPan = g.supplierPan || CMS.extractPanFromGstin(g.supplierGstin);
@@ -439,9 +505,21 @@
     var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
     var safeSig = (gMb.showSig && CMS.isSafeImageDataUrl(gMb.signature)) ? gMb.signature : '';
 
-    var pages = paginateSimpleItems(calc.activeItems, 12);
+    var hsnMap = {};
+    if (calc.activeItems.length > 0 && calc.gstRatePct > 0) {
+      calc.activeItems.forEach(function (it) {
+        var hKey = String(it.hsn || g.defaultHsn || '—').trim() || '—';
+        var amt = Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0);
+        hsnMap[hKey] = CMS.round2((hsnMap[hKey] || 0) + amt);
+      });
+    }
+    var hsnKeys = Object.keys(hsnMap);
+    var showHsnStrip = showHsn && hsnKeys.length > 0 && hsnKeys.length <= 4;
+
+    var caps = computeGstCapacities(calc, dCfg, showHsnStrip ? hsnKeys.length : 0);
+    var pages = paginateDocumentItems(calc.activeItems, caps.midCap, caps.lastCap);
     var totalPages = pages.length;
-    var runningSr = 0, totalQtyAll = 0;
+    var runningSr = 0, runningSub = 0, totalQtyAll = 0;
     calc.activeItems.forEach(function (it) { totalQtyAll += Math.max(0, Number(it.qty) || 0); });
 
     $('itemCountBadge').textContent = calc.activeItems.length + ' items • GST' + (totalPages > 1 ? ' • ' + totalPages + 'p' : '');
@@ -463,11 +541,12 @@
       var isLast = pIdx === totalPages - 1;
       var pNum = pIdx + 1;
       var pageQty = 0, pageSub = 0;
+      var prevSub = runningSub;
       var rowsHtml = pg.items.map(function (entry) {
         runningSr++;
         var it = entry.item;
         var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
-        pageQty += q; pageSub += (q * r);
+        pageQty += q; pageSub = CMS.round2(pageSub + (q * r));
         return '<tr class="gst-item-row">' +
           '<td style="text-align:center">' + runningSr + '</td>' +
           '<td><strong>' + CMS.esc(it.description) + '</strong></td>' +
@@ -477,7 +556,10 @@
           '<td style="text-align:right">' + CMS.money(r) + '</td>' +
           '<td style="text-align:right">' + CMS.money(q * r) + '</td></tr>';
       }).join('');
-      for (var f = 0; f < Math.max(0, 12 - pg.slotsUsed); f++) {
+      runningSub = CMS.round2(runningSub + pageSub);
+
+      var targetRows = pg.capacity || (isLast ? caps.lastCap : caps.midCap);
+      for (var f = 0; f < Math.max(0, targetRows - pg.slotsUsed); f++) {
         rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
       }
 
@@ -489,41 +571,31 @@
         (gMb.showQr && gstUpiDisplay) ? '<div class="gst-kv-row"><span>UPI ID</span><span>' + CMS.esc(gstUpiDisplay) + '</span></div>' : ''
       ].filter(Boolean).join('');
 
-      var dCfg = CMS.state.designCfg || {};
-      var showHsn = dCfg.showHsnSummary !== false;
-      var showBank = dCfg.showBankDetails !== false;
-      var showTerms = dCfg.showTerms !== false;
-      var showDecl = dCfg.showDeclaration !== false;
       var hsnSummaryHtml = '';
-      if (isLast && showHsn && calc.activeItems.length > 0 && calc.gstRatePct > 0) {
-        var hsnMap = {};
-        calc.activeItems.forEach(function (it) {
-          var hKey = String(it.hsn || g.defaultHsn || '—').trim() || '—';
-          var amt = Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0);
-          hsnMap[hKey] = CMS.round2((hsnMap[hKey] || 0) + amt);
-        });
-        var hsnKeys = Object.keys(hsnMap);
-        if (hsnKeys.length > 0 && hsnKeys.length <= 4) {
-          var subBase = calc.itemsSubtotal > 0 ? calc.itemsSubtotal : 1;
-          var hRows = hsnKeys.map(function (hk) {
-            var share = hsnMap[hk] / subBase;
-            var tx = CMS.round2(calc.taxableAmount * share);
-            if (calc.gstTaxType === 'igst') {
-              var ig = CMS.round2(calc.igstAmount * share);
-              return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + calc.gstRatePct + '%</td><td class="num">' + CMS.money(ig) + '</td><td class="num">' + CMS.money(ig) + '</td></tr>';
-            }
-            var cg = CMS.round2(calc.cgstAmount * share);
-            var sg = CMS.round2(calc.sgstAmount * share);
-            return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + (calc.gstRatePct / 2) + '%</td><td class="num">' + CMS.money(cg) + ' / ' + CMS.money(sg) + '</td><td class="num">' + CMS.money(cg + sg) + '</td></tr>';
-          }).join('');
-          hsnSummaryHtml = '<div class="gst-hsn-strip">' +
-            '<table><thead><tr><th>HSN/SAC</th><th class="num">Taxable</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST %' : 'Rate/Half') + '</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST ₹' : 'CGST / SGST ₹') + '</th><th class="num">Total Tax</th></tr></thead>' +
-            '<tbody>' + hRows + '</tbody></table></div>';
-        }
+      if (isLast && showHsnStrip) {
+        var subBase = calc.itemsSubtotal > 0 ? calc.itemsSubtotal : 1;
+        var hRows = hsnKeys.map(function (hk) {
+          var share = hsnMap[hk] / subBase;
+          var tx = CMS.round2(calc.taxableAmount * share);
+          if (calc.gstTaxType === 'igst') {
+            var ig = CMS.round2(calc.igstAmount * share);
+            return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + calc.gstRatePct + '%</td><td class="num">' + CMS.money(ig) + '</td><td class="num">' + CMS.money(ig) + '</td></tr>';
+          }
+          var cg = CMS.round2(calc.cgstAmount * share);
+          var sg = CMS.round2(calc.sgstAmount * share);
+          return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + (calc.gstRatePct / 2) + '%</td><td class="num">' + CMS.money(cg) + ' / ' + CMS.money(sg) + '</td><td class="num">' + CMS.money(cg + sg) + '</td></tr>';
+        }).join('');
+        hsnSummaryHtml = '<div class="gst-hsn-strip">' +
+          '<table><thead><tr><th>HSN/SAC</th><th class="num">Taxable</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST %' : 'Rate/Half') + '</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST ₹' : 'CGST / SGST ₹') + '</th><th class="num">Total Tax</th></tr></thead>' +
+          '<tbody>' + hRows + '</tbody></table></div>';
       }
 
+      var bfRow = (totalPages > 1 && pNum > 1)
+        ? '<tr class="gst-bf-row"><td colspan="6" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
+        : '';
+
       var footerBlock = isLast
-        ? '<div>' +
+        ? '<div class="gst-footer-dock">' +
             hsnSummaryHtml +
             '<div class="gst-bottom-grid">' +
               '<div class="gst-bottom-left">' +
@@ -567,7 +639,7 @@
             '</div>' +
             (showDecl ? '<div class="gst-cert-bar">Declaration: Certified that the particulars given above are true and correct and represent an actual supply.</div>' : '') +
           '</div>'
-        : '<div class="gst-cert-bar" style="border:1px solid #cbd5e1;border-top:0;padding:8px;background:#f8fafc">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — Page ' + pNum + ' Subtotal: ₹ ' + CMS.money(pageSub) + '</div>';
+        : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
       var metaRows = [
         ['Invoice No', ($('memoNo').value || '')],
@@ -635,12 +707,12 @@
               '<th style="text-align:right">Rate</th>' +
               '<th style="text-align:right">Amount</th>' +
             '</tr></thead>' +
-            '<tbody>' + rowsHtml +
+            '<tbody>' + bfRow + rowsHtml +
               '<tr class="gst-total-bar">' +
-                '<td colspan="4" style="text-align:right">' + (isLast ? 'Subtotal' : 'Page ' + pNum + ' Subtotal') + '</td>' +
+                '<td colspan="4" style="text-align:right">' + (isLast ? (totalPages > 1 ? 'Total (All ' + totalPages + ' Pages)' : 'Subtotal') : 'Page ' + pNum + ' Total (C/F)') + '</td>' +
                 '<td style="text-align:right">' + CMS.money(isLast ? totalQtyAll : pageQty, 2) + '</td>' +
                 '<td></td>' +
-                '<td style="text-align:right">' + CMS.money(isLast ? calc.itemsSubtotal : pageSub) + '</td>' +
+                '<td style="text-align:right">' + CMS.money(isLast ? calc.itemsSubtotal : runningSub) + '</td>' +
               '</tr>' +
             '</tbody>' +
           '</table>' +
@@ -657,23 +729,36 @@
     var qQr = qMb.showQr ? getUpiQrUrl(calc.netTotal, 'quotation') : '';
     var qUpi = qMb.showQr ? getModeUpiId('quotation') : '';
     var qSig = (qMb.showSig && CMS.isSafeImageDataUrl(qMb.signature)) ? qMb.signature : '';
-    var pages = paginateSimpleItems(calc.activeItems, 14);
+    var dCfgQ = CMS.state.designCfg || {};
+    var qDensity = dCfgQ.rowDensity || 'normal';
+    var qMidCap = qDensity === 'compact' ? 30 : (qDensity === 'spacious' ? 20 : 25);
+    var qLastCap = qDensity === 'compact' ? 24 : (qDensity === 'spacious' ? 16 : 20);
+    if (dCfgQ.headerAlign === 'center') qLastCap -= 2;
+    if (calc.freightVal > 0) qLastCap -= 1;
+    if (calc.appliedDiscount > 0) qLastCap -= 1;
+    qLastCap = Math.max(10, Math.min(qMidCap - 2, qLastCap));
+    var pages = paginateDocumentItems(calc.activeItems, qMidCap, qLastCap);
     var totalPages = pages.length;
-    var runningSr = 0;
+    var runningSr = 0, runningSub = 0;
     $('itemCountBadge').textContent = calc.activeItems.length + ' items • Quote' + (totalPages > 1 ? ' • ' + totalPages + 'p' : '');
 
     return pages.map(function (pg, pIdx) {
       var isLast = pIdx === totalPages - 1;
       var pNum = pIdx + 1;
-      var pageSub = 0;
+      var pageSub = 0, prevSub = runningSub;
       var rows = pg.items.map(function (entry) {
         runningSr++;
         var it = entry.item;
         var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
-        pageSub += (q * r);
+        pageSub = CMS.round2(pageSub + (q * r));
         return '<tr class="gst-item-row"><td style="text-align:center">' + runningSr + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td><td style="text-align:right">' + CMS.money(q, 2) + '</td><td style="text-align:right">₹ ' + CMS.money(r) + '</td><td style="text-align:right">₹ ' + CMS.money(q * r) + '</td></tr>';
       }).join('');
-      for (var f = 0; f < Math.max(0, 12 - pg.slotsUsed); f++) rows += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
+      runningSub = CMS.round2(runningSub + pageSub);
+      var qTarget = pg.capacity || (isLast ? qLastCap : qMidCap);
+      for (var f = 0; f < Math.max(0, qTarget - pg.slotsUsed); f++) rows += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
+      var qBf = (totalPages > 1 && pNum > 1)
+        ? '<tr class="gst-bf-row"><td colspan="4" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
+        : '';
 
       var summaryRows = '';
       if (isLast) {
@@ -684,7 +769,7 @@
         }
         summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Estimated Total</td><td style="text-align:right">₹ ' + CMS.money(calc.netTotal) + '</td></tr>';
       } else {
-        summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Page ' + pNum + ' Subtotal (Continued on Page ' + (pNum + 1) + ')</td><td style="text-align:right">₹ ' + CMS.money(pageSub) + '</td></tr>';
+        summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Total C/F to Page ' + (pNum + 1) + '</td><td style="text-align:right">₹ ' + CMS.money(runningSub) + '</td></tr>';
       }
 
       var qQrBlock = (qQr || qUpi)
@@ -694,11 +779,11 @@
         ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div>'
         : '';
       var bottomHtml = isLast
-        ? '<div style="border:1.5px solid #1e293b;padding:8px;font-size:10.5px;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
-            '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
+        ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
+            '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
             qQrBlock + qSigBlock +
           '</div>'
-        : '<div class="gst-cert-bar">Page ' + pNum + ' of ' + totalPages + ' — Continued on next page</div>';
+        : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
       return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet quote-sheet" data-page="' + pNum + '">' +
         '<div>' +
@@ -732,7 +817,7 @@
           '</div>' +
         '</div>' +
         '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">Item / Description</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
-          rows + summaryRows + '</tbody></table></div>' +
+          qBf + rows + summaryRows + '</tbody></table></div>' +
         bottomHtml +
       '</section></div>';
     }).join('');
@@ -1473,6 +1558,8 @@
       }
     },
     updateEditBanner: updateEditBanner,
+    paginateDocumentItems: paginateDocumentItems,
+    computeGstCapacities: computeGstCapacities,
     setQrOverrideEdited: function (v) { qrOverrideEdited = Boolean(v); }
   };
 })();

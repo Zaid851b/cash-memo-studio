@@ -402,18 +402,28 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 
 .gst-table-wrap {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  margin-top: 10px;
+  margin-top: 8px;
   border: 1px solid #cbd5e1;
-  border-radius: 2px;
+  border-radius: 2px 2px 0 0;
   overflow: hidden;
 }
 table.gst-items-table {
   width: 100%;
+  height: 100%;
   border-collapse: collapse;
   font-size: 10px;
   table-layout: fixed;
+}
+table.gst-items-table tr.gst-bf-row td {
+  background: var(--memo-info-bg-1, #f6f9fc);
+  font-weight: 700;
+  font-size: 9.2px;
+  color: var(--memo-primary, #081b33);
+  border-bottom: 1px solid #cbd5e1;
+  padding: 4px 6px;
 }
 table.gst-items-table th {
   background: var(--memo-primary, #081b33);
@@ -438,6 +448,8 @@ table.gst-items-table td:last-child { border-right: 0; }
 table.gst-items-table tr.gst-item-row td {
   border-bottom: 1px solid #e2e8f0;
   color: #0f172a;
+  padding: 4.5px 6px;
+  line-height: 1.28;
 }
 table.gst-items-table tr.gst-item-row:nth-child(even) td {
   background: #f8fafc;
@@ -445,24 +457,40 @@ table.gst-items-table tr.gst-item-row:nth-child(even) td {
 table.gst-items-table tr.gst-filler-row td {
   border-bottom: 1px solid #f1f5f9;
   color: transparent;
-  height: 22px;
+  padding: 0 6px;
+  height: 20px;
 }
 table.gst-items-table tr.gst-total-bar td {
   border-top: 1.5px solid var(--memo-primary, #081b33);
-  border-bottom: 1.5px solid var(--memo-primary, #081b33);
+  border-bottom: 0;
   background: #f1f5f9;
   font-weight: 800;
   color: var(--memo-primary, #081b33);
-  padding: 7px 6px;
+  padding: 6px 6px;
+  height: 28px;
 }
 
+.gst-footer-dock {
+  flex: none;
+  margin-top: 0;
+}
 .gst-bottom-grid {
   display: grid;
   grid-template-columns: 1.24fr 0.76fr;
   border: 1px solid #cbd5e1;
   border-top: 0;
-  margin-top: 10px;
+  margin-top: 0;
   font-size: 9.6px;
+}
+.gst-cont-bar {
+  flex: none;
+  border: 1px solid #cbd5e1;
+  border-top: 0;
+  padding: 7px 10px;
+  background: var(--memo-info-bg-2, #f1f5f9);
+  color: var(--memo-primary, #081b33);
+  font-size: 9.8px;
+  font-weight: 800;
 }
 .gst-bottom-left {
   border-right: 1px solid #cbd5e1;
@@ -802,11 +830,12 @@ table.gst-items-table tr.gst-total-bar td {
 .gst-sheet-box.memo-corner-pill .gst-doc-title,
 .gst-sheet-box.memo-corner-pill .gst-co-gst-badge { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
 
-/* Compact HSN Summary Strip inside GST Tax Invoice */
+/* Compact HSN Summary Strip inside GST Tax Invoice — snapped flush with ZERO gap */
 .gst-hsn-strip {
-  margin-top: 8px;
+  margin-top: 0;
   border: 1px solid #cbd5e1;
-  border-radius: 2px;
+  border-top: 0;
+  border-radius: 0;
   overflow: hidden;
   background: #fafbfd;
 }

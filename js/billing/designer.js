@@ -215,11 +215,11 @@
       $('desBorder').value = cfg.borderStyle || 'subtle';
       $('desCorner').value = cfg.cornerStyle || 'soft';
       $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; CMS.saveDesign(); applyToSheets(); });
+      $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; CMS.saveDesign(); rerenderPreview(); });
       $('desGstTitle').addEventListener('input', function (e) { cfg.gstTitleText = e.target.value; CMS.saveDesign(); rerenderPreview(); });
       $('desTableStyle').addEventListener('change', function (e) { cfg.tableStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
       $('desTotalStyle').addEventListener('change', function (e) { cfg.totalStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desDensity').addEventListener('change', function (e) { cfg.rowDensity = e.target.value; CMS.saveDesign(); applyToSheets(); });
+      $('desDensity').addEventListener('change', function (e) { cfg.rowDensity = e.target.value; CMS.saveDesign(); rerenderPreview(); });
       $('desBorder').addEventListener('change', function (e) { cfg.borderStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
       $('desCorner').addEventListener('change', function (e) { cfg.cornerStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
     } else {
