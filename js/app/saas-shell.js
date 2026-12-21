@@ -126,9 +126,9 @@
       kpiGrid.parentNode.insertBefore(extraBar, kpiGrid.nextSibling);
     }
     extraBar.innerHTML =
-      '<div class="kpi-card"><div class="kpi-label">Today\'s Sales</div><div class="kpi-value">₹' + CMS.money(todaySales, 0) + '</div><div class="kpi-sub">' + CMS.esc(todayStr) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Monthly Sales</div><div class="kpi-value">₹' + CMS.money(monthSales, 0) + '</div><div class="kpi-sub">' + CMS.esc(curMonthKey || 'Current') + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">' + thirdLabel + '</div><div class="kpi-value">' + thirdVal + '</div><div class="kpi-sub">' + CMS.esc(thirdSub) + '</div></div>';
+      '<div class="kpi-card kpi-mini"><div class="kpi-label">This Month</div><div class="kpi-value">₹' + CMS.money(monthSales, 0) + '</div><div class="kpi-sub">' + CMS.esc(curMonthKey || 'Current') + '</div></div>' +
+      '<div class="kpi-card kpi-mini"><div class="kpi-label">Today\'s Sales</div><div class="kpi-value">₹' + CMS.money(todaySales, 0) + '</div><div class="kpi-sub">' + CMS.esc(todayStr) + '</div></div>' +
+      '<div class="kpi-card kpi-mini"><div class="kpi-label">' + thirdLabel + '</div><div class="kpi-value">' + thirdVal + '</div><div class="kpi-sub">' + CMS.esc(thirdSub) + '</div></div>';
 
     var alertCard = document.getElementById('dashStockAlertsCard');
     if (!alertCard) {

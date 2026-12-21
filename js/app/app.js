@@ -77,7 +77,9 @@
     var list = Object.values(CMS.state.memos).filter(function (m) { return m && m.memoNo; })
       .sort(function (a, b) { return CMS.parseMemoDate(b.memoDate, b.updatedAt) - CMS.parseMemoDate(a.memoDate, a.updatedAt); });
     // Exclude Quotations from Dashboard sales, collected, and pending receivables
-    var sales = 0, received = 0, pending = 0, gstCount = 0, salesCount = 0;
+    var sales = 0, received = 0, pending = 0, gstCount = 0, salesCount = 0, untrackedSales = 0;
+    var todayStr = CMS.today();
+    var todaySales = 0;
     list.forEach(function (m) {
       var dt = CMS.getDocType(m);
       if (dt === 'quotation') return;
@@ -86,38 +88,53 @@
       sales = CMS.round2(sales + fin.net);
       received = CMS.round2(received + fin.rec);
       pending = CMS.round2(pending + fin.due);
+      if ((m.paymentStatus || 'none') === 'none') untrackedSales = CMS.round2(untrackedSales + fin.net);
+      if (m.memoDate === todayStr) todaySales = CMS.round2(todaySales + fin.net);
       if (dt === 'gst') gstCount++;
     });
 
     $('dashKpiGrid').innerHTML =
-      '<div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + salesCount + ' sales bill' + (salesCount === 1 ? '' : 's') + '</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + salesCount + ' sales bill' + (salesCount === 1 ? '' : 's') + ' • Today ₹' + CMS.money(todaySales, 0) + '</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Collected</div><div class="kpi-value" style="color:var(--success)">₹' + CMS.money(received, 0) + '</div><div class="kpi-sub">Paid &amp; partial</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Pending Khata</div><div class="kpi-value" style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</div><div class="kpi-sub">Receivables</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Pending Khata</div><div class="kpi-value" style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</div><div class="kpi-sub">Receivables due</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">GST Invoices</div><div class="kpi-value">' + gstCount + '</div><div class="kpi-sub">Out of ' + salesCount + ' sales bills</div></div>';
 
     var tracked = received + pending;
-    var pct = tracked > 0 ? Math.round((received / tracked) * 100) : (sales > 0 ? 100 : 0);
+    var pct = tracked > 0 ? Math.round((received / tracked) * 100) : 0;
+    var centerLbl = tracked > 0 ? 'Collected' : (untrackedSales > 0 ? 'Standard' : 'No dues');
+    var centerVal = tracked > 0 ? (pct + '%') : (untrackedSales > 0 ? '—' : '0%');
     var r = 42, circ = 2 * Math.PI * r, off = circ - (pct / 100) * circ;
     $('dashCashflowBox').innerHTML =
       '<div class="donut-row"><div class="donut-box">' +
         '<svg width="108" height="108" viewBox="0 0 108 108" style="transform:rotate(-90deg)">' +
           '<circle cx="54" cy="54" r="' + r + '" fill="none" stroke="var(--border)" stroke-width="10"/>' +
-          '<circle cx="54" cy="54" r="' + r + '" fill="none" stroke="var(--primary)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
-        '</svg><div class="donut-center"><strong>' + pct + '%</strong><span>Collected</span></div></div>' +
+          '<circle cx="54" cy="54" r="' + r + '" fill="none" stroke="' + (tracked > 0 ? 'var(--primary)' : 'var(--border-strong)') + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
+        '</svg><div class="donut-center"><strong>' + centerVal + '</strong><span>' + centerLbl + '</span></div></div>' +
         '<div style="flex:1;display:flex;flex-direction:column;gap:8px;font-size:13px">' +
           '<div class="totals-row"><span>Received</span><strong style="color:var(--success)">₹' + CMS.money(received, 0) + '</strong></div>' +
           '<div class="totals-row"><span>Pending</span><strong style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</strong></div>' +
+          (untrackedSales > 0 ? '<div class="totals-row"><span>Standard (No Status)</span><strong>₹' + CMS.money(untrackedSales, 0) + '</strong></div>' : '') +
           '<div class="totals-row"><span>Saved Parties</span><strong>' + Object.keys(CMS.state.parties).length + '</strong></div>' +
         '</div></div>';
 
+    var demoBtn = $('dashLoadDemoBtn');
+    if (demoBtn) demoBtn.hidden = list.length > 0;
+
     var tbody = $('dashRecentBody');
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><h4>No bills yet</h4><p>Create your first Cash Memo or load Demo Data to preview the workspace.</p></div></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><h4>No bills yet</h4><p>Create your first Cash Memo or GST Invoice, or load Demo Data to preview the workspace.</p></div></td></tr>';
       return;
     }
     tbody.innerHTML = list.slice(0, 6).map(function (m) {
       var st = m.paymentStatus || 'none';
-      return '<tr style="cursor:pointer" data-open-bill="' + CMS.esc(m.memoNo) + '"><td><strong>' + CMS.esc(m.memoNo) + '</strong></td><td>' + CMS.esc(m.clientName || 'Walk-in') + '</td><td>' + CMS.esc(m.memoDate || '') + '</td><td><span class="badge badge-' + st + '">' + (st === 'none' ? 'STANDARD' : st.toUpperCase()) + '</span></td><td class="text-right"><strong>₹' + CMS.money(m.netTotal) + '</strong></td></tr>';
+      var dt = CMS.getDocType(m);
+      var tBadge = dt === 'gst'
+        ? '<span class="badge badge-info" style="font-size:10px;padding:1px 6px">GST</span>'
+        : (dt === 'quotation' ? '<span class="badge badge-quote" style="font-size:10px;padding:1px 6px">QUOTE</span>' : '<span class="badge" style="font-size:10px;padding:1px 6px">MEMO</span>');
+      var stBadge = dt === 'quotation'
+        ? '<span class="badge badge-quote">ESTIMATE</span>'
+        : '<span class="badge badge-' + st + '">' + (st === 'none' ? 'STANDARD' : st.toUpperCase()) + '</span>';
+      return '<tr style="cursor:pointer" data-open-bill="' + CMS.esc(m.memoNo) + '"><td><strong>' + CMS.esc(m.memoNo) + '</strong> ' + tBadge + '</td><td>' + CMS.esc(m.clientName || 'Walk-in') + '</td><td>' + CMS.esc(m.memoDate || '') + '</td><td>' + stBadge + '</td><td class="text-right"><strong>₹' + CMS.money(m.netTotal) + '</strong></td></tr>';
     }).join('');
     tbody.querySelectorAll('[data-open-bill]').forEach(function (tr) {
       tr.addEventListener('click', function () { CMS.editor.loadBill(tr.dataset.openBill, false); });

@@ -637,7 +637,8 @@
                 '<div style="font-weight:700;color:#475569">Authorised Signatory</div>' +
               '</div>' +
             '</div>' +
-            (showDecl ? '<div class="gst-cert-bar">Declaration: Certified that the particulars given above are true and correct and represent an actual supply.</div>' : '') +
+            (showDecl ? '<div class="gst-cert-bar"><strong>Declaration:</strong> Certified that the particulars given above are true and correct and represent an actual supply. <span class="gst-comp-gen">• Computer Generated Tax Invoice</span></div>' : '') +
+            '<div class="gst-bottom-brand-rule"></div>' +
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
@@ -654,6 +655,11 @@
         return '<div class="gst-meta-line"><span class="gst-meta-key">' + pair[0] + '</span><span class="gst-meta-val">: ' + CMS.esc(pair[1] || '—') + '</span></div>';
       }).join('');
 
+      var payStatusTag = calc.status === 'paid'
+        ? '<span class="gst-hdr-status is-paid">PAID</span>'
+        : (calc.status === 'unpaid' ? '<span class="gst-hdr-status is-unpaid">UNPAID</span>'
+        : (calc.status === 'partial' ? '<span class="gst-hdr-status is-partial">' + (calc.isOverpaid ? 'JAMA' : 'PARTIAL') + '</span>' : ''));
+
       return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
         '<div>' +
           '<div class="gst-corp-header">' +
@@ -662,13 +668,18 @@
               '<div>' +
                 '<div class="gst-co-name">' + CMS.esc(supName) + '</div>' +
                 (supAddr ? '<div class="gst-co-addr">' + CMS.esc(supAddr) + '</div>' : '') +
-                (g.supplierGstin ? '<div class="gst-co-gst-badge">GSTIN: ' + CMS.esc(g.supplierGstin) + '</div>' : '') +
+                '<div class="gst-tax-chip-row">' +
+                  (g.supplierGstin ? '<span class="gst-co-gst-badge">GSTIN: ' + CMS.esc(g.supplierGstin) + '</span>' : '') +
+                  (supPan ? '<span class="gst-co-meta-chip">PAN: ' + CMS.esc(supPan) + '</span>' : '') +
+                  (g.supplierState ? '<span class="gst-co-meta-chip">' + CMS.esc(g.supplierState) + '</span>' : '') +
+                '</div>' +
               '</div>' +
             '</div>' +
             '<div class="gst-doc-badge-col">' +
               '<div class="gst-doc-title">' + CMS.esc((dCfg.gstTitleText || 'Tax Invoice').trim() || 'Tax Invoice') + '</div>' +
               '<div class="gst-copy-label">' + CMS.esc(m.copyLabel || 'Original for Recipient') + (totalPages > 1 ? ' • P' + pNum + '/' + totalPages : '') + '</div>' +
               (g.jurisdiction ? '<div class="gst-jurisdiction-note">' + CMS.esc(g.jurisdiction) + '</div>' : '') +
+              payStatusTag +
             '</div>' +
           '</div>' +
           '<div class="gst-party-meta-grid">' +

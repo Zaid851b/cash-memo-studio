@@ -864,6 +864,50 @@ table.gst-items-table tr.gst-total-bar td {
 .gst-hsn-strip tbody tr:last-child td { border-bottom: 0; }
 .gst-hsn-strip .num { text-align: right; }
 
+.gst-tax-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+.gst-co-meta-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 8.8px;
+  font-weight: 700;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  letter-spacing: 0.25px;
+}
+.gst-hdr-status {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1.5px 8px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  border: 1.5px solid;
+}
+.gst-hdr-status.is-paid { color: #15803d; background: #dcfce7; border-color: #16a34a; }
+.gst-hdr-status.is-unpaid { color: #b91c1c; background: #fee2e2; border-color: #dc2626; }
+.gst-hdr-status.is-partial { color: #b45309; background: #fef3c7; border-color: #d97706; }
+.gst-comp-gen { color: #94a3b8; font-weight: 600; }
+.gst-bottom-brand-rule {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--memo-primary, #081b33) 0%, var(--memo-primary, #081b33) 68%, var(--memo-accent, #c59b27) 68%, var(--memo-accent, #c59b27) 100%);
+}
+.gst-sheet-box.memo-style-banner .gst-co-meta-chip {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
 /* Row Density & Border Weight Designer Variants */
 .gst-sheet-box.memo-density-compact table.gst-items-table td { padding: 3.5px 5px; }
 .gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-filler-row td { height: 15px; }

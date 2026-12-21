@@ -1296,6 +1296,13 @@ body.theme-dark .topbar {
   color: rgba(255, 255, 255, 0.82);
   margin-top: 3px;
 }
+.kpi-card.kpi-mini {
+  padding: 13px 16px;
+  background: var(--surface);
+}
+.kpi-card.kpi-mini .kpi-value {
+  font-size: 19px;
+}
 .dash-hero-actions .btn-primary {
   background: #ffffff;
   border-color: #ffffff;

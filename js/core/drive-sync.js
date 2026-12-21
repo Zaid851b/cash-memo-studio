@@ -60,7 +60,7 @@
     var payload = JSON.stringify({ token: token, exp: exp, email: recEmail, firmId: fid });
     try { sessionStorage.setItem('cashMemoStudio_DriveSession_' + fid, payload); } catch (e) {}
     CMS.safeSetItem(tokenStorageKey(fid), payload);
-    CMS.safeSetItem(CMS.KEYS.DRIVE_TOKEN, payload);
+    if (fid === 'firm_default_01') CMS.safeSetItem(CMS.KEYS.DRIVE_TOKEN, payload);
     if (recEmail) CMS.safeSetItem(LAST_EMAIL_KEY, recEmail);
     if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.scheduleRefresh) {
       CMS.driveAutoReconnect.scheduleRefresh(exp);
@@ -74,6 +74,8 @@
     try { sessionStorage.removeItem('cashMemoStudio_DriveSession_' + fid); } catch (e) {}
     try { sessionStorage.removeItem('cashMemoStudio_DriveSession_v1'); } catch (e) {}
     CMS.safeRemoveItem(tokenStorageKey(fid));
+    // Also remove legacy global token cache so expired/revoked tokens never cause an infinite 401 loop
+    CMS.safeRemoveItem(CMS.KEYS.DRIVE_TOKEN);
   }
 
   function getActiveSheetName() {
@@ -423,8 +425,8 @@
         CMS.saveProfile();
 
         // Keep Multi-Firm registry name in sync with restored shop name
-        if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.update) {
-          try { CMS.firms.update(activeFid, { name: merged.shopName }); } catch (e) {}
+        if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.updateFirmMeta) {
+          try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName }); } catch (e) {}
         }
       }
     }
@@ -486,12 +488,43 @@
     return changed;
   }
 
+  function ensureRequiredTabs(sid) {
+    var encSid = encodeURIComponent(sid);
+    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '?fields=sheets.properties.title')
+      .then(function (meta) {
+        var existing = ((meta && meta.sheets) || []).map(function (s) {
+          return s && s.properties && s.properties.title;
+        }).filter(Boolean);
+        var reqs = [];
+        if (existing.indexOf('CashMemos') === -1) reqs.push({ addSheet: { properties: { title: 'CashMemos' } } });
+        if (existing.indexOf('Settings') === -1) reqs.push({ addSheet: { properties: { title: 'Settings' } } });
+        if (!reqs.length) return true;
+        return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + ':batchUpdate', {
+          method: 'POST',
+          body: JSON.stringify({ requests: reqs })
+        }).then(function () { return true; });
+      }).catch(function (err) {
+        if (err && err.code === 'AUTH_EXPIRED') throw err;
+        return false;
+      });
+  }
+
   function pullData(expectedFirmId) {
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
     var sid = CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
-    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sid) + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2')
+    var encSid = encodeURIComponent(sid);
+    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2')
+      .catch(function (err) {
+        // Self-heal missing tabs or narrow legacy Settings sheet (HTTP 400 / 404)
+        if (err && (err.status === 400 || err.status === 404 || err.code === 'SHEET_MISSING')) {
+          return ensureRequiredTabs(sid).then(function () {
+            return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:B2');
+          });
+        }
+        throw err;
+      })
       .then(function (res) {
         if (fid !== CMS.state.activeFirmId) return false;
         if (!res || !Array.isArray(res.valueRanges)) return false;
@@ -630,6 +663,18 @@
       return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
         body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON', 'PartyPricingJSON'], [profileJson, bundleJson, ppJson]] })
+      }).catch(function (err) {
+        // Fallback for older 2-column Settings sheet layout if 3rd column write is rejected
+        if (err && err.status === 400) {
+          var fallbackBundle = JSON.stringify(Object.assign({}, firmBundle, { partyPricing: CMS.state.partyPricing || {} }));
+          if (fallbackBundle.length <= 48000) {
+            return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
+              method: 'PUT',
+              body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, fallbackBundle]] })
+            });
+          }
+        }
+        throw err;
       });
     }).then(function () {
       cloudRowCountByFirm[fid] = rows.length;
@@ -668,6 +713,9 @@
         return true;
       })
       .catch(function (err) {
+        if (err && err.code === 'AUTH_EXPIRED') {
+          clearCachedToken(syncFirmId);
+        }
         if (syncFirmId === CMS.state.activeFirmId) {
           CMS.state.pendingSync = true;
           CMS.saveMemos();
