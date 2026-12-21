@@ -803,10 +803,3 @@ table.gst-items-table tr.gst-total-bar td {
   max-width: 160px;
   object-fit: contain;
 }
-
-/* Safe v37.1 Multi-Design Identity Hooks (preserves original GST/Memo/Print geometry) */
-.invoice-sheet.memo-design-minimal .top-accent,
-.invoice-sheet.memo-design-minimal .bottom-accent { opacity: 0.25; }
-.invoice-sheet.memo-design-classic .invoice-content { border: 1.5px solid var(--memo-primary); margin: 14px; padding: 20px 22px 10px; }
-.invoice-sheet.memo-design-industrial .header-block { text-align: left; }
-.invoice-sheet.memo-design-executive .subtitle { letter-spacing: 2.6px; }

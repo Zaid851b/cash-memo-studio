@@ -45,10 +45,6 @@
         <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
         <span>Catalog &amp; Parties</span>
       </button>
-      <button type="button" class="nav-item" data-view="party_pricing">
-        <svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        <span>Party Pricing</span>
-      </button>
       <button type="button" class="nav-item" data-view="settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
         <span>Settings</span>
@@ -538,7 +534,6 @@
       <section class="view-section" id="viewExpenses" hidden>
         <div class="card"><div class="card-head"><div class="card-title">Operating Expenses</div><span class="badge badge-muted">Part 3 Wiring</span></div><div class="empty-state"><h4>Expense Tracking Coming in Part 3</h4><p>Track freight, packing, and shop expenses with full Khata impact.</p></div></div>
       </section>
-      <section class="view-section" id="viewPartyPricing" hidden></section>
       <section class="view-section" id="viewReports" hidden>
         <div class="card"><div class="card-head"><div class="card-title">Financial &amp; GST Reports</div><button type="button" class="btn btn-sm btn-primary" id="repExportCsvBtn">Export CSV</button></div><div id="reportsSummaryGrid" class="kpi-grid"></div></div>
       </section>
@@ -869,7 +864,6 @@
   <button type="button" class="btn btn-sm" data-view="inventory">Inventory</button>
   <button type="button" class="btn btn-sm" data-view="purchases">Purchases</button>
   <button type="button" class="btn btn-sm" data-view="expenses">Expenses</button>
-  <button type="button" class="btn btn-sm" data-view="party_pricing">Party Pricing</button>
   <button type="button" class="btn btn-sm" data-view="reports">Reports</button>
   <button type="button" class="btn btn-sm" data-view="settings">Settings</button>
   <button type="button" class="btn btn-sm btn-ghost" id="closeMobileMoreBtn">Close</button>
@@ -1042,7 +1036,6 @@
 <script src="./bearing-inventory-v37.js?v=37.0"></script>
 <script src="./accounting-v37.js?v=37.0"></script>
 <script src="./security-backup-v37.js?v=37.0"></script>
-<script src="./party-pricing-v37.js?v=37.0"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">

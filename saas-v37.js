@@ -14,8 +14,7 @@
     inventory: 'viewInventory',
     purchases: 'viewPurchases',
     expenses: 'viewExpenses',
-    reports: 'viewReports',
-    party_pricing: 'viewPartyPricing'
+    reports: 'viewReports'
   };
   var EXTRA_TITLES = {
     quotations: 'Quotations',
@@ -24,8 +23,7 @@
     inventory: 'Inventory',
     purchases: 'Purchases',
     expenses: 'Expenses',
-    reports: 'Reports',
-    party_pricing: 'Party Pricing'
+    reports: 'Reports'
   };
 
   function renderQuotations() {
@@ -151,7 +149,6 @@
       if (view === 'customers') renderCustomers();
       if (view === 'inventory') renderInventory();
       if (view === 'reports') renderReports();
-      if (view === 'party_pricing' && CMS.partyPricing && CMS.partyPricing.renderPartyPricingView) CMS.partyPricing.renderPartyPricingView();
       var more = $('mobileMoreSheet');
       if (more) more.hidden = true;
       return;
