@@ -821,6 +821,30 @@
     }
   });
 
+  function getCloudMeta() {
+    var prefs = loadPrefs();
+    return {
+      enabled: Boolean(prefs.enabled),
+      autoLockMinutes: Number(prefs.autoLockMinutes || 10),
+      accountEmail: String(prefs.accountEmail || '').toLowerCase(),
+      updatedAt: prefs.updatedAt || ''
+    };
+  }
+
+  function applyCloudMeta(meta, connectedEmail) {
+    if (!meta || typeof meta !== 'object') return;
+    var prefs = loadPrefs();
+    var email = String(connectedEmail || meta.accountEmail || prefs.accountEmail || '').toLowerCase();
+    if (meta.enabled) {
+      prefs.enabled = true;
+      if (email) prefs.accountEmail = email;
+      if (meta.autoLockMinutes) prefs.autoLockMinutes = Number(meta.autoLockMinutes) || 10;
+      prefs.updatedAt = meta.updatedAt || new Date().toISOString();
+      savePrefs(prefs);
+      refreshSettingsUI();
+    }
+  }
+
   CMS.pinLock = {
     init: initLockCheck,
     lockNow: lockNow,

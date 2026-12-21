@@ -316,6 +316,26 @@
     });
   }
 
+  function isMeaningfulShopName(val) {
+    var s = String(val || '').trim();
+    return Boolean(s && s !== 'YOUR SHOP NAME' && s !== 'My Business');
+  }
+
+  function mergeNonEmptyFields(baseObj, incomingObj, protectedKeys) {
+    var out = Object.assign({}, baseObj || {});
+    if (!incomingObj || typeof incomingObj !== 'object') return out;
+    var skip = protectedKeys || {};
+    Object.keys(incomingObj).forEach(function (k) {
+      if (skip[k]) return;
+      var v = incomingObj[k];
+      if (v === null || v === undefined) return;
+      if (typeof v === 'string' && v.trim() === '') return;
+      if (k === 'shopName' && !isMeaningfulShopName(v)) return;
+      out[k] = v;
+    });
+    return out;
+  }
+
   function mergeRemoteData(rows, remoteProfile, expectedFirmId) {
     var activeFid = expectedFirmId || CMS.state.activeFirmId;
     var changed = false;
@@ -370,8 +390,14 @@
         var isRemoteConfigured = Boolean(remoteProfile.shopName && remoteProfile.shopName !== 'YOUR SHOP NAME');
         var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
         var merged = preferRemote
-          ? Object.assign({}, lp, remoteProfile)
-          : Object.assign({}, remoteProfile, lp);
+          ? mergeNonEmptyFields(lp, remoteProfile, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true })
+          : mergeNonEmptyFields(remoteProfile, lp, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true });
+        if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(remoteProfile.shopName)) {
+          merged.shopName = remoteProfile.shopName;
+        }
+        if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(lp.shopName)) {
+          merged.shopName = lp.shopName;
+        }
 
         if (lp.licenseActivated || remoteProfile.licenseActivated) {
           merged.licenseActivated = true;
@@ -410,8 +436,8 @@
           var lg = CMS.state.gstCfg || {};
           var isLocalGstEmpty = !lg.supplierGstin && !lg.supplierName && !lg.bankAcNo;
           CMS.state.gstCfg = isLocalGstEmpty
-            ? Object.assign({}, CMS.DEFAULT_GST, lg, remoteBundle.gstCfg)
-            : Object.assign({}, CMS.DEFAULT_GST, remoteBundle.gstCfg, lg);
+            ? mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, lg), remoteBundle.gstCfg)
+            : mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, remoteBundle.gstCfg), lg);
           CMS.saveGstCfg();
         }
         if (remoteBundle.designCfg && typeof remoteBundle.designCfg === 'object') {
@@ -559,6 +585,7 @@
         parties: CMS.state.parties || {},
         termsNote: CMS.state.termsNote || '',
         quoteMeta: CMS.state.quoteMeta || {},
+        pinLockMeta: (CMS.pinLock && CMS.pinLock.getCloudMeta) ? CMS.pinLock.getCloudMeta() : null,
         updatedAt: new Date().toISOString()
       };
       var bundleJson = JSON.stringify(firmBundle);

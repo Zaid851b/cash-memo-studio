@@ -8,6 +8,11 @@
   var refreshTimer = null;
   var lastAttemptAt = 0;
   var initStarted = false;
+  var restoringFlag = false;
+  CMS.accountRestore = {
+    isRestoring: function () { return restoringFlag; },
+    allowOnboardingOverwrite: false
+  };
   var MIN_COOLDOWN_MS = 12000;
   var REFRESH_BUFFER_MS = 5 * 60 * 1000; // Proactively refresh 5 min before 1h expiry
 
@@ -72,6 +77,7 @@
     }
     lastAttemptAt = now;
 
+    restoringFlag = true;
     return waitForGis(18000).then(function (gisReady) {
       if (!gisReady || !hasBoundDrive()) return false;
       return CMS.drive.silentReconnect().then(function (ok) {
@@ -82,9 +88,13 @@
           else CMS.drive.updateSyncBadge('idle');
           if (CMS.pinLock && CMS.pinLock.onAuthReady) CMS.pinLock.onAuthReady();
         }
+        restoringFlag = false;
+        if (CMS.licenseEvaluateSetupGate) CMS.licenseEvaluateSetupGate();
         return ok;
       }).catch(function () {
         // Silent reconnect failed (e.g. browser cleared Google cookies); keep local data safe silently
+        restoringFlag = false;
+        if (CMS.licenseEvaluateSetupGate) CMS.licenseEvaluateSetupGate();
         CMS.drive.updateSyncBadge('idle');
         return false;
       });

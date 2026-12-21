@@ -210,8 +210,22 @@
       });
     }
 
-    // First-Time Setup Wizard
+    // First-Time Setup Wizard (guarded against overwriting existing cloud-restored profiles)
     function completeSetup(connectCloud) {
+      var curProfile = (CMS.state && CMS.state.profile) || {};
+      var hasExistingProfile = Boolean(
+        curProfile.setupDone &&
+        curProfile.shopName &&
+        curProfile.shopName !== 'YOUR SHOP NAME' &&
+        curProfile.shopName !== 'My Business'
+      );
+      if (hasExistingProfile && !(CMS.accountRestore && CMS.accountRestore.allowOnboardingOverwrite)) {
+        if ($('setupWizardModal')) $('setupWizardModal').hidden = true;
+        if (CMS.applyProfileToUI) CMS.applyProfileToUI();
+        refreshUI();
+        CMS.showToast('Existing business profile preserved.');
+        return;
+      }
       var shop = ($('wizShopName').value || '').trim();
       if (!shop) {
         $('wizErrorMsg').textContent = 'Please enter your Shop / Business Name.';
@@ -226,13 +240,20 @@
         CMS.state.profile.licenseActivated = true;
         CMS.state.profile.activatedCode = normalizeCode(code);
       }
-      CMS.state.profile.shopName = shop;
-      CMS.state.profile.shopSub = ($('wizShopSub').value || '').trim();
-      CMS.state.profile.upiId = ($('wizUpiId').value || '').trim();
-      CMS.state.profile.signSub = 'For, ' + shop;
+      var prevShop = String(curProfile.shopName || '').trim();
+      var isPlaceholder = !prevShop || prevShop === 'YOUR SHOP NAME' || prevShop === 'My Business';
+      if (isPlaceholder || !curProfile.setupDone) {
+        CMS.state.profile.shopName = shop;
+      }
+      var wizSub = ($('wizShopSub').value || '').trim();
+      if (wizSub || !curProfile.shopSub) CMS.state.profile.shopSub = wizSub;
+      var wizUpi = ($('wizUpiId').value || '').trim();
+      if (wizUpi || !curProfile.upiId) CMS.state.profile.upiId = wizUpi;
+      if (!curProfile.signSub || isPlaceholder) CMS.state.profile.signSub = 'For, ' + (CMS.state.profile.shopName || shop);
       CMS.state.profile.setupDone = true;
+      CMS.state.profile.updatedAt = new Date().toISOString();
       CMS.saveProfile();
-      $('setupWizardModal').hidden = true;
+      if ($('setupWizardModal')) $('setupWizardModal').hidden = true;
       if (CMS.applyProfileToUI) CMS.applyProfileToUI();
       if (CMS.editor) CMS.editor.renderPreview(false);
       refreshUI();
@@ -256,9 +277,29 @@
       });
     }
 
+    function evaluateSetupGate() {
+      var p = (CMS.state && CMS.state.profile) || {};
+      var hasShop = Boolean(p.shopName && p.shopName !== 'YOUR SHOP NAME' && p.shopName !== 'My Business');
+      var hasCloudBinding = Boolean(CMS.state && CMS.state.driveMeta && (CMS.state.driveMeta.spreadsheetId || CMS.state.driveMeta.connectedEmail || CMS.state.driveMeta.permanentlyBound));
+      if (p.setupDone || hasShop) {
+        if ($('setupWizardModal')) $('setupWizardModal').hidden = true;
+        var info = evaluate();
+        if (info.expired) openLicenseModal(false);
+        return;
+      }
+      if (hasCloudBinding && CMS.accountRestore && CMS.accountRestore.isRestoring && CMS.accountRestore.isRestoring()) {
+        if ($('setupWizardModal')) $('setupWizardModal').hidden = true;
+        return;
+      }
+      if ($('setupWizardModal')) {
+        $('setupWizardModal').hidden = false;
+        setTimeout(renderSellerQrAndLinks, 400);
+      }
+    }
+    CMS.licenseEvaluateSetupGate = evaluateSetupGate;
     if (!CMS.state.profile.setupDone) {
-      $('setupWizardModal').hidden = false;
-      setTimeout(renderSellerQrAndLinks, 400);
+      if ($('setupWizardModal')) $('setupWizardModal').hidden = true;
+      setTimeout(evaluateSetupGate, 1800);
     } else {
       var info = evaluate();
       if (info.expired) openLicenseModal(false);
