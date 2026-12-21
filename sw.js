@@ -1,8 +1,8 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v37.2 — PWA SERVICE WORKER (sw.js)
+   CASH MEMO STUDIO v37.3 — PWA SERVICE WORKER (sw.js)
    Static App Shell Cache • Network-First HTML • Bypasses Google OAuth/Drive
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v37.2';
+var CACHE_NAME = 'cms-studio-v37.3';
 var STATIC_ASSETS = [
   './',
   './index.html',
@@ -10,27 +10,27 @@ var STATIC_ASSETS = [
   './logo.svg',
   './privacy.html',
   './terms.html',
-  './design-system.css?v=37.2',
-  './app-shell.css?v=37.2',
-  './invoice-sheets.css?v=37.2',
-  './store.js?v=37.2',
-  './license.js?v=37.2',
-  './drive-sync.js?v=37.2',
-  './drive-auto-reconnect.js?v=37.2',
-  './config.js?v=37.2',
-  './pin-lock.js?v=37.2',
-  './designer.js?v=37.2',
-  './thermal.js?v=37.2',
-  './editor.js?v=37.2',
-  './khata.js?v=37.2',
-  './catalog.js?v=37.2',
-  './party-pricing-v37.js?v=37.2',
-  './settings.js?v=37.2',
-  './app.js?v=37.2',
-  './saas-v37.js?v=37.2',
-  './bearing-inventory-v37.js?v=37.2',
-  './accounting-v37.js?v=37.2',
-  './security-backup-v37.js?v=37.2'
+  './css/design-system.css?v=37.3',
+  './css/app-shell.css?v=37.3',
+  './css/invoice-sheets.css?v=37.3',
+  './js/core/store.js?v=37.3',
+  './js/core/license.js?v=37.3',
+  './js/core/drive-sync.js?v=37.3',
+  './js/core/drive-auto-reconnect.js?v=37.3',
+  './js/core/config.js?v=37.3',
+  './js/core/pin-lock.js?v=37.3',
+  './js/billing/designer.js?v=37.3',
+  './js/billing/thermal.js?v=37.3',
+  './js/billing/editor.js?v=37.3',
+  './js/business/khata.js?v=37.3',
+  './js/business/catalog.js?v=37.3',
+  './js/business/party-pricing.js?v=37.3',
+  './js/app/settings.js?v=37.3',
+  './js/app/app.js?v=37.3',
+  './js/app/saas-shell.js?v=37.3',
+  './js/business/bearing-inventory.js?v=37.3',
+  './js/business/accounting.js?v=37.3',
+  './js/app/security-backup.js?v=37.3'
 ];
 
 self.addEventListener('install', function (event) {

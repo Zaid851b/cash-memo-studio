@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./design-system.css?v=37.2">
-<link rel="stylesheet" href="./app-shell.css?v=37.2">
-<link rel="stylesheet" href="./invoice-sheets.css?v=37.2">
+<link rel="stylesheet" href="./css/design-system.css?v=37.3">
+<link rel="stylesheet" href="./css/app-shell.css?v=37.3">
+<link rel="stylesheet" href="./css/invoice-sheets.css?v=37.3">
 </head>
 <body class="mob-editor-edit">
 
@@ -99,6 +99,9 @@
   <div class="main-col">
     <header class="topbar">
       <div class="topbar-left">
+        <button type="button" class="btn btn-icon btn-ghost mob-menu-btn" id="mobMenuBtn" title="All Sections" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
         <div class="topbar-title" id="topbarTitle">Bill Editor</div>
         <button type="button" class="firm-pill" id="topFirmSwitcherBtn" title="Switch Active Profile">
           <span class="firm-pill-dot"></span>
@@ -483,7 +486,8 @@
       <section class="view-section" id="viewCatalog" hidden>
         <div class="segmented" id="catalogSubSwitch" style="margin-bottom:16px">
           <button type="button" class="active" data-ctab="items">Smart Item Catalog</button>
-          <button type="button" data-ctab="parties">Saved Parties Directory</button>
+          <button type="button" data-ctab="parties">Saved Parties</button>
+          <button type="button" data-ctab="pricing">Party-Wise Rates</button>
         </div>
 
         <div id="catalogItemsPanel">
@@ -542,37 +546,60 @@
           </div>
         </div>
       
-      <div id="partyPricingPanel" style="margin-top:18px;"></div>
+        <div id="catalogPricingPanel" hidden>
+          <div id="partyPricingPanel"></div>
+        </div>
     </section>
 
 
-      <!-- v37.0-part2 Dedicated SaaS Sections (Wired in Part 2/3/4) -->
+      <!-- Dedicated Business & Inventory Modules -->
       <section class="view-section" id="viewQuotations" hidden>
         <div class="card">
           <div class="card-head">
-            <div class="card-title">Quotations &amp; Estimates</div>
+            <div>
+              <div class="card-title">Quotations &amp; Estimates</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Manage offers separately — never counted in sales or receivables</div>
+            </div>
             <button type="button" class="btn btn-primary btn-sm" id="qCreateNewBtn">+ New Quotation</button>
           </div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Quote No</th><th>Date</th><th>Party</th><th class="text-right">Estimate</th><th class="text-right">Action</th></tr></thead><tbody id="quotesTableBody"></tbody></table></div>
         </div>
       </section>
       <section class="view-section" id="viewCustomers" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Customers Directory</div><button type="button" class="btn btn-sm" id="custOpenCatalogBtn">Manage in Catalog</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Customer</th><th>Location</th><th>Mobile</th><th>GSTIN</th></tr></thead><tbody id="customersTableBody"></tbody></table></div></div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Customers Directory</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Quick overview of saved parties &amp; GSTIN details</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="custOpenCatalogBtn">Manage Parties &amp; Rates</button>
+          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Customer</th><th>Location</th><th>Mobile</th><th>GSTIN</th></tr></thead><tbody id="customersTableBody"></tbody></table></div>
+        </div>
       </section>
-      <section class="view-section" id="viewSuppliers" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Suppliers Directory</div><span class="badge badge-muted">Part 3 Ledger Wiring</span></div><div id="suppliersEmptyHost" class="empty-state"><h4>Supplier Profiles Ready</h4><p>Supplier records will link directly to Purchase bills in Part 3.</p></div></div>
-      </section>
+      <section class="view-section" id="viewSuppliers" hidden></section>
       <section class="view-section" id="viewInventory" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Inventory &amp; Stock Alerts</div><button type="button" class="btn btn-sm" id="invOpenCatalogBtn">Open Rate Book</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Item</th><th>HSN</th><th>Unit</th><th class="text-right">Rate</th></tr></thead><tbody id="inventoryTableBody"></tbody></table></div></div>
+        <div class="section-intro-bar">
+          <div>
+            <h2 style="font-size:18px;font-weight:800">Bearing Inventory &amp; Lots</h2>
+            <div class="muted" style="font-size:12.5px">Cost-preserving FIFO lots, shelf rack locations &amp; QR labels</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="invOpenCatalogBtn">Open Rate Book</button>
+        </div>
       </section>
-      <section class="view-section" id="viewPurchases" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Purchases Register</div><span class="badge badge-muted">Part 3 Wiring</span></div><div class="empty-state"><h4>Purchase Ledger Coming in Part 3</h4><p>Dashboard purchase totals currently reflect live firm records (0 recorded entries).</p></div></div>
-      </section>
-      <section class="view-section" id="viewExpenses" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Operating Expenses</div><span class="badge badge-muted">Part 3 Wiring</span></div><div class="empty-state"><h4>Expense Tracking Coming in Part 3</h4><p>Track freight, packing, and shop expenses with full Khata impact.</p></div></div>
-      </section>
+      <section class="view-section" id="viewPurchases" hidden></section>
+      <section class="view-section" id="viewExpenses" hidden></section>
       <section class="view-section" id="viewReports" hidden>
-        <div class="card"><div class="card-head"><div class="card-title">Financial &amp; GST Reports</div><button type="button" class="btn btn-sm btn-primary" id="repExportCsvBtn">Export CSV</button></div><div id="reportsSummaryGrid" class="kpi-grid"></div></div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Financial &amp; GST Reports</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Live revenue, collections, GST &amp; profit summary</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="repExportCsvBtn">Export Sales CSV</button>
+          </div>
+          <div id="reportsSummaryGrid" class="kpi-grid" style="margin-bottom:0"></div>
+        </div>
       </section>
 
       <!-- ================= VIEW 5: SETTINGS ================= -->
@@ -884,7 +911,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v37.2-STABLE</span>
+            <span>Build: CMS-v37.3-PRO</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -893,18 +920,35 @@
   </div>
 </div>
 
-<!-- ================= MOBILE BOTTOM NAVIGATION ================= -->
-<div class="mobile-more-sheet" id="mobileMoreSheet" hidden>
-  <button type="button" class="btn btn-sm" data-view="quotations">Quotations</button>
-  <button type="button" class="btn btn-sm" data-view="customers">Customers</button>
-  <button type="button" class="btn btn-sm" data-view="suppliers">Suppliers</button>
-  <button type="button" class="btn btn-sm" data-view="inventory">Inventory</button>
-  <button type="button" class="btn btn-sm" data-view="purchases">Purchases</button>
-  <button type="button" class="btn btn-sm" data-view="expenses">Expenses</button>
-  <button type="button" class="btn btn-sm" data-view="reports">Reports</button>
-  <button type="button" class="btn btn-sm" data-view="settings">Settings</button>
-  <button type="button" class="btn btn-sm btn-ghost" id="closeMobileMoreBtn">Close</button>
-</div>
+<!-- ================= MOBILE SLIDE-OUT MENU DRAWER ================= -->
+<div class="drawer-backdrop" id="mobileNavBackdrop" hidden></div>
+<aside class="mob-nav-drawer" id="mobileNavDrawer" hidden aria-label="All Sections">
+  <div class="modal-head">
+    <div>
+      <h3 style="font-size:15.5px">All Sections</h3>
+      <div class="muted" style="font-size:11.5px">Jump to any module</div>
+    </div>
+    <button type="button" class="btn btn-icon btn-ghost" id="closeMobNavDrawerBtn" aria-label="Close menu">×</button>
+  </div>
+  <div class="mob-drawer-links">
+    <div class="nav-section-label">Core</div>
+    <button type="button" class="nav-item" data-view="dashboard"><span>Dashboard</span></button>
+    <button type="button" class="nav-item" data-view="editor"><span>Bill Editor</span></button>
+    <button type="button" class="nav-item" data-view="quotations"><span>Quotations</span></button>
+    <button type="button" class="nav-item" data-view="khata"><span>Khata Ledger</span></button>
+    <div class="nav-section-label">Business</div>
+    <button type="button" class="nav-item" data-view="catalog"><span>Catalog, Parties &amp; Rates</span></button>
+    <button type="button" class="nav-item" data-view="customers"><span>Customers</span></button>
+    <button type="button" class="nav-item" data-view="suppliers"><span>Suppliers</span></button>
+    <div class="nav-section-label">Inventory &amp; Finance</div>
+    <button type="button" class="nav-item" data-view="inventory"><span>Bearing Inventory</span></button>
+    <button type="button" class="nav-item" data-view="purchases"><span>Purchases</span></button>
+    <button type="button" class="nav-item" data-view="expenses"><span>Expenses</span></button>
+    <button type="button" class="nav-item" data-view="reports"><span>Reports &amp; P&amp;L</span></button>
+    <div class="nav-section-label">System</div>
+    <button type="button" class="nav-item" data-view="settings"><span>Settings</span></button>
+  </div>
+</aside>
 
 <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
   <button type="button" class="mob-nav-btn" data-view="dashboard">
@@ -1055,25 +1099,25 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.__onQrReady && window.__onQrReady()" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=function(){window.__onQrReady && window.__onQrReady();};document.head.appendChild(s);"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 
-<!-- Modular Reconstructed Application Scripts -->
-<script src="./store.js?v=37.2"></script>
-<script src="./license.js?v=37.2"></script>
-<script src="./drive-sync.js?v=37.2"></script>
-<script src="./drive-auto-reconnect.js?v=37.2"></script>
-<script src="./config.js?v=37.2"></script>
-<script src="./pin-lock.js?v=37.2"></script>
-<script src="./designer.js?v=37.2"></script>
-<script src="./thermal.js?v=37.2"></script>
-<script src="./editor.js?v=37.2"></script>
-<script src="./khata.js?v=37.2"></script>
-<script src="./catalog.js?v=37.2"></script>
-<script src="./party-pricing-v37.js?v=37.2"></script>
-<script src="./settings.js?v=37.2"></script>
-<script src="./app.js?v=37.2"></script>
-<script src="./saas-v37.js?v=37.2"></script>
-<script src="./bearing-inventory-v37.js?v=37.2"></script>
-<script src="./accounting-v37.js?v=37.2"></script>
-<script src="./security-backup-v37.js?v=37.2"></script>
+<!-- Organized Modular Application Scripts -->
+<script src="./js/core/store.js?v=37.3"></script>
+<script src="./js/core/license.js?v=37.3"></script>
+<script src="./js/core/drive-sync.js?v=37.3"></script>
+<script src="./js/core/drive-auto-reconnect.js?v=37.3"></script>
+<script src="./js/core/config.js?v=37.3"></script>
+<script src="./js/core/pin-lock.js?v=37.3"></script>
+<script src="./js/billing/designer.js?v=37.3"></script>
+<script src="./js/billing/thermal.js?v=37.3"></script>
+<script src="./js/billing/editor.js?v=37.3"></script>
+<script src="./js/business/khata.js?v=37.3"></script>
+<script src="./js/business/catalog.js?v=37.3"></script>
+<script src="./js/business/party-pricing.js?v=37.3"></script>
+<script src="./js/app/settings.js?v=37.3"></script>
+<script src="./js/app/app.js?v=37.3"></script>
+<script src="./js/app/saas-shell.js?v=37.3"></script>
+<script src="./js/business/bearing-inventory.js?v=37.3"></script>
+<script src="./js/business/accounting.js?v=37.3"></script>
+<script src="./js/app/security-backup.js?v=37.3"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">

@@ -1162,26 +1162,88 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
   white-space: nowrap;
 }
 
-/* v37.0-part2 Navigation & Dashboard Grid */
+/* v37.3 Executive Navigation, Mobile Drawer, Designer Polish & Micro-Interactions */
 .sidebar-nav { overflow-y: auto; max-height: calc(100vh - 185px); padding-right: 2px; }
 .nav-section-label {
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--muted); padding: 10px 12px 4px;
 }
+.kpi-card {
+  transition: transform 0.16s var(--ease), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.kpi-card:hover {
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
 .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .alerts-list { display: flex; flex-direction: column; gap: 8px; }
 .alert-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 10px 13px; border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: var(--surface-subtle); font-size: 13px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.mobile-more-sheet {
-  position: fixed; left: 0; right: 0; bottom: 64px; z-index: 470;
-  background: var(--surface); border-top: 1px solid var(--border);
-  border-radius: 18px 18px 0 0; box-shadow: var(--shadow-lg);
-  padding: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+.alert-row:hover { border-color: var(--primary-border); background: var(--surface-hover); }
+.section-intro-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px; padding: 14px 18px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
 }
+
+/* Mobile Topbar Menu Button & Slide-Out Drawer (<= 960px only) */
+.mob-menu-btn { display: none; }
+.mob-nav-drawer {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 495;
+  width: 284px; max-width: 84vw;
+  background: var(--surface); border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  animation: slideInLeft 0.22s var(--ease);
+}
+.mob-drawer-links {
+  flex: 1; overflow-y: auto; padding: 10px 12px calc(18px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 3px;
+}
+@keyframes slideInLeft { from { transform: translateX(-100%); } to { transform: none; } }
+
+/* Executive Designer Drawer Controls */
+.des-section {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.des-section-title {
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); margin-bottom: 10px;
+}
+.des-preset-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+}
+.des-preset-chip {
+  display: flex; align-items: center; gap: 8px; padding: 8px 9px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink);
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  cursor: pointer; text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+.des-preset-chip:hover { border-color: var(--primary); background: var(--surface-subtle); }
+.des-preset-chip.is-active {
+  border-color: var(--primary); background: var(--primary-soft); color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.des-swatch {
+  display: inline-flex; width: 22px; height: 22px; border-radius: 6px; overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.16); flex: none;
+}
+.des-swatch i { flex: 1; display: block; height: 100%; }
+.des-color-inp { height: 40px; padding: 4px !important; cursor: pointer; }
+.des-range { width: 100%; accent-color: var(--primary); cursor: pointer; }
+.des-toggles { display: flex; flex-direction: column; gap: 9px; }
+
 @media (max-width: 960px) {
+  .mob-menu-btn { display: inline-flex; }
   .kpi-grid-3 { grid-template-columns: 1fr; }
   .mobile-bottom-nav { grid-template-columns: repeat(5, 1fr); }
   .workspace-container { overflow-x: clip; }

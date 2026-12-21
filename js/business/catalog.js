@@ -288,6 +288,10 @@
         $('catalogSubSwitch').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
         $('catalogItemsPanel').hidden = tab !== 'items';
         $('catalogPartiesPanel').hidden = tab !== 'parties';
+        if ($('catalogPricingPanel')) $('catalogPricingPanel').hidden = tab !== 'pricing';
+        if (tab === 'pricing' && CMS.partyPricing && CMS.partyPricing.render) {
+          CMS.partyPricing.render('partyPricingPanel');
+        }
       });
     });
     $('catSaveNewBtn').addEventListener('click', function () {

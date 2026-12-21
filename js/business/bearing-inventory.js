@@ -592,18 +592,15 @@
     }
   }
 
-  // Upgrade Dashboard Profit (Sales - Purchases - Expenses) & wire Global Search + FIFO Sale hook
+  // Keep Dashboard profit card synced with accounting P&L when available
   var prevDash = CMS.refreshDashboard;
   CMS.refreshDashboard = function () {
     if (prevDash) prevDash();
-    var purchases = ledger.getPurchases().reduce(function (s, p) { return s + (p.isReturn ? -Number(p.total || 0) : Number(p.total || 0)); }, 0);
-    var expenses = ledger.getExpenses().reduce(function (s, e) { return s + Number(e.amount || 0); }, 0);
-    var memos = Object.values(CMS.state.memos || {}).filter(function (m) { return m && m.memoNo && CMS.getDocType(m) !== 'quotation'; });
-    var sales = memos.reduce(function (s, m) { return s + Number(m.netTotal || 0); }, 0);
-    var estProfit = CMS.round2(sales - purchases - expenses);
     var row = document.getElementById('dashSaasSummaryRow');
-    if (row && row.children.length >= 3) {
-      row.children[2].innerHTML = '<div class="kpi-label">Estimated Profit</div><div class="kpi-value">₹' + CMS.money(estProfit, 0) + '</div><div class="kpi-sub">Pur ₹' + CMS.money(purchases, 0) + ' • Exp ₹' + CMS.money(expenses, 0) + '</div>';
+    if (!row || row.children.length < 3) return;
+    if (CMS.accounting && CMS.accounting.computeProfitAndLoss) {
+      var pl = CMS.accounting.computeProfitAndLoss(0, 0);
+      row.children[2].innerHTML = '<div class="kpi-label">Est. Net Profit</div><div class="kpi-value">₹' + CMS.money(pl.netProfit, 0) + '</div><div class="kpi-sub">Pur ₹' + CMS.money(pl.purchaseCost, 0) + ' • Exp ₹' + CMS.money(pl.operatingExpenses, 0) + '</div>';
     }
   };
 

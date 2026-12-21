@@ -1,21 +1,37 @@
-# Cash Memo Studio v36.0 — Multi-Firm Edition
+# Cash Memo Studio v37.3 — Multi-Firm Billing, GST & Business Suite
 
-Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledger, Thermal POS & Google Drive Cloud Sync** web application.
+Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledger, Party-Wise Pricing, Bearing Inventory, Thermal POS & Google Drive Cloud Sync** PWA.
 
-## What's New in v36.0 — Multi-Firm Management System
-- **Unlimited Firms (One User, Multiple Businesses):** Create, edit, switch, set default startup firm, and safely delete firms from **Settings -> My Firms** or the **Topbar / Sidebar Firm Switcher**.
-- **Strict `firm_id` Data Isolation:** Every firm has its own isolated namespace (`cms_firm_<firmId>__*`) for Invoices, Cash Memos, Quotations, Customers, Products, Khata Ledger, Payment Records, Business Logo, Signature, Custom QR, GST/Bank Config, Design Theme, and Document Numbering.
-- **Independent Document Numbering:** Firm A and Firm B can each maintain their own prefixes and sequences (`INV-001`, `GST-2026-001`, etc.) with zero conflict.
-- **Per-Firm Business Logo:** Upload a separate logo per firm, rendered on Cash Memo, GST Tax Invoice, Quotation, and 80mm Thermal POS receipts.
-- **Firm-Wise Google Drive Sync:** The migrated primary firm keeps `Cash_Memo_Studio_Database`; every new firm syncs to its own dedicated Google Sheet (`Cash_Memo_Studio_Firm_<Name>_<Id>`).
-- **Firm-Wise Backup & Restore with Mismatch Guard:** Every JSON backup carries its `firmId` and `firmName`. Restoring a backup from Firm A while Firm B is active triggers a guard modal preventing accidental cross-firm mixing.
-- **Automatic v35.5 Migration:** Existing single-firm users are automatically migrated into their primary firm with zero data loss.
+## Project Structure
+```text
+cash-memo-studio/
+├── index.html                  # App shell & views (GitHub Pages root)
+├── manifest.json               # PWA manifest
+├── sw.js                       # Service Worker (cms-studio-v37.3)
+├── logo.svg                    # Brand/PWA icon
+├── privacy.html / terms.html   # Policy pages
+├── css/
+│   ├── design-system.css       # Design tokens, dark mode & components
+│   ├── app-shell.css           # Sidebar, topbar, mobile drawer & workspace layout
+│   └── invoice-sheets.css      # Cash Memo, GST Invoice, Quotation & 80mm Thermal print CSS
+├── js/
+│   ├── core/                   # Multi-firm store, config, license, PIN lock, Drive sync
+│   ├── billing/                # Bill editor, live designer, 80mm thermal POS
+│   ├── business/               # Catalog, party pricing, khata, bearing inventory, accounting
+│   └── app/                    # Settings, router/dashboard, navigation shell, encrypted backup
+└── docs/                       # CHANGELOG, BUG_REPORT, MIGRATION, TEST_REPORT
+```
 
-## GitHub Pages Deployment (1-Shot Upload)
-1. Extract `Cash_Memo_Studio_v36_MultiFirm_1Shot.zip`.
-2. Upload all files to your GitHub repository root (`main` branch).
-3. Enable **Settings -> Pages -> Deploy from `main` / root**.
-4. Hard-refresh your live URL; the Service Worker (`sw.js`) automatically upgrades the cache to `cms-studio-v36.0`.
+## Key Features
+- **Unlimited Firms & Strict Isolation:** `cms_firm_<firmId>__*` local storage namespaces, dedicated Google Sheet per firm, firm-wise backup & restore with mismatch guard.
+- **Executive GST Tax Invoice & Quotation Output:** Crisp corporate A4 layout with automatic HSN/SAC tax summary strip, full Live Designer parity (8 presets, 4 header templates, alignment, corner radius, font family & scale slider, table styles, total bar styles, watermark).
+- **Clean Mobile & Desktop Navigation:** Desktop grouped sidebar, mobile bottom nav (`Home | Bill | Khata | Catalog | Settings`), and mobile slide-out menu drawer (`☰`) for all 12 modules.
+- **Party-Wise Pricing, Bearing Lots & Accounting:** Dedicated `Party-Wise Rates` tab inside Catalog, cost-preserving FIFO bearing lots, supplier/purchase/expense registers, P&L & GST summary, and AES-GCM-256 encrypted backup/restore.
 
-## Architecture Note on Cloud Isolation
-Because Cash Memo Studio runs as a static PWA using Google OAuth (`drive.file` scope), multi-firm cloud isolation is enforced by assigning each firm a distinct Google Sheets file ID and validating `firmId` during pull/merge. If multi-user authentication or server-side role-based access control is ever required in the future, a backend database with row-level security (e.g., PostgreSQL / Supabase / Firebase) would be required.
+## GitHub Pages Deployment
+1. Push `main` branch (root folder) to GitHub.
+2. Enable **Settings → Pages → Deploy from `main` / root**.
+3. Hard-refresh your live URL; `sw.js` automatically upgrades the cache to `cms-studio-v37.3`.
+
+## Architecture Note on Cloud Isolation & PIN Lock
+Google Drive sync uses `drive.file` scope with a separate Google Sheets file per firm and `firmId` merge guards. Optional App PIN Lock uses a Cloudflare Worker backend configured via `js/core/config.js` (Worker source is maintained separately).

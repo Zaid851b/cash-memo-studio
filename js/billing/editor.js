@@ -489,8 +489,37 @@
         (gMb.showQr && gstUpiDisplay) ? '<div class="gst-kv-row"><span>UPI ID</span><span>' + CMS.esc(gstUpiDisplay) + '</span></div>' : ''
       ].filter(Boolean).join('');
 
+      var hsnSummaryHtml = '';
+      if (isLast && calc.activeItems.length > 0 && calc.gstRatePct > 0) {
+        var hsnMap = {};
+        calc.activeItems.forEach(function (it) {
+          var hKey = String(it.hsn || g.defaultHsn || '—').trim() || '—';
+          var amt = Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0);
+          hsnMap[hKey] = CMS.round2((hsnMap[hKey] || 0) + amt);
+        });
+        var hsnKeys = Object.keys(hsnMap);
+        if (hsnKeys.length > 0 && hsnKeys.length <= 4) {
+          var subBase = calc.itemsSubtotal > 0 ? calc.itemsSubtotal : 1;
+          var hRows = hsnKeys.map(function (hk) {
+            var share = hsnMap[hk] / subBase;
+            var tx = CMS.round2(calc.taxableAmount * share);
+            if (calc.gstTaxType === 'igst') {
+              var ig = CMS.round2(calc.igstAmount * share);
+              return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + calc.gstRatePct + '%</td><td class="num">' + CMS.money(ig) + '</td><td class="num">' + CMS.money(ig) + '</td></tr>';
+            }
+            var cg = CMS.round2(calc.cgstAmount * share);
+            var sg = CMS.round2(calc.sgstAmount * share);
+            return '<tr><td>' + CMS.esc(hk) + '</td><td class="num">' + CMS.money(tx) + '</td><td class="num">' + (calc.gstRatePct / 2) + '%</td><td class="num">' + CMS.money(cg) + ' / ' + CMS.money(sg) + '</td><td class="num">' + CMS.money(cg + sg) + '</td></tr>';
+          }).join('');
+          hsnSummaryHtml = '<div class="gst-hsn-strip">' +
+            '<table><thead><tr><th>HSN/SAC</th><th class="num">Taxable</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST %' : 'Rate/Half') + '</th><th class="num">' + (calc.gstTaxType === 'igst' ? 'IGST ₹' : 'CGST / SGST ₹') + '</th><th class="num">Total Tax</th></tr></thead>' +
+            '<tbody>' + hRows + '</tbody></table></div>';
+        }
+      }
+
       var footerBlock = isLast
         ? '<div>' +
+            hsnSummaryHtml +
             '<div class="gst-bottom-grid">' +
               '<div class="gst-bottom-left">' +
                 '<div class="gst-sub-block"><div class="gst-block-head">Supplier Details</div>' +
@@ -666,12 +695,38 @@
           '</div>'
         : '<div class="gst-cert-bar">Page ' + pNum + ' of ' + totalPages + ' — Continued on next page</div>';
 
-      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
-        '<div><div class="gst-top-header">' + (qLogo ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + qLogo + '" alt="Logo"></div>' : '') + '<div class="gst-co-name">' + CMS.esc(p.shopName) + '</div><div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div></div>' +
-        '<div class="gst-title-bar"><span>Validity: ' + CMS.esc(qm.validityDays) + '</span><span class="gst-title-main">QUOTATION / ESTIMATE</span><span style="text-align:right">' + (totalPages > 1 ? 'Page ' + pNum + ' of ' + totalPages : 'Valid Offer') + '</span></div>' +
-        '<div class="gst-party-meta-grid"><div class="gst-receiver-cell"><div class="gst-receiver-head">Prepared For</div><div style="font-weight:800">' + CMS.esc(($('clientName').value || '').toUpperCase()) + '</div><div style="font-size:10px">' + CMS.esc($('location').value) + ' ' + CMS.esc($('clientMobile').value) + '</div></div>' +
-        '<div class="gst-invoice-meta-cell"><div class="gst-meta-line"><span>Quote No</span><span>: ' + CMS.esc($('memoNo').value) + '</span></div><div class="gst-meta-line"><span>Date</span><span>: ' + CMS.esc($('memoDate').value) + '</span></div><div class="gst-meta-line"><span>Validity</span><span>: ' + CMS.esc(qm.validityDays) + '</span></div></div></div></div>' +
-        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px">Sr.</th><th>Item / Description</th><th style="width:80px">Qty</th><th style="width:105px">Rate</th><th style="width:115px">Amount</th></tr></thead><tbody>' +
+      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet quote-sheet" data-page="' + pNum + '">' +
+        '<div>' +
+          '<div class="gst-corp-header">' +
+            '<div class="gst-corp-brand-wrap">' +
+              (qLogo ? '<div class="gst-logo-wrap"><img class="gst-logo-img" src="' + qLogo + '" alt="Logo"></div>' : '') +
+              '<div>' +
+                '<div class="gst-co-name">' + CMS.esc(p.shopName || 'YOUR BUSINESS') + '</div>' +
+                (p.shopSub ? '<div class="gst-co-addr">' + CMS.esc(p.shopSub) + '</div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="gst-doc-badge-col">' +
+              '<div class="gst-doc-title">Quotation</div>' +
+              '<div class="gst-copy-label">Valid: ' + CMS.esc(qm.validityDays || '15 Days') + (totalPages > 1 ? ' • P' + pNum + '/' + totalPages : '') + '</div>' +
+              '<div class="gst-jurisdiction-note">Commercial Offer / Estimate</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="gst-party-meta-grid">' +
+            '<div class="gst-receiver-cell">' +
+              '<div>' +
+                '<div class="gst-section-kicker">Prepared For (Customer)</div>' +
+                '<div class="gst-receiver-name">' + CMS.esc(($('clientName').value || '').toUpperCase() || '—') + '</div>' +
+                '<div class="gst-receiver-addr">' + CMS.esc([$('location').value, $('clientMobile').value ? 'Mobile: ' + $('clientMobile').value : ''].filter(Boolean).join('\n')) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="gst-invoice-meta-cell">' +
+              '<div class="gst-meta-line"><span class="gst-meta-key">Quote No</span><span class="gst-meta-val">: ' + CMS.esc($('memoNo').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span class="gst-meta-key">Date</span><span class="gst-meta-val">: ' + CMS.esc($('memoDate').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span class="gst-meta-key">Validity</span><span class="gst-meta-val">: ' + CMS.esc(qm.validityDays || '15 Days') + '</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">Item / Description</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
           rows + summaryRows + '</tbody></table></div>' +
         bottomHtml +
       '</section></div>';

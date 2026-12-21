@@ -774,6 +774,67 @@ table.gst-items-table tr.gst-total-bar td {
 .gst-sheet-box.hide-memo-sig .gst-auth-sig-img { display: none !important; }
 .gst-sheet-box.hide-memo-sub .gst-co-addr { display: none !important; }
 
+/* GST & Quotation Alignment / Font Scale / Corner Parity */
+.gst-sheet-box {
+  font-family: var(--memo-font-body, 'Inter', Arial, sans-serif);
+  border-radius: calc(var(--memo-radius, 8px) * 0.5);
+}
+.gst-sheet-box.memo-align-center .gst-corp-header {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.gst-sheet-box.memo-align-center .gst-corp-brand-wrap {
+  flex-direction: column;
+  align-items: center;
+}
+.gst-sheet-box.memo-align-center .gst-doc-badge-col {
+  text-align: center;
+}
+.gst-sheet-box .gst-co-name {
+  font-size: calc(19.5px * var(--memo-font-scale, 1));
+}
+.gst-sheet-box table.gst-items-table {
+  font-size: calc(10.2px * var(--memo-font-scale, 1));
+}
+.gst-sheet-box.memo-corner-sharp .gst-doc-title,
+.gst-sheet-box.memo-corner-sharp .gst-co-gst-badge { border-radius: 0; }
+.gst-sheet-box.memo-corner-pill .gst-doc-title,
+.gst-sheet-box.memo-corner-pill .gst-co-gst-badge { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+
+/* Compact HSN Summary Strip inside GST Tax Invoice */
+.gst-hsn-strip {
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #fafbfd;
+}
+.gst-hsn-strip table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.6px;
+  font-variant-numeric: tabular-nums;
+}
+.gst-hsn-strip th {
+  background: var(--memo-info-bg-2, #eef3f9);
+  color: var(--memo-primary, #081b33);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 3.5px 7px;
+  text-align: left;
+  border-bottom: 1px solid #cbd5e1;
+}
+.gst-hsn-strip td {
+  padding: 3px 7px;
+  color: #1e293b;
+  font-weight: 600;
+  border-bottom: 1px solid #e2e8f0;
+}
+.gst-hsn-strip tbody tr:last-child td { border-bottom: 0; }
+.gst-hsn-strip .num { text-align: right; }
+
 /* ================= 80mm THERMAL POS PAPER ================= */
 .thermal-paper {
   width: 300px; max-width: 100%; margin: 0 auto; background: #ffffff; color: #000000;
@@ -789,6 +850,7 @@ table.gst-items-table tr.gst-total-bar td {
   body.mob-editor-edit .preview-col, body.mob-editor-preview .preview-col { display: block !important; }
   html, body { margin: 0; padding: 0; background: #ffffff !important; width: 794px; }
   .sidebar, .topbar, .mobile-firm-strip, .mobile-bottom-nav, .mobile-more-sheet, .mobile-sticky-total, .mobile-editor-switch,
+  .mob-nav-drawer, #mobileNavBackdrop, .mob-menu-btn,
   .editor-col, .preview-toolbar, #viewDashboard, #viewKhata, #viewCatalog, #viewSettings,
   #viewQuotations, #viewCustomers, #viewSuppliers, #viewInventory, #viewPurchases, #viewExpenses, #viewReports,
   #cmsPinLockOverlay, .modal-backdrop, .drawer-backdrop, .side-drawer, #toastHost { display: none !important; }

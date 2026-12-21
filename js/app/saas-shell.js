@@ -1,5 +1,6 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v37.0 (Part 2) — SAAS NAVIGATION, DASHBOARD & ALERTS
+   CASH MEMO STUDIO v37.3 — NAVIGATION SHELL, MOBILE DRAWER & DASHBOARD SUMMARY
+   Keeps Mobile Bottom Nav strictly: Home | Bill | Khata | Catalog | Settings
    ========================================================================== */
 (function () {
   'use strict';
@@ -20,11 +21,26 @@
     quotations: 'Quotations',
     customers: 'Customers',
     suppliers: 'Suppliers',
-    inventory: 'Inventory',
+    inventory: 'Bearing Inventory',
     purchases: 'Purchases',
     expenses: 'Expenses',
-    reports: 'Reports'
+    reports: 'Reports & P&L'
   };
+
+  function closeMobileDrawer() {
+    var d = $('mobileNavDrawer');
+    var b = $('mobileNavBackdrop');
+    if (d) d.hidden = true;
+    if (b) b.hidden = true;
+  }
+
+  function openMobileDrawer() {
+    if (CMS.pinLock && CMS.pinLock.isLocked()) return;
+    var d = $('mobileNavDrawer');
+    var b = $('mobileNavBackdrop');
+    if (d) d.hidden = false;
+    if (b) b.hidden = false;
+  }
 
   function renderQuotations() {
     var tb = $('quotesTableBody');
@@ -57,19 +73,6 @@
     }).join('');
   }
 
-  function renderInventory() {
-    var tb = $('inventoryTableBody');
-    if (!tb) return;
-    var list = Object.values(CMS.state.catalog || {});
-    if (!list.length) {
-      tb.innerHTML = '<tr><td colspan="4"><div class="empty-state"><h4>No inventory items</h4><p>Add items in Catalog &amp; Parties to view stock rate cards.</p></div></td></tr>';
-      return;
-    }
-    tb.innerHTML = list.map(function (it) {
-      return '<tr><td><strong>' + CMS.esc(it.name) + '</strong></td><td>' + CMS.esc(it.hsn || '—') + '</td><td>' + CMS.esc(it.unit || 'PCS') + '</td><td class="text-right">₹' + CMS.money(it.rate) + '</td></tr>';
-    }).join('');
-  }
-
   function renderReports() {
     var host = $('reportsSummaryGrid');
     if (!host) return;
@@ -82,10 +85,10 @@
       pending = CMS.round2(pending + f.due);
     });
     host.innerHTML =
-      '<div class="kpi-card"><div class="kpi-label">Sales Total</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Collected</div><div class="kpi-value">₹' + CMS.money(received, 0) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Outstanding</div><div class="kpi-value">₹' + CMS.money(pending, 0) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Saved Parties</div><div class="kpi-value">' + Object.keys(CMS.state.parties || {}).length + '</div></div>';
+      '<div class="kpi-card"><div class="kpi-label">Sales Total</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">Excl. quotations</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Collected</div><div class="kpi-value" style="color:var(--success)">₹' + CMS.money(received, 0) + '</div><div class="kpi-sub">Paid &amp; partial</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Outstanding</div><div class="kpi-value" style="color:var(--danger)">₹' + CMS.money(pending, 0) + '</div><div class="kpi-sub">Pending receivables</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Saved Parties</div><div class="kpi-value">' + Object.keys(CMS.state.parties || {}).length + '</div><div class="kpi-sub">Active directory</div></div>';
   }
 
   function enhanceDashboard() {
@@ -94,17 +97,20 @@
     if (!kpiGrid || !dashGrid) return;
     var memos = Object.values(CMS.state.memos || {}).filter(function (m) { return m && m.memoNo && CMS.getDocType(m) !== 'quotation'; });
     var todayStr = CMS.today();
-    var todaySales = 0, monthSales = 0, recvd = 0, due = 0;
-    var now = new Date();
+    var todaySales = 0, monthSales = 0, due = 0;
     var curMonthKey = CMS.extractMonthKey(todayStr);
 
     memos.forEach(function (m) {
       var f = CMS.khata ? CMS.khata.computeBillFinancials(m) : { net: Number(m.netTotal) || 0, rec: 0, due: 0 };
-      recvd = CMS.round2(recvd + f.rec);
       due = CMS.round2(due + f.due);
       if (m.memoDate === todayStr) todaySales = CMS.round2(todaySales + f.net);
       if (CMS.extractMonthKey(m.memoDate) === curMonthKey) monthSales = CMS.round2(monthSales + f.net);
     });
+
+    var pl = (CMS.accounting && CMS.accounting.computeProfitAndLoss) ? CMS.accounting.computeProfitAndLoss(0, 0) : null;
+    var thirdLabel = pl ? 'Est. Net Profit' : 'Active Quotes';
+    var thirdVal = pl ? ('₹' + CMS.money(pl.netProfit, 0)) : String(Object.values(CMS.state.memos || {}).filter(function (m) { return m && CMS.getDocType(m) === 'quotation'; }).length);
+    var thirdSub = pl ? ('Pur ₹' + CMS.money(pl.purchaseCost, 0) + ' • Exp ₹' + CMS.money(pl.operatingExpenses, 0)) : 'Offers pending';
 
     var extraBar = document.getElementById('dashSaasSummaryRow');
     if (!extraBar) {
@@ -116,7 +122,7 @@
     extraBar.innerHTML =
       '<div class="kpi-card"><div class="kpi-label">Today\'s Sales</div><div class="kpi-value">₹' + CMS.money(todaySales, 0) + '</div><div class="kpi-sub">' + CMS.esc(todayStr) + '</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Monthly Sales</div><div class="kpi-value">₹' + CMS.money(monthSales, 0) + '</div><div class="kpi-sub">' + CMS.esc(curMonthKey || 'Current') + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Estimated Profit (Net)</div><div class="kpi-value">₹' + CMS.money(recvd, 0) + '</div><div class="kpi-sub">Based on recorded sales</div></div>';
+      '<div class="kpi-card"><div class="kpi-label">' + thirdLabel + '</div><div class="kpi-value">' + thirdVal + '</div><div class="kpi-sub">' + CMS.esc(thirdSub) + '</div></div>';
 
     var alertCard = document.getElementById('dashStockAlertsCard');
     if (!alertCard) {
@@ -127,17 +133,25 @@
       dashGrid.parentNode.insertBefore(alertCard, dashGrid.nextSibling);
     }
     var catalogCount = Object.keys(CMS.state.catalog || {}).length;
+    var lowStockCount = 0;
+    if (CMS.bearingSuite && CMS.bearingSuite.ledger) {
+      lowStockCount = Object.values(CMS.bearingSuite.ledger.getBearings()).filter(function (b) { return Number(b.qty || 0) <= 3; }).length;
+    }
     var unpaidCount = memos.filter(function (m) { return m.paymentStatus === 'unpaid' || m.paymentStatus === 'partial'; }).length;
     alertCard.innerHTML =
-      '<div class="card-head"><div class="card-title">Low Stock &amp; Receivables Alerts</div><span class="badge badge-warning">' + unpaidCount + ' open dues</span></div>' +
+      '<div class="card-head"><div class="card-title">Alerts &amp; Quick Overview</div><span class="badge badge-warning">' + unpaidCount + ' open dues</span></div>' +
       '<div class="alerts-list">' +
-        '<div class="alert-row"><span>Catalog Items Tracked</span><strong>' + catalogCount + ' SKUs</strong></div>' +
-        '<div class="alert-row"><span>Pending Receivables</span><strong style="color:var(--danger)">₹' + CMS.money(due, 0) + '</strong></div>' +
+        '<div class="alert-row" style="cursor:pointer" data-jump-view="inventory"><span>Catalog SKUs / Low Stock Bearings</span><strong>' + catalogCount + ' SKUs' + (lowStockCount ? ' • <span style="color:var(--danger)">' + lowStockCount + ' low</span>' : '') + '</strong></div>' +
+        '<div class="alert-row" style="cursor:pointer" data-jump-view="khata"><span>Pending Receivables (Khata)</span><strong style="color:var(--danger)">₹' + CMS.money(due, 0) + '</strong></div>' +
       '</div>';
+    alertCard.querySelectorAll('[data-jump-view]').forEach(function (el) {
+      el.addEventListener('click', function () { CMS.switchView(el.dataset.jumpView); });
+    });
   }
 
   var origSwitch = CMS.switchView;
   CMS.switchView = function (view) {
+    closeMobileDrawer();
     if (EXTRA_VIEWS[view]) {
       if (CMS.pinLock && CMS.pinLock.isLocked()) return;
       ['viewDashboard', 'viewEditor', 'viewKhata', 'viewCatalog', 'viewSettings',
@@ -147,10 +161,8 @@
       if ($('topbarTitle')) $('topbarTitle').textContent = EXTRA_TITLES[view];
       if (view === 'quotations') renderQuotations();
       if (view === 'customers') renderCustomers();
-      if (view === 'inventory') renderInventory();
       if (view === 'reports') renderReports();
-      var more = $('mobileMoreSheet');
-      if (more) more.hidden = true;
+      window.scrollTo(0, 0);
       return;
     }
     if (origSwitch) origSwitch(view);
@@ -168,27 +180,11 @@
     if ($('invOpenCatalogBtn')) $('invOpenCatalogBtn').addEventListener('click', function () { CMS.switchView('catalog'); });
     if ($('repExportCsvBtn')) $('repExportCsvBtn').addEventListener('click', function () { if ($('exportCsvBtn')) $('exportCsvBtn').click(); });
 
-    // Mobile bottom nav: replace 4th/5th slot behavior to open More sheet cleanly for extra routes
-    var mobNav = document.querySelector('.mobile-bottom-nav');
-    if (mobNav && !$('mobMoreNavBtn')) {
-      var moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.className = 'mob-nav-btn';
-      moreBtn.id = 'mobMoreNavBtn';
-      moreBtn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg><span>More</span>';
-      var btns = mobNav.querySelectorAll('.mob-nav-btn');
-      if (btns.length >= 5) btns[4].replaceWith(moreBtn);
-      moreBtn.addEventListener('click', function () {
-        var sh = $('mobileMoreSheet');
-        if (sh) sh.hidden = !sh.hidden;
-      });
-    }
-    if ($('closeMobileMoreBtn')) {
-      $('closeMobileMoreBtn').addEventListener('click', function () {
-        var sh = $('mobileMoreSheet');
-        if (sh) sh.hidden = true;
-      });
-    }
+    if ($('mobMenuBtn')) $('mobMenuBtn').addEventListener('click', openMobileDrawer);
+    if ($('closeMobNavDrawerBtn')) $('closeMobNavDrawerBtn').addEventListener('click', closeMobileDrawer);
+    if ($('mobileNavBackdrop')) $('mobileNavBackdrop').addEventListener('click', closeMobileDrawer);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMobileDrawer(); });
+
     enhanceDashboard();
   });
 })();
