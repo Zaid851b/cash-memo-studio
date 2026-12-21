@@ -38,7 +38,7 @@
     'memos', 'deletedTombstones', 'pendingSync', 'profile', 'driveMeta',
     'driveToken', 'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta',
     'docMode', 'logo', 'signature', 'customQr', 'modeBranding', 'theme',
-    'termsNote', 'qrLockDefault'
+    'termsNote', 'qrLockDefault', 'partyPricing'
   ];
 
   var GST_STATES = {
@@ -553,6 +553,7 @@
     ok = safeSetItem(firmKey(firmId, 'designCfg'), JSON.stringify(bundle.designCfg || Object.assign({}, DEFAULT_DESIGN))) && ok;
     ok = safeSetItem(firmKey(firmId, 'catalog'), JSON.stringify(bundle.catalog || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'parties'), JSON.stringify(bundle.parties || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'partyPricing'), JSON.stringify(bundle.partyPricing || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'quoteMeta'), JSON.stringify(bundle.quoteMeta || { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' })) && ok;
     ok = safeSetItem(firmKey(firmId, 'docMode'), bundle.docMode || 'cash_memo') && ok;
     if (bundle.logo && isSafeImageDataUrl(bundle.logo)) ok = safeSetItem(firmKey(firmId, 'logo'), bundle.logo) && ok;
@@ -595,6 +596,8 @@
     var catalog = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalog')), {}, firmKey(firmId, 'catalog'));
     if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
     var parties = safeJsonParse(localStorage.getItem(firmKey(firmId, 'parties')), {}, firmKey(firmId, 'parties'));
+    var partyPricing = safeJsonParse(localStorage.getItem(firmKey(firmId, 'partyPricing')), {}, firmKey(firmId, 'partyPricing'));
+    if (!partyPricing || typeof partyPricing !== 'object' || Array.isArray(partyPricing)) partyPricing = {};
     if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
     var deletedTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'deletedTombstones')), {}, firmKey(firmId, 'deletedTombstones'));
     if (!deletedTombstones || typeof deletedTombstones !== 'object' || Array.isArray(deletedTombstones)) deletedTombstones = {};
@@ -619,6 +622,7 @@
       designCfg: designCfg,
       catalog: catalog,
       parties: parties,
+      partyPricing: partyPricing,
       deletedTombstones: deletedTombstones,
       quoteMeta: quoteMeta,
       docMode: docMode,
@@ -766,6 +770,7 @@
     st.designCfg = data.designCfg;
     st.catalog = data.catalog;
     st.parties = data.parties;
+    st.partyPricing = data.partyPricing || {};
     st.deletedTombstones = data.deletedTombstones;
     st.quoteMeta = data.quoteMeta;
     st.docMode = data.docMode;
@@ -807,6 +812,7 @@
       designCfg: initialData.designCfg,
       catalog: initialData.catalog,
       parties: initialData.parties,
+      partyPricing: initialData.partyPricing || {},
       deletedTombstones: initialData.deletedTombstones,
       quoteMeta: initialData.quoteMeta,
       docMode: initialData.docMode,
@@ -896,6 +902,9 @@
     },
     saveParties: function () {
       return safeSetItem(firmKey(this.state.activeFirmId, 'parties'), JSON.stringify(this.state.parties));
+    },
+    savePartyPricing: function () {
+      return safeSetItem(firmKey(this.state.activeFirmId, 'partyPricing'), JSON.stringify(this.state.partyPricing || {}));
     },
     saveLogo: function (dataUrl) {
       var fid = this.state.activeFirmId;
@@ -1166,6 +1175,7 @@
         if (window.CMS.settings && window.CMS.settings.syncForms) window.CMS.settings.syncForms();
         if (window.CMS.designer && window.CMS.designer.applyToSheets) window.CMS.designer.applyToSheets();
         if (window.CMS.catalog && window.CMS.catalog.render) window.CMS.catalog.render();
+        if (window.CMS.partyPricing && window.CMS.partyPricing.render) window.CMS.partyPricing.render();
         if (window.CMS.khata && window.CMS.khata.render) window.CMS.khata.render();
         if (window.CMS.refreshDashboard) window.CMS.refreshDashboard();
         if (window.CMS.editor && window.CMS.editor.onFirmSwitch) window.CMS.editor.onFirmSwitch();
