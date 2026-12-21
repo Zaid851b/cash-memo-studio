@@ -86,7 +86,7 @@
       if (dateTo && ts > dateTo) return false;
       return true;
     });
-    var gstCollected = 0;
+    var salesRevenue = 0, totalDiscounts = 0, gstCollected = 0;
     memos.forEach(function (m) {
       salesRevenue = CMS.round2(salesRevenue + Math.max(0, Number(m.netTotal) || 0));
       totalDiscounts = CMS.round2(totalDiscounts + Math.max(0, Number(m.discountAmount) || 0));
