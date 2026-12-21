@@ -1242,9 +1242,81 @@ body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
 .des-range { width: 100%; accent-color: var(--primary); cursor: pointer; }
 .des-toggles { display: flex; flex-direction: column; gap: 9px; }
 
+/* v37.4 Next-Level SaaS Polish: Glass Topbar, Hero Banner, Active Nav Rail & Designer Tabs */
+.topbar {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+body.theme-dark .topbar {
+  background: rgba(17, 24, 39, 0.84);
+}
+.nav-item {
+  position: relative;
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+.dash-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow-md);
+}
+.dash-hero-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #99f6e4;
+  margin-bottom: 3px;
+}
+.dash-hero-title {
+  color: #ffffff !important;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.dash-hero-sub {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 3px;
+}
+.dash-hero-actions .btn-primary {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0f172a;
+}
+.dash-hero-actions .btn-primary:hover {
+  background: #f0fdfa;
+}
+.des-tabs {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.card {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
 @media (max-width: 960px) {
   .mob-menu-btn { display: inline-flex; }
   .kpi-grid-3 { grid-template-columns: 1fr; }
   .mobile-bottom-nav { grid-template-columns: repeat(5, 1fr); }
   .workspace-container { overflow-x: clip; }
+  .dash-hero { padding: 16px; }
+  .dash-hero-title { font-size: 18px; }
 }

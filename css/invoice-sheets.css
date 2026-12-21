@@ -835,6 +835,30 @@ table.gst-items-table tr.gst-total-bar td {
 .gst-hsn-strip tbody tr:last-child td { border-bottom: 0; }
 .gst-hsn-strip .num { text-align: right; }
 
+/* Row Density & Border Weight Designer Variants */
+.gst-sheet-box.memo-density-compact table.gst-items-table td { padding: 3.5px 5px; }
+.gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-filler-row td { height: 15px; }
+.gst-sheet-box.memo-density-spacious table.gst-items-table td { padding: 8px 7px; }
+.gst-sheet-box.memo-density-spacious table.gst-items-table tr.gst-filler-row td { height: 26px; }
+.invoice-sheet.memo-density-compact .items tbody td { height: 32px; padding: 2px 8px; }
+.invoice-sheet.memo-density-spacious .items tbody td { height: 43px; padding: 6px 10px; }
+
+.gst-sheet-box.memo-border-medium,
+.gst-sheet-box.memo-border-medium .gst-party-meta-grid,
+.gst-sheet-box.memo-border-medium .gst-table-wrap,
+.gst-sheet-box.memo-border-medium .gst-bottom-grid,
+.gst-sheet-box.memo-border-medium .gst-terms-sign-row,
+.gst-sheet-box.memo-border-medium .gst-hsn-strip { border-color: #64748b; }
+
+.gst-sheet-box.memo-border-bold,
+.gst-sheet-box.memo-border-bold .gst-party-meta-grid,
+.gst-sheet-box.memo-border-bold .gst-table-wrap,
+.gst-sheet-box.memo-border-bold .gst-bottom-grid,
+.gst-sheet-box.memo-border-bold .gst-terms-sign-row,
+.gst-sheet-box.memo-border-bold .gst-hsn-strip { border-color: var(--memo-primary, #081b33); border-width: 1.5px; }
+
+.memo-watermark-text { opacity: var(--memo-wm-opacity, 0.045); }
+
 /* ================= 80mm THERMAL POS PAPER ================= */
 .thermal-paper {
   width: 300px; max-width: 100%; margin: 0 auto; background: #ffffff; color: #000000;

@@ -489,8 +489,13 @@
         (gMb.showQr && gstUpiDisplay) ? '<div class="gst-kv-row"><span>UPI ID</span><span>' + CMS.esc(gstUpiDisplay) + '</span></div>' : ''
       ].filter(Boolean).join('');
 
+      var dCfg = CMS.state.designCfg || {};
+      var showHsn = dCfg.showHsnSummary !== false;
+      var showBank = dCfg.showBankDetails !== false;
+      var showTerms = dCfg.showTerms !== false;
+      var showDecl = dCfg.showDeclaration !== false;
       var hsnSummaryHtml = '';
-      if (isLast && calc.activeItems.length > 0 && calc.gstRatePct > 0) {
+      if (isLast && showHsn && calc.activeItems.length > 0 && calc.gstRatePct > 0) {
         var hsnMap = {};
         calc.activeItems.forEach(function (it) {
           var hKey = String(it.hsn || g.defaultHsn || '—').trim() || '—';
@@ -527,12 +532,12 @@
                   '<div class="gst-kv-row"><span>State</span><span>' + CMS.esc(g.supplierState || '—') + '</span></div>' +
                   (supPan ? '<div class="gst-kv-row"><span>PAN</span><span>' + CMS.esc(supPan) + '</span></div>' : '') +
                 '</div>' +
-                '<div class="gst-sub-block"><div class="gst-block-head">Bank &amp; Payment Details</div>' +
+                (showBank ? '<div class="gst-sub-block"><div class="gst-block-head">Bank &amp; Payment Details</div>' +
                   '<div class="' + (qrSrc ? 'gst-bank-qr-split' : '') + '">' +
                     '<div>' + (bankRows || '<div class="gst-kv-row"><span>Details</span><span>Configured in Settings</span></div>') + '</div>' +
                     (qrSrc ? '<div class="gst-pay-qr-mini"><img src="' + qrSrc + '" alt="UPI QR"><div style="font-size:7.5px;font-weight:700;text-align:center;margin-top:2px">Scan to Pay</div></div>' : '') +
                   '</div>' +
-                '</div>' +
+                '</div>' : '') +
                 '<div class="gst-sub-block gst-words-box"><span class="gst-words-label">Amount in Words</span>' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' +
                 '<div class="gst-sub-block" style="display:flex;justify-content:space-between;gap:8px;font-weight:700;color:#334155">' +
                   '<span>Credit Days: ' + CMS.esc(g.creditDays || '0') + '</span>' +
@@ -553,14 +558,14 @@
               '</div>' +
             '</div>' +
             '<div class="gst-terms-sign-row">' +
-              '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (termsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' +
+              (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (termsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
               '<div class="gst-auth-box">' +
                 '<div style="font-weight:800;color:#0f172a">For ' + CMS.esc(supName) + '</div>' +
                 (safeSig ? '<img class="gst-auth-sig-img" src="' + safeSig + '" alt="Signature">' : '<div style="height:34px"></div>') +
                 '<div style="font-weight:700;color:#475569">Authorised Signatory</div>' +
               '</div>' +
             '</div>' +
-            '<div class="gst-cert-bar">Declaration: Certified that the particulars given above are true and correct and represent an actual supply.</div>' +
+            (showDecl ? '<div class="gst-cert-bar">Declaration: Certified that the particulars given above are true and correct and represent an actual supply.</div>' : '') +
           '</div>'
         : '<div class="gst-cert-bar" style="border:1px solid #cbd5e1;border-top:0;padding:8px;background:#f8fafc">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — Page ' + pNum + ' Subtotal: ₹ ' + CMS.money(pageSub) + '</div>';
 
@@ -589,7 +594,7 @@
               '</div>' +
             '</div>' +
             '<div class="gst-doc-badge-col">' +
-              '<div class="gst-doc-title">Tax Invoice</div>' +
+              '<div class="gst-doc-title">' + CMS.esc((dCfg.gstTitleText || 'Tax Invoice').trim() || 'Tax Invoice') + '</div>' +
               '<div class="gst-copy-label">' + CMS.esc(m.copyLabel || 'Original for Recipient') + (totalPages > 1 ? ' • P' + pNum + '/' + totalPages : '') + '</div>' +
               (g.jurisdiction ? '<div class="gst-jurisdiction-note">' + CMS.esc(g.jurisdiction) + '</div>' : '') +
             '</div>' +
@@ -927,11 +932,27 @@
     if (CMS.state.docMode !== 'quotation' && CMS.bearingSuite && CMS.bearingSuite.consumeStockForSale) {
       try { CMS.bearingSuite.consumeStockForSale(memoNo, snap.items, 'SAVE'); } catch (e) {}
     }
+    var savedPartyRates = 0;
+    if (CMS.partyPricing && CMS.partyPricing.saveRatesFromInvoice && (!$('autoSavePartyRates') || $('autoSavePartyRates').checked)) {
+      var pNameVal = ($('clientName').value || '').trim();
+      if (pNameVal) {
+        try {
+          savedPartyRates = CMS.partyPricing.saveRatesFromInvoice({
+            name: pNameVal,
+            location: ($('location').value || '').trim(),
+            mobile: ($('clientMobile').value || '').trim(),
+            gstin: CMS.state.gstBillMeta.buyerGstin || '',
+            state: CMS.state.gstBillMeta.buyerState || '',
+            pan: CMS.state.gstBillMeta.buyerPan || ''
+          }, snap.items);
+        } catch (e) {}
+      }
+    }
     updateEditBanner();
     updateDraftUI();
     CMS.drive.updateSyncBadge('idle');
     if (syncRemote) CMS.drive.pushIfConnected();
-    return true;
+    return { ok: true, savedPartyRates: savedPartyRates };
   }
 
   function saveBillToKhata() {
@@ -947,9 +968,11 @@
       return false;
     }
     var wasEditing = Boolean(CMS.state.isEditingExisting);
-    var ok = captureSnapshot(true);
+    var res = captureSnapshot(true);
+    var ok = Boolean(res && (res === true || res.ok));
     if (ok) {
-      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata');
+      var prCount = (res && res.savedPartyRates) || 0;
+      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata' + (prCount > 0 ? ' • ' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved' : ''));
     }
     return ok;
   }
@@ -1201,6 +1224,13 @@
       $(id).addEventListener('input', function () {
         if (id === 'clientName' && CMS.partyPricing && CMS.partyPricing.updateEditorItemDatalist) {
           CMS.partyPricing.updateEditorItemDatalist();
+          var badge = $('partyRateActiveCount');
+          if (badge && CMS.partyPricing.getPartyByName) {
+            var p = CMS.partyPricing.getPartyByName($('clientName').value);
+            var cnt = (p && p.partyId && CMS.partyPricing.getPartyItems) ? CMS.partyPricing.getPartyItems(p.partyId).length : 0;
+            badge.hidden = cnt === 0;
+            if (cnt > 0) badge.textContent = cnt + ' saved rate' + (cnt === 1 ? '' : 's');
+          }
         }
         renderPreview(true);
       });

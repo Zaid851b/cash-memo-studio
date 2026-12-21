@@ -364,11 +364,15 @@
       rowsHtml = '<tr><td colspan="6" style="text-align:center;padding:24px;" class="muted">No items saved for this party yet. Click <strong>+ Add Item</strong> to add one.</td></tr>';
     } else {
       rowsHtml = items.map(function (it) {
+        var diff = it.globalRate > 0 ? CMS.round2(it.sellingRate - it.globalRate) : 0;
+        var diffTag = it.globalRate > 0 && Math.abs(diff) >= 0.01
+          ? '<div style="font-size:10.5px;color:' + (diff < 0 ? 'var(--success)' : 'var(--warning)') + '">Global ₹' + CMS.money(it.globalRate) + ' (' + (diff > 0 ? '+' : '') + CMS.money(diff) + ')</div>'
+          : (it.globalRate > 0 ? '<div class="muted" style="font-size:10.5px">Same as global</div>' : '');
         return '<tr>' +
           '<td><strong>' + CMS.esc(it.name) + '</strong>' + (it.notes ? '<div class="muted" style="font-size:11px">' + CMS.esc(it.notes) + '</div>' : '') + '</td>' +
           '<td>' + CMS.esc(it.hsn || '—') + '</td>' +
           '<td>' + CMS.esc(it.unit || 'PCS') + '</td>' +
-          '<td style="text-align:right;font-weight:700;">₹' + CMS.money(it.sellingRate) + '</td>' +
+          '<td style="text-align:right;font-weight:700;">₹' + CMS.money(it.sellingRate) + diffTag + '</td>' +
           '<td style="text-align:right;" class="muted">' + (it.updatedAt ? it.updatedAt.slice(0, 10) : '—') + '</td>' +
           '<td style="text-align:right;white-space:nowrap;">' +
             '<button type="button" class="btn btn-sm" data-pp-edit="' + CMS.esc(it.itemId) + '">Edit</button> ' +
@@ -453,6 +457,67 @@
     });
   }
 
+  function saveRatesFromInvoice(partyInfo, items) {
+    if (!partyInfo || !String(partyInfo.name || '').trim() || !Array.isArray(items) || !items.length) return 0;
+    ensureStableIdsAndPricing();
+    var pName = String(partyInfo.name).trim();
+    var pk = normKey(pName);
+    var parties = CMS.state.parties || {};
+    var party = getPartyByName(pName);
+    if (!party) {
+      var gstin = String(partyInfo.gstin || '').trim().toUpperCase();
+      party = {
+        partyId: genId('pty'),
+        name: pName,
+        location: String(partyInfo.location || '').trim(),
+        mobile: String(partyInfo.mobile || '').trim(),
+        gstin: gstin,
+        state: String(partyInfo.state || (CMS.extractStateFromGstin ? CMS.extractStateFromGstin(gstin) : '') || '').trim(),
+        pan: String(partyInfo.pan || (CMS.extractPanFromGstin ? CMS.extractPanFromGstin(gstin) : '') || '').trim()
+      };
+      parties[pk] = party;
+      if (typeof CMS.saveParties === 'function') CMS.saveParties();
+    } else if (!party.partyId) {
+      party.partyId = genId('pty');
+      if (typeof CMS.saveParties === 'function') CMS.saveParties();
+    }
+
+    var savedCount = 0;
+    var catalog = CMS.state.catalog || {};
+    var catChanged = false;
+    items.forEach(function (row) {
+      var desc = String((row && row.description) || '').trim();
+      var rate = Number(row && row.rate);
+      if (!desc || !Number.isFinite(rate) || rate <= 0) return;
+      var ik = normKey(desc);
+      var item = getItemByName(desc);
+      if (!item) {
+        item = {
+          itemId: genId('itm'),
+          name: desc,
+          hsn: String((row && row.hsn) || '').trim(),
+          unit: String((row && row.unit) || 'PCS').trim().toUpperCase(),
+          rate: CMS.round2 ? CMS.round2(rate) : rate
+        };
+        catalog[ik] = item;
+        catChanged = true;
+      } else if (!item.itemId) {
+        item.itemId = genId('itm');
+        catChanged = true;
+      }
+      var existingRate = getRateForPartyItem(party.partyId, item.itemId);
+      var roundedRate = CMS.round2 ? CMS.round2(rate) : Math.round(rate * 100) / 100;
+      if (existingRate === null || Math.abs(existingRate - roundedRate) >= 0.005) {
+        setRate(party.partyId, item.itemId, roundedRate);
+        savedCount++;
+      }
+    });
+    if (catChanged && typeof CMS.saveCatalog === 'function') CMS.saveCatalog();
+    if (CMS.catalog && typeof CMS.catalog.syncDatalists === 'function') CMS.catalog.syncDatalists();
+    updateEditorItemDatalist();
+    return savedCount;
+  }
+
   CMS.partyPricing = {
     ensureStableIdsAndPricing: ensureStableIdsAndPricing,
     getPartyById: getPartyById,
@@ -464,6 +529,7 @@
     setRate: setRate,
     deleteAssociation: deleteAssociation,
     addNewItemForParty: addNewItemForParty,
+    saveRatesFromInvoice: saveRatesFromInvoice,
     applyPartyRatesToCurrentInvoice: applyPartyRatesToCurrentInvoice,
     updateEditorItemDatalist: updateEditorItemDatalist,
     openAddItemModal: openAddItemModal,

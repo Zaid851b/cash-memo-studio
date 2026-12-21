@@ -1,8 +1,8 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v37.3 — PWA SERVICE WORKER (sw.js)
+   CASH MEMO STUDIO v37.4 — PWA SERVICE WORKER (sw.js)
    Static App Shell Cache • Network-First HTML • Bypasses Google OAuth/Drive
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v37.3';
+var CACHE_NAME = 'cms-studio-v37.4';
 var STATIC_ASSETS = [
   './',
   './index.html',
@@ -10,27 +10,27 @@ var STATIC_ASSETS = [
   './logo.svg',
   './privacy.html',
   './terms.html',
-  './css/design-system.css?v=37.3',
-  './css/app-shell.css?v=37.3',
-  './css/invoice-sheets.css?v=37.3',
-  './js/core/store.js?v=37.3',
-  './js/core/license.js?v=37.3',
-  './js/core/drive-sync.js?v=37.3',
-  './js/core/drive-auto-reconnect.js?v=37.3',
-  './js/core/config.js?v=37.3',
-  './js/core/pin-lock.js?v=37.3',
-  './js/billing/designer.js?v=37.3',
-  './js/billing/thermal.js?v=37.3',
-  './js/billing/editor.js?v=37.3',
-  './js/business/khata.js?v=37.3',
-  './js/business/catalog.js?v=37.3',
-  './js/business/party-pricing.js?v=37.3',
-  './js/app/settings.js?v=37.3',
-  './js/app/app.js?v=37.3',
-  './js/app/saas-shell.js?v=37.3',
-  './js/business/bearing-inventory.js?v=37.3',
-  './js/business/accounting.js?v=37.3',
-  './js/app/security-backup.js?v=37.3'
+  './css/design-system.css?v=37.4',
+  './css/app-shell.css?v=37.4',
+  './css/invoice-sheets.css?v=37.4',
+  './js/core/store.js?v=37.4',
+  './js/core/license.js?v=37.4',
+  './js/core/drive-sync.js?v=37.4',
+  './js/core/drive-auto-reconnect.js?v=37.4',
+  './js/core/config.js?v=37.4',
+  './js/core/pin-lock.js?v=37.4',
+  './js/billing/designer.js?v=37.4',
+  './js/billing/thermal.js?v=37.4',
+  './js/billing/editor.js?v=37.4',
+  './js/business/khata.js?v=37.4',
+  './js/business/catalog.js?v=37.4',
+  './js/business/party-pricing.js?v=37.4',
+  './js/app/settings.js?v=37.4',
+  './js/app/app.js?v=37.4',
+  './js/app/saas-shell.js?v=37.4',
+  './js/business/bearing-inventory.js?v=37.4',
+  './js/business/accounting.js?v=37.4',
+  './js/app/security-backup.js?v=37.4'
 ];
 
 self.addEventListener('install', function (event) {

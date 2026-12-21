@@ -95,6 +95,12 @@
     var kpiGrid = $('dashKpiGrid');
     var dashGrid = document.querySelector('#viewDashboard .dash-grid');
     if (!kpiGrid || !dashGrid) return;
+    var hr = new Date().getHours();
+    var greet = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
+    var firmName = (CMS.state.profile && CMS.state.profile.shopName && CMS.state.profile.shopName !== 'YOUR SHOP NAME')
+      ? CMS.state.profile.shopName : 'Cash Memo Studio';
+    if ($('dashHeroGreeting')) $('dashHeroGreeting').textContent = greet + ', ' + firmName;
+    if ($('dashHeroFirm')) $('dashHeroFirm').textContent = CMS.today() + ' • Active Workspace';
     var memos = Object.values(CMS.state.memos || {}).filter(function (m) { return m && m.memoNo && CMS.getDocType(m) !== 'quotation'; });
     var todayStr = CMS.today();
     var todaySales = 0, monthSales = 0, due = 0;
@@ -175,6 +181,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
+    if ($('dashHeroNewBillBtn')) $('dashHeroNewBillBtn').addEventListener('click', function () { CMS.editor.startNewBill(); });
     if ($('qCreateNewBtn')) $('qCreateNewBtn').addEventListener('click', function () { CMS.editor.startNewBill('quotation'); });
     if ($('custOpenCatalogBtn')) $('custOpenCatalogBtn').addEventListener('click', function () { CMS.switchView('catalog'); });
     if ($('invOpenCatalogBtn')) $('invOpenCatalogBtn').addEventListener('click', function () { CMS.switchView('catalog'); });

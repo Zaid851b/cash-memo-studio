@@ -102,12 +102,13 @@
       if (!newName) { CMS.showToast('Item name required', 'error'); return; }
       var newKey = newName.toUpperCase();
       if (newKey !== key) delete CMS.state.catalog[key];
-      CMS.state.catalog[newKey] = {
+      CMS.state.catalog[newKey] = Object.assign({}, it, {
+        itemId: it.itemId || ('itm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: newName,
         rate: Math.max(0, Number($('edCatRate').value) || 0),
         hsn: $('edCatHsn').value.trim(),
         unit: ($('edCatUnit').value.trim() || 'PCS').toUpperCase()
-      };
+      });
       CMS.saveCatalog();
       CMS.closeModal('genericModal');
       render();
@@ -135,14 +136,15 @@
       }
       var newKey = newName.toUpperCase();
       if (newKey !== key) delete CMS.state.parties[key];
-      CMS.state.parties[newKey] = {
+      CMS.state.parties[newKey] = Object.assign({}, p, {
+        partyId: p.partyId || ('pty_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: newName,
         mobile: $('edPartyMobile').value.trim(),
         location: $('edPartyLocation').value.trim(),
         gstin: gstin,
         state: CMS.extractStateFromGstin(gstin) || p.state || '',
         pan: CMS.extractPanFromGstin(gstin) || p.pan || ''
-      };
+      });
       CMS.saveParties();
       CMS.closeModal('genericModal');
       render();
@@ -297,7 +299,11 @@
     $('catSaveNewBtn').addEventListener('click', function () {
       var name = $('catAddName').value.trim(), rate = Math.max(0, Number($('catAddRate').value) || 0);
       if (!name) { CMS.showToast('Enter an item name', 'error'); return; }
-      CMS.state.catalog[name.toUpperCase()] = { name: name, hsn: $('catAddHsn').value.trim(), unit: ($('catAddUnit').value.trim() || 'PCS').toUpperCase(), rate: rate };
+      var prevCat = CMS.state.catalog[name.toUpperCase()] || {};
+      CMS.state.catalog[name.toUpperCase()] = Object.assign({}, prevCat, {
+        itemId: prevCat.itemId || ('itm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
+        name: name, hsn: $('catAddHsn').value.trim(), unit: ($('catAddUnit').value.trim() || 'PCS').toUpperCase(), rate: rate
+      });
       CMS.saveCatalog();
       $('catAddName').value = ''; $('catAddRate').value = '';
       render(); CMS.showToast('Saved to catalog');
@@ -309,7 +315,11 @@
       if (gstin && !CMS.isValidGstin(gstin)) {
         CMS.showToast('GSTIN format looks invalid (15 characters expected)', 'error');
       }
-      CMS.state.parties[name.toUpperCase()] = { name: name, mobile: $('partyAddMobile').value.trim(), location: $('partyAddLocation').value.trim(), gstin: gstin, state: CMS.extractStateFromGstin(gstin), pan: CMS.extractPanFromGstin(gstin) };
+      var prevP = CMS.state.parties[name.toUpperCase()] || {};
+      CMS.state.parties[name.toUpperCase()] = Object.assign({}, prevP, {
+        partyId: prevP.partyId || ('pty_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
+        name: name, mobile: $('partyAddMobile').value.trim(), location: $('partyAddLocation').value.trim(), gstin: gstin, state: CMS.extractStateFromGstin(gstin), pan: CMS.extractPanFromGstin(gstin)
+      });
       CMS.saveParties();
       $('partyAddName').value = ''; $('partyAddMobile').value = ''; $('partyAddLocation').value = ''; $('partyAddGstin').value = '';
       render(); CMS.showToast('Party saved');

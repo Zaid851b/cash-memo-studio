@@ -237,7 +237,15 @@
     headerAlign: 'center',
     fontFamily: 'modern',
     fontScale: '1',
+    rowDensity: 'normal',
+    borderStyle: 'subtle',
+    gstTitleText: 'Tax Invoice',
     watermarkText: '',
+    watermarkOpacity: '0.045',
+    showHsnSummary: true,
+    showBankDetails: true,
+    showTerms: true,
+    showDeclaration: true,
     showQr: true,
     showSig: true,
     showSub: true
@@ -809,7 +817,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.22.01-V37.3-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.22.02-V37.4-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,

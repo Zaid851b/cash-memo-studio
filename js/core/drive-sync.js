@@ -454,7 +454,17 @@
           CMS.saveParties();
         }
         if (remoteBundle.partyPricing && typeof remoteBundle.partyPricing === 'object' && !Array.isArray(remoteBundle.partyPricing)) {
-          CMS.state.partyPricing = Object.assign({}, remoteBundle.partyPricing, CMS.state.partyPricing || {});
+          var mergedPP = Object.assign({}, CMS.state.partyPricing || {});
+          Object.keys(remoteBundle.partyPricing).forEach(function (pk) {
+            if (pk === '__proto__' || pk === 'constructor' || pk === 'prototype') return;
+            var rem = remoteBundle.partyPricing[pk];
+            if (!rem || typeof rem !== 'object') return;
+            var loc = mergedPP[pk];
+            if (!loc || parseTs(rem.updatedAt) > parseTs(loc.updatedAt)) {
+              mergedPP[pk] = rem;
+            }
+          });
+          CMS.state.partyPricing = mergedPP;
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
         if ((remoteBundle.theme === 'dark' || remoteBundle.theme === 'light') && !CMS.state.theme) {
@@ -481,7 +491,7 @@
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
     var sid = CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
-    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sid) + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:B2')
+    return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sid) + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2')
       .then(function (res) {
         if (fid !== CMS.state.activeFirmId) return false;
         if (!res || !Array.isArray(res.valueRanges)) return false;
@@ -490,11 +500,20 @@
         var setRows = (res.valueRanges[1] && res.valueRanges[1].values) || [];
         var remoteProfile = null;
         var remoteBundle = null;
+        var remotePartyPricing = null;
         if (setRows.length && setRows[0][0]) {
           try { remoteProfile = JSON.parse(setRows[0][0]); } catch (e) {}
         }
         if (setRows.length && setRows[0][1]) {
           try { remoteBundle = JSON.parse(setRows[0][1]); } catch (e) {}
+        }
+        if (setRows.length && setRows[0][2]) {
+          try { remotePartyPricing = JSON.parse(setRows[0][2]); } catch (e) {}
+        }
+        if (remotePartyPricing && typeof remotePartyPricing === 'object' && !Array.isArray(remotePartyPricing)) {
+          remoteBundle = Object.assign({}, remoteBundle || {}, {
+            partyPricing: Object.assign({}, (remoteBundle && remoteBundle.partyPricing) || {}, remotePartyPricing)
+          });
         }
         // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
         // preserve BOTH! Save local offline data as a separate Profile (adding "(1)" if same name),
@@ -588,13 +607,14 @@
       }
       return true;
     }).then(function () {
+      var ppJson = JSON.stringify(CMS.state.partyPricing || {});
+      if (ppJson.length > 48000) ppJson = '{}';
       var firmBundle = {
         firmId: fid,
         gstCfg: CMS.state.gstCfg || {},
         designCfg: CMS.state.designCfg || {},
         catalog: CMS.state.catalog || {},
         parties: CMS.state.parties || {},
-        partyPricing: CMS.state.partyPricing || {},
         theme: CMS.state.theme || 'light',
         termsNote: CMS.state.termsNote || '',
         quoteMeta: CMS.state.quoteMeta || {},
@@ -602,18 +622,14 @@
         updatedAt: new Date().toISOString()
       };
       var bundleJson = JSON.stringify(firmBundle);
-      // Google Sheets caps a single cell at 50,000 characters
+      // Google Sheets caps a single cell at 50,000 characters; partyPricing has its own dedicated Settings!C2 cell
       if (bundleJson.length > 48000) {
-        firmBundle = Object.assign({}, firmBundle, { partyPricing: undefined, _truncated: true });
-        bundleJson = JSON.stringify(firmBundle);
-        if (bundleJson.length > 48000) {
-          CMS.showToast('Firm settings bundle too large for Google Sheet cell (use JSON Backup).', 'error');
-          return Promise.resolve(false);
-        }
+        CMS.showToast('Firm settings bundle too large for Google Sheet cell (use JSON Backup).', 'error');
+        return Promise.resolve(false);
       }
       return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
-        body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, bundleJson]] })
+        body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON', 'PartyPricingJSON'], [profileJson, bundleJson, ppJson]] })
       });
     }).then(function () {
       cloudRowCountByFirm[fid] = rows.length;

@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/design-system.css?v=37.3">
-<link rel="stylesheet" href="./css/app-shell.css?v=37.3">
-<link rel="stylesheet" href="./css/invoice-sheets.css?v=37.3">
+<link rel="stylesheet" href="./css/design-system.css?v=37.4">
+<link rel="stylesheet" href="./css/app-shell.css?v=37.4">
+<link rel="stylesheet" href="./css/invoice-sheets.css?v=37.4">
 </head>
 <body class="mob-editor-edit">
 
@@ -138,6 +138,16 @@
     <div class="workspace-container">
       <!-- ================= VIEW 1: DASHBOARD ================= -->
       <section class="view-section" id="viewDashboard" hidden>
+        <div class="dash-hero">
+          <div>
+            <div class="dash-hero-kicker" id="dashHeroFirm">Workspace Overview</div>
+            <h2 class="dash-hero-title" id="dashHeroGreeting">Welcome back</h2>
+            <div class="dash-hero-sub">Real-time sales, GST billing, Khata receivables &amp; inventory status</div>
+          </div>
+          <div class="dash-hero-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="dashHeroNewBillBtn">+ New Bill</button>
+          </div>
+        </div>
         <div class="kpi-grid" id="dashKpiGrid"></div>
         <div class="dash-grid">
           <div class="card">
@@ -351,6 +361,14 @@
                   <span class="qr-lock-rs">₹</span>
                   <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Auto" aria-label="QR Amount Override">
                 </div>
+              </div>
+
+              <div class="qr-lock-mini" id="autoSavePartyRatesRow" style="margin-top:-4px">
+                <label class="check-label qr-lock-toggle" title="Automatically remembers item rates for this party on save without affecting global catalog rates">
+                  <input id="autoSavePartyRates" type="checkbox" checked>
+                  <span>Remember item rates for this party</span>
+                </label>
+                <span class="badge badge-primary" style="font-size:10px" id="partyRateActiveCount" hidden>0 saved</span>
               </div>
 
               <div class="totals-summary-box" id="editorTotalsSummary"></div>
@@ -911,7 +929,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v37.3-PRO</span>
+            <span>Build: CMS-v37.4-PRO</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -1100,24 +1118,24 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=37.3"></script>
-<script src="./js/core/license.js?v=37.3"></script>
-<script src="./js/core/drive-sync.js?v=37.3"></script>
-<script src="./js/core/drive-auto-reconnect.js?v=37.3"></script>
-<script src="./js/core/config.js?v=37.3"></script>
-<script src="./js/core/pin-lock.js?v=37.3"></script>
-<script src="./js/billing/designer.js?v=37.3"></script>
-<script src="./js/billing/thermal.js?v=37.3"></script>
-<script src="./js/billing/editor.js?v=37.3"></script>
-<script src="./js/business/khata.js?v=37.3"></script>
-<script src="./js/business/catalog.js?v=37.3"></script>
-<script src="./js/business/party-pricing.js?v=37.3"></script>
-<script src="./js/app/settings.js?v=37.3"></script>
-<script src="./js/app/app.js?v=37.3"></script>
-<script src="./js/app/saas-shell.js?v=37.3"></script>
-<script src="./js/business/bearing-inventory.js?v=37.3"></script>
-<script src="./js/business/accounting.js?v=37.3"></script>
-<script src="./js/app/security-backup.js?v=37.3"></script>
+<script src="./js/core/store.js?v=37.4"></script>
+<script src="./js/core/license.js?v=37.4"></script>
+<script src="./js/core/drive-sync.js?v=37.4"></script>
+<script src="./js/core/drive-auto-reconnect.js?v=37.4"></script>
+<script src="./js/core/config.js?v=37.4"></script>
+<script src="./js/core/pin-lock.js?v=37.4"></script>
+<script src="./js/billing/designer.js?v=37.4"></script>
+<script src="./js/billing/thermal.js?v=37.4"></script>
+<script src="./js/billing/editor.js?v=37.4"></script>
+<script src="./js/business/khata.js?v=37.4"></script>
+<script src="./js/business/catalog.js?v=37.4"></script>
+<script src="./js/business/party-pricing.js?v=37.4"></script>
+<script src="./js/app/settings.js?v=37.4"></script>
+<script src="./js/app/app.js?v=37.4"></script>
+<script src="./js/app/saas-shell.js?v=37.4"></script>
+<script src="./js/business/bearing-inventory.js?v=37.4"></script>
+<script src="./js/business/accounting.js?v=37.4"></script>
+<script src="./js/app/security-backup.js?v=37.4"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">
