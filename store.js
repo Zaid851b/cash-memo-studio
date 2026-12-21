@@ -38,8 +38,21 @@
     'memos', 'deletedTombstones', 'pendingSync', 'profile', 'driveMeta',
     'driveToken', 'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta',
     'docMode', 'logo', 'signature', 'customQr', 'modeBranding', 'theme',
-    'termsNote', 'qrLockDefault', 'partyPricing'
+    'termsNote', 'qrLockDefault', 'partyPricing',
+    'bearing_items_v1', 'suppliers_v1', 'purchases_v1', 'expenses_v1',
+    'stock_history_v1', 'applied_tx_ids_v1',
+    'acct_journal_v1', 'sales_returns_v1', 'payment_receipts_v1'
   ];
+
+  function sanitizePlainMap(obj) {
+    var out = {};
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+    Object.keys(obj).forEach(function (k) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      out[k] = obj[k];
+    });
+    return out;
+  }
 
   var GST_STATES = {
     '01': '01 - Jammu & Kashmir', '02': '02 - Himachal Pradesh', '03': '03 - Punjab',
@@ -796,7 +809,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.18.03-V36.3-MULTIFIRM',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.21.01-V37.2-STABLE',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -989,11 +1002,14 @@
           designCfg: Object.assign({}, st.designCfg || DEFAULT_DESIGN),
           catalog: Object.assign({}, st.catalog || {}),
           parties: Object.assign({}, st.parties || {}),
+          partyPricing: Object.assign({}, st.partyPricing || {}),
           quoteMeta: Object.assign({}, st.quoteMeta || {}),
           docMode: st.docMode || 'cash_memo',
           logo: st.logo || '',
           signature: st.signature || '',
           customQr: st.customQr || '',
+          modeBranding: st.modeBranding || null,
+          theme: st.theme || 'light',
           termsNote: st.termsNote || '',
           qrLockDefault: Boolean(st.qrLockDefault)
         };
@@ -1147,8 +1163,11 @@
         }
         var idx = registry.firms.findIndex(function (f) { return f.firmId === firmId; });
         if (idx === -1) return false;
-        // Remove all firm-scoped keys
+        // Remove all firm-scoped keys (including v37 backup history / auto snapshot)
         FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(firmId, mod)); });
+        safeRemoveItem('cms_backup_history_v37_' + firmId);
+        safeRemoveItem('cms_auto_backup_v37_' + firmId);
+        try { sessionStorage.removeItem('cms_draft_v36_1_' + firmId); } catch (e) {}
         registry.firms.splice(idx, 1);
         if (registry.defaultFirmId === firmId) registry.defaultFirmId = registry.firms[0].firmId;
         var needSwitch = window.CMS.state.activeFirmId === firmId;
@@ -1194,6 +1213,7 @@
           qrLockDefault: window.CMS.state.qrLockDefault,
           catalog: window.CMS.state.catalog,
           parties: window.CMS.state.parties,
+          partyPricing: window.CMS.state.partyPricing || {},
           logo: window.CMS.state.logo,
           customQr: window.CMS.state.customQr,
           signature: window.CMS.state.signature,
@@ -1213,7 +1233,8 @@
           recordCounts: {
             memos: Object.keys(bundle.memos || {}).length,
             parties: Object.keys(bundle.parties || {}).length,
-            catalog: Object.keys(bundle.catalog || {}).length
+            catalog: Object.keys(bundle.catalog || {}).length,
+            partyPricing: Object.keys(bundle.partyPricing || {}).length
           },
           profile: bundle.profile,
           gstCfg: bundle.gstCfg,
@@ -1224,6 +1245,7 @@
           qrLockDefault: bundle.qrLockDefault,
           catalog: bundle.catalog,
           parties: bundle.parties,
+          partyPricing: bundle.partyPricing || {},
           logo: bundle.logo,
           customQr: bundle.customQr,
           signature: bundle.signature,
@@ -1306,11 +1328,14 @@
           gstCfg: parsed.gstCfg && typeof parsed.gstCfg === 'object' ? Object.assign({}, existing.gstCfg, parsed.gstCfg) : existing.gstCfg,
           designCfg: parsed.designCfg && typeof parsed.designCfg === 'object' ? Object.assign({}, existing.designCfg, parsed.designCfg) : existing.designCfg,
           catalog: parsed.catalog && typeof parsed.catalog === 'object' && !Array.isArray(parsed.catalog)
-            ? Object.assign(opts.replaceExisting ? {} : existing.catalog, parsed.catalog)
+            ? Object.assign(opts.replaceExisting ? {} : existing.catalog, sanitizePlainMap(parsed.catalog))
             : existing.catalog,
           parties: parsed.parties && typeof parsed.parties === 'object' && !Array.isArray(parsed.parties)
-            ? Object.assign(opts.replaceExisting ? {} : existing.parties, parsed.parties)
+            ? Object.assign(opts.replaceExisting ? {} : existing.parties, sanitizePlainMap(parsed.parties))
             : existing.parties,
+          partyPricing: parsed.partyPricing && typeof parsed.partyPricing === 'object' && !Array.isArray(parsed.partyPricing)
+            ? Object.assign(opts.replaceExisting ? {} : (existing.partyPricing || {}), sanitizePlainMap(parsed.partyPricing))
+            : (existing.partyPricing || {}),
           quoteMeta: parsed.quoteMeta && typeof parsed.quoteMeta === 'object' ? Object.assign({}, existing.quoteMeta, parsed.quoteMeta) : existing.quoteMeta,
           docMode: parsed.docMode || existing.docMode,
           logo: (parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo,
@@ -1331,6 +1356,8 @@
       wipeAllFirmsData: function () {
         registry.firms.forEach(function (f) {
           FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(f.firmId, mod)); });
+          safeRemoveItem('cms_backup_history_v37_' + f.firmId);
+          safeRemoveItem('cms_auto_backup_v37_' + f.firmId);
         });
         Object.values(KEYS).forEach(function (k) { safeRemoveItem(k); });
       }

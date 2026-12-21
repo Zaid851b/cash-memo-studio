@@ -822,25 +822,27 @@
   });
 
   function getCloudMeta() {
-    var prefs = loadPrefs();
+    var prefs = getPrefs();
     return {
-      enabled: Boolean(prefs.enabled),
+      enabled: Boolean(serverEnabled === true || prefs.lastKnownEnabled),
       autoLockMinutes: Number(prefs.autoLockMinutes || 10),
-      accountEmail: String(prefs.accountEmail || '').toLowerCase(),
-      updatedAt: prefs.updatedAt || ''
+      accountEmail: String(verifiedEmailMasked || '').toLowerCase(),
+      updatedAt: new Date().toISOString()
     };
   }
 
-  function applyCloudMeta(meta, connectedEmail) {
+  function applyCloudMeta(meta) {
     if (!meta || typeof meta !== 'object') return;
-    var prefs = loadPrefs();
-    var email = String(connectedEmail || meta.accountEmail || prefs.accountEmail || '').toLowerCase();
-    if (meta.enabled) {
-      prefs.enabled = true;
-      if (email) prefs.accountEmail = email;
-      if (meta.autoLockMinutes) prefs.autoLockMinutes = Number(meta.autoLockMinutes) || 10;
-      prefs.updatedAt = meta.updatedAt || new Date().toISOString();
-      savePrefs(prefs);
+    var patch = {};
+    if (typeof meta.enabled === 'boolean' && meta.enabled) {
+      patch.lastKnownEnabled = true;
+    }
+    if (meta.autoLockMinutes) {
+      var mins = Number(meta.autoLockMinutes);
+      if (mins >= 1) patch.autoLockMinutes = mins;
+    }
+    if (Object.keys(patch).length) {
+      savePrefs(patch);
       refreshSettingsUI();
     }
   }
@@ -851,6 +853,8 @@
     onAuthReady: onAuthReady,
     onAuthSignedOut: onAuthSignedOut,
     refreshUI: refreshSettingsUI,
+    getCloudMeta: getCloudMeta,
+    applyCloudMeta: applyCloudMeta,
     isLocked: function () { return lockState !== 'unlocked'; },
     getState: function () { return lockState; }
   };

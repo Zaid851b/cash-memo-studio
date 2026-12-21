@@ -146,9 +146,15 @@
       var desc = String((it && it.description) || '').trim().toUpperCase();
       var reqQty = Math.max(0, Number(it && it.qty) || 0);
       if (!desc || reqQty <= 0) return;
-      var matchKey = Object.keys(bearings).find(function (k) {
+      var exactKey = Object.keys(bearings).find(function (k) {
         var b = bearings[k];
-        return k === desc || b.partNo === desc || (b.brand + ' ' + b.partNo) === desc || desc.indexOf(b.partNo) !== -1;
+        return k === desc || b.partNo === desc || (b.brand + ' ' + b.partNo) === desc;
+      });
+      var matchKey = exactKey || Object.keys(bearings).find(function (k) {
+        var b = bearings[k];
+        if (!b.partNo || b.partNo.length < 3) return false;
+        var escPart = b.partNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp('(^|\\s|[^A-Z0-9])' + escPart + '($|\\s|[^A-Z0-9])', 'i').test(desc);
       });
       if (!matchKey) return;
       var b = bearings[matchKey];
@@ -329,8 +335,7 @@
     list.forEach(function (b) {
       lines.push([b.brand, b.partNo, b.type, b.series, b.bore, b.od, b.width, b.cageType, b.material, b.condition, b.hsn, b.gstRate, b.sellingPrice, b.qty, b.rackLocation, JSON.stringify(b.lots || [])].map(CMS.sanitizeCsvCell));
     });
-    var blob = new Blob(['﻿' + lines.map(function (r) { return r.join(','); }).join('
-')], { type: 'text/csv;charset=utf-8;' });
+    var blob = new Blob(['\ufeff' + lines.map(function (r) { return r.join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = 'Bearing_Inventory_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
@@ -484,11 +489,21 @@
     }
     panel.querySelectorAll('.sup-pay').forEach(function (b) {
       b.addEventListener('click', function () {
-        var amt = prompt('Enter payment amount (₹):');
-        if (!amt || Number(amt) <= 0) return;
-        recordSupplierPayment(b.dataset.k, Number(amt));
-        CMS.showToast('Supplier payment recorded');
-        renderSuppliersSection();
+        var sup = ledger.getSuppliers()[b.dataset.k];
+        if (!sup) return;
+        var body = '<div class="field" style="margin-bottom:10px"><label>Supplier</label><input type="text" value="' + CMS.esc(sup.name) + '" disabled></div>' +
+          '<div class="field"><label>Payment Amount (₹) — Outstanding: ₹' + CMS.money(sup.outstanding) + '</label><input id="supPayAmtInp" type="number" min="0.01" step="0.01" value="' + CMS.esc(sup.outstanding > 0 ? sup.outstanding : '') + '" placeholder="Enter amount"></div>';
+        var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+          '<button type="button" class="btn btn-primary" id="supPayConfirmBtn">Record Payment</button>';
+        CMS.openGenericModal('Record Supplier Payment', body, foot, 'modal-sm');
+        $('supPayConfirmBtn').addEventListener('click', function () {
+          var amt = Number(($('supPayAmtInp') && $('supPayAmtInp').value) || 0);
+          if (!Number.isFinite(amt) || amt <= 0) { CMS.showToast('Enter a valid positive amount', 'error'); return; }
+          recordSupplierPayment(b.dataset.k, amt);
+          CMS.closeModal('genericModal');
+          CMS.showToast('Supplier payment recorded');
+          renderSuppliersSection();
+        });
       });
     });
   }
@@ -605,28 +620,31 @@
     var cmdInp = $('cmdSearchInput');
     if (cmdInp) {
       cmdInp.addEventListener('input', function () {
-        var hits = globalSearch(cmdInp.value);
-        if (!hits.length) return;
+        var hits = globalSearch(cmdInp.value).filter(function (h) { return h.type !== 'Invoice' && h.type !== 'Quotation'; });
         var host = $('cmdResultsHost');
         if (!host) return;
+        var prev = document.getElementById('cmdGlobalSuiteResults');
+        if (prev) prev.remove();
+        if (!hits.length) return;
         var sec = document.createElement('div');
-        sec.innerHTML = '<div class="cmd-group">Global Matches (Bearings, Suppliers, Purchases)</div>' +
-          hits.slice(0, 8).map(function (h) {
-            return '<div class="cmd-row"><span><strong>' + CMS.esc(h.type) + ':</strong> ' + CMS.esc(h.title) + '</span><small class="muted">' + CMS.esc(h.sub) + '</small></div>';
+        sec.id = 'cmdGlobalSuiteResults';
+        sec.innerHTML = '<div class="cmd-group">Bearings, Customers, Suppliers &amp; Purchases</div>' +
+          hits.slice(0, 8).map(function (h, i) {
+            return '<div class="cmd-row" data-gidx="' + i + '"><span><strong>' + CMS.esc(h.type) + ':</strong> ' + CMS.esc(h.title) + '</span><small class="muted">' + CMS.esc(h.sub) + '</small></div>';
           }).join('');
         host.appendChild(sec);
+        sec.querySelectorAll('[data-gidx]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var hit = hits[Number(el.dataset.gidx)];
+            if (!hit) return;
+            CMS.closeModal('cmdPaletteModal');
+            if (hit.type === 'Bearing') CMS.switchView('inventory');
+            else if (hit.type === 'Customer') CMS.switchView('customers');
+            else if (hit.type === 'Supplier') CMS.switchView('suppliers');
+            else if (hit.type === 'Purchase') CMS.switchView('purchases');
+          });
+        });
       });
-    }
-    // Hook FIFO stock consumption when saving memo
-    if (CMS.editor && CMS.editor.captureSnapshot) {
-      var origCap = CMS.editor.captureSnapshot;
-      CMS.editor.captureSnapshot = function (syncRemote) {
-        var ok = origCap(syncRemote);
-        if (ok && CMS.state.docMode !== 'quotation' && CMS.state.activeSavedKey) {
-          consumeStockForSale(CMS.state.activeSavedKey, CMS.state.items, 'SAVE');
-        }
-        return ok;
-      };
     }
   });
 

@@ -29,12 +29,13 @@
       var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
       var raw = localStorage.getItem(tokenStorageKey(fid)) ||
         sessionStorage.getItem('cashMemoStudio_DriveSession_' + fid) ||
-        localStorage.getItem(CMS.KEYS.DRIVE_TOKEN);
+        (fid === 'firm_default_01' ? localStorage.getItem(CMS.KEYS.DRIVE_TOKEN) : '');
       if (raw) {
         var obj = JSON.parse(raw);
         if (obj && obj.token) {
           var dm = CMS.state && CMS.state.driveMeta;
-          // If this firm has a bound email, ensure fallback global token belongs to the same email (if recorded)
+          // Prevent cross-firm token reuse if token is bound to another firm or email
+          if (obj.firmId && obj.firmId !== fid) return null;
           if (obj.email && dm && dm.connectedEmail && obj.email.toLowerCase() !== dm.connectedEmail.toLowerCase()) {
             return null;
           }
@@ -452,6 +453,16 @@
           CMS.state.parties = Object.assign({}, remoteBundle.parties, CMS.state.parties);
           CMS.saveParties();
         }
+        if (remoteBundle.partyPricing && typeof remoteBundle.partyPricing === 'object' && !Array.isArray(remoteBundle.partyPricing)) {
+          CMS.state.partyPricing = Object.assign({}, remoteBundle.partyPricing, CMS.state.partyPricing || {});
+          if (CMS.savePartyPricing) CMS.savePartyPricing();
+        }
+        if ((remoteBundle.theme === 'dark' || remoteBundle.theme === 'light') && !CMS.state.theme) {
+          if (CMS.saveTheme) CMS.saveTheme(remoteBundle.theme);
+        }
+        if (remoteBundle.pinLockMeta && CMS.pinLock && CMS.pinLock.applyCloudMeta) {
+          CMS.pinLock.applyCloudMeta(remoteBundle.pinLockMeta);
+        }
         if (typeof remoteBundle.termsNote === 'string' && !CMS.state.termsNote && remoteBundle.termsNote) {
           CMS.state.termsNote = remoteBundle.termsNote;
           CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), remoteBundle.termsNote);
@@ -583,12 +594,23 @@
         designCfg: CMS.state.designCfg || {},
         catalog: CMS.state.catalog || {},
         parties: CMS.state.parties || {},
+        partyPricing: CMS.state.partyPricing || {},
+        theme: CMS.state.theme || 'light',
         termsNote: CMS.state.termsNote || '',
         quoteMeta: CMS.state.quoteMeta || {},
         pinLockMeta: (CMS.pinLock && CMS.pinLock.getCloudMeta) ? CMS.pinLock.getCloudMeta() : null,
         updatedAt: new Date().toISOString()
       };
       var bundleJson = JSON.stringify(firmBundle);
+      // Google Sheets caps a single cell at 50,000 characters
+      if (bundleJson.length > 48000) {
+        firmBundle = Object.assign({}, firmBundle, { partyPricing: undefined, _truncated: true });
+        bundleJson = JSON.stringify(firmBundle);
+        if (bundleJson.length > 48000) {
+          CMS.showToast('Firm settings bundle too large for Google Sheet cell (use JSON Backup).', 'error');
+          return Promise.resolve(false);
+        }
+      }
       return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
         body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, bundleJson]] })
@@ -625,7 +647,7 @@
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
-        if (CMS.license && CMS.license.renderStatus) CMS.license.renderStatus();
+        if (CMS.license && CMS.license.refreshUI) CMS.license.refreshUI();
         }
         return true;
       })

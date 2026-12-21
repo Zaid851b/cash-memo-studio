@@ -378,6 +378,11 @@
       }).join('');
     }
 
+    var prevSrch = $('ppSearchInput');
+    var restoreSearchFocus = prevSrch && document.activeElement === prevSrch;
+    var caretStart = restoreSearchFocus ? prevSrch.selectionStart : null;
+    var caretEnd = restoreSearchFocus ? prevSrch.selectionEnd : null;
+
     container.innerHTML =
       '<div class="card" style="padding:16px;">' +
         '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px;">' +
@@ -399,10 +404,16 @@
       renderPanel(containerId);
     });
     var srch = $('ppSearchInput');
-    if (srch) srch.addEventListener('input', function () {
-      container.dataset.searchQuery = srch.value;
-      renderPanel(containerId);
-    });
+    if (srch) {
+      if (restoreSearchFocus) {
+        srch.focus();
+        try { if (caretStart !== null && caretEnd !== null) srch.setSelectionRange(caretStart, caretEnd); } catch (e) {}
+      }
+      srch.addEventListener('input', function () {
+        container.dataset.searchQuery = srch.value;
+        renderPanel(containerId);
+      });
+    }
     var addBtn = $('ppAddNewBtn');
     if (addBtn) addBtn.addEventListener('click', function () {
       openAddItemModal(selectedPartyId, function () { renderPanel(containerId); });
@@ -459,9 +470,13 @@
     render: renderPanel
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', ensureStableIdsAndPricing);
-  } else {
+  function bootPartyPricing() {
     ensureStableIdsAndPricing();
+    if ($('partyPricingPanel')) renderPanel('partyPricingPanel');
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootPartyPricing);
+  } else {
+    bootPartyPricing();
   }
 })();

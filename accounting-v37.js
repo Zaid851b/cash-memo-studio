@@ -86,19 +86,45 @@
       if (dateTo && ts > dateTo) return false;
       return true;
     });
-    var salesRevenue = 0, totalDiscounts = 0, gstCollected = 0;
+    var gstCollected = 0;
     memos.forEach(function (m) {
       salesRevenue = CMS.round2(salesRevenue + Math.max(0, Number(m.netTotal) || 0));
       totalDiscounts = CMS.round2(totalDiscounts + Math.max(0, Number(m.discountAmount) || 0));
+      if (CMS.getDocType(m) === 'gst') {
+        var gd = m.gstDetails || {};
+        if (gd.totalGstAmount != null) {
+          gstCollected = CMS.round2(gstCollected + Math.max(0, Number(gd.totalGstAmount) || 0));
+        } else {
+          var rate = Math.max(0, Number(gd.gstRate != null ? gd.gstRate : ((gd.gstBillMeta && gd.gstBillMeta.gstRate) || 0)) || 0);
+          var sub = (m.items || []).reduce(function (s, it) {
+            return s + Math.max(0, Number(it && it.qty) || 0) * Math.max(0, Number(it && it.rate) || 0);
+          }, 0);
+          var taxable = Math.max(0, sub + Math.max(0, Number(m.freightCharge) || 0) - Math.max(0, Number(m.discountAmount) || 0));
+          gstCollected = CMS.round2(gstCollected + CMS.round2(taxable * rate / 100));
+        }
+      }
     });
-    var salesReturns = getSalesReturns().reduce(function (s, r) { return CMS.round2(s + (Number(r.amount) || 0)); }, 0);
+    function inDateRange(dateStr, fallbackIso) {
+      if (!dateFrom && !dateTo) return true;
+      var ts = CMS.parseMemoDate(dateStr, fallbackIso);
+      if (dateFrom && ts < dateFrom) return false;
+      if (dateTo && ts > dateTo) return false;
+      return true;
+    }
+    var salesReturns = getSalesReturns().filter(function (r) {
+      return inDateRange(r && r.date, r && r.ts);
+    }).reduce(function (s, r) { return CMS.round2(s + (Number(r.amount) || 0)); }, 0);
     var netSales = CMS.round2(Math.max(0, salesRevenue - salesReturns));
 
-    var purchases = (CMS.bearingSuite && CMS.bearingSuite.ledger) ? CMS.bearingSuite.ledger.getPurchases() : [];
+    var purchases = ((CMS.bearingSuite && CMS.bearingSuite.ledger) ? CMS.bearingSuite.ledger.getPurchases() : []).filter(function (p) {
+      return inDateRange(p && p.date, p && p.ts);
+    });
     var purchaseCost = purchases.reduce(function (s, p) {
       return CMS.round2(s + (p.isReturn ? -Math.abs(Number(p.total) || 0) : (Number(p.total) || 0)));
     }, 0);
-    var expenses = (CMS.bearingSuite && CMS.bearingSuite.ledger) ? CMS.bearingSuite.ledger.getExpenses() : [];
+    var expenses = ((CMS.bearingSuite && CMS.bearingSuite.ledger) ? CMS.bearingSuite.ledger.getExpenses() : []).filter(function (e) {
+      return inDateRange(e && e.date, e && e.ts);
+    });
     var operatingExpenses = expenses.reduce(function (s, e) { return CMS.round2(s + (Number(e.amount) || 0)); }, 0);
 
     // Stock valuation from active lots
@@ -131,8 +157,7 @@
   function exportReportCsv(filename, headers, rows) {
     var lines = [headers.map(CMS.sanitizeCsvCell)];
     rows.forEach(function (r) { lines.push(r.map(CMS.sanitizeCsvCell)); });
-    var blob = new Blob(['﻿' + lines.map(function (r) { return r.join(','); }).join('
-')], { type: 'text/csv;charset=utf-8;' });
+    var blob = new Blob(['\ufeff' + lines.map(function (r) { return r.join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = filename; a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
@@ -156,6 +181,7 @@
           '<button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print PDF</button></div></div>' +
         '<div class="totals-summary-box">' +
           '<div class="totals-row"><span>Sales Revenue (Excl. Quotations)</span><strong>₹' + CMS.money(pl.salesRevenue) + '</strong></div>' +
+          '<div class="totals-row"><span>GST Collected (on GST Invoices)</span><span>₹' + CMS.money(pl.gstCollected) + '</span></div>' +
           '<div class="totals-row"><span>Less: Sales Returns</span><span>- ₹' + CMS.money(pl.salesReturns) + '</span></div>' +
           '<div class="totals-row"><span>Net Sales Revenue</span><strong>₹' + CMS.money(pl.netSales) + '</strong></div>' +
           '<div class="totals-row"><span>Purchases / Estimated COGS</span><span>- ₹' + CMS.money(pl.cogs) + '</span></div>' +

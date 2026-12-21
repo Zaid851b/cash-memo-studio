@@ -135,9 +135,45 @@
   function runAutoLocalBackup() {
     return buildFullBackupPackage().then(function (pkg) {
       var snapKey = 'cms_auto_backup_v37_' + activeFirmId();
-      CMS.safeSetItem(snapKey, JSON.stringify({ savedAt: new Date().toISOString(), integritySha256: pkg.integritySha256, package: pkg }));
+      var serialized = JSON.stringify({ savedAt: new Date().toISOString(), integritySha256: pkg.integritySha256, package: pkg });
+      // Avoid doubling localStorage usage into QuotaExceededError for large firms with embedded images
+      if (serialized.length > 800000) {
+        recordBackupHistory({ type: 'AUTO_SKIPPED_SIZE', memos: Object.keys(pkg.memos || {}).length, hash: (pkg.integritySha256 || '').slice(0, 12) });
+        return pkg;
+      }
+      CMS.safeSetItem(snapKey, serialized);
       recordBackupHistory({ type: 'AUTO_LOCAL', memos: Object.keys(pkg.memos || {}).length, hash: (pkg.integritySha256 || '').slice(0, 12) });
       return pkg;
+    });
+  }
+
+  function mergeArrayById(existingArr, incomingArr) {
+    var out = Array.isArray(existingArr) ? existingArr.slice() : [];
+    var seen = {};
+    out.forEach(function (x) {
+      var k = (x && (x.id || x.txId)) || '';
+      if (k) seen[k] = true;
+    });
+    (Array.isArray(incomingArr) ? incomingArr : []).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var k = x.id || x.txId || '';
+      if (k && seen[k]) return;
+      if (k) seen[k] = true;
+      out.push(x);
+    });
+    return out;
+  }
+
+  function verifyIntegrity(parsed) {
+    if (!parsed || typeof parsed !== 'object' || !parsed.integritySha256) {
+      return Promise.resolve({ checked: false, ok: true });
+    }
+    var clone = Object.assign({}, parsed);
+    var expected = String(clone.integritySha256);
+    delete clone.integritySha256;
+    return sha256Simple(JSON.stringify(clone)).then(function (actual) {
+      if (!actual) return { checked: false, ok: true };
+      return { checked: true, ok: actual === expected, expected: expected, actual: actual };
     });
   }
 
@@ -171,8 +207,26 @@
     }
     if (parsed.bearingSuite && CMS.bearingSuite && CMS.bearingSuite.ledger) {
       var bs = parsed.bearingSuite;
-      if (bs.bearings) CMS.bearingSuite.ledger.saveBearings(Object.assign(CMS.bearingSuite.ledger.getBearings(), bs.bearings));
-      if (bs.suppliers) CMS.bearingSuite.ledger.saveSuppliers(Object.assign(CMS.bearingSuite.ledger.getSuppliers(), bs.suppliers));
+      var ldg = CMS.bearingSuite.ledger;
+      if (bs.bearings && typeof bs.bearings === 'object') ldg.saveBearings(Object.assign(ldg.getBearings(), bs.bearings));
+      if (bs.suppliers && typeof bs.suppliers === 'object') ldg.saveSuppliers(Object.assign(ldg.getSuppliers(), bs.suppliers));
+      if (Array.isArray(bs.purchases)) ldg.savePurchases(mergeArrayById(ldg.getPurchases(), bs.purchases));
+      if (Array.isArray(bs.expenses)) ldg.saveExpenses(mergeArrayById(ldg.getExpenses(), bs.expenses));
+      if (Array.isArray(bs.stockHistory)) ldg.saveStockHistory(mergeArrayById(ldg.getStockHistory(), bs.stockHistory).slice(0, 500));
+    }
+    if (parsed.accounting && typeof parsed.accounting === 'object') {
+      var fid = activeFirmId();
+      var ac = parsed.accounting;
+      function mergeAcct(mod, incoming) {
+        if (!Array.isArray(incoming)) return;
+        var key = CMS.firmKey(fid, mod);
+        var cur = [];
+        try { cur = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { cur = []; }
+        CMS.safeSetItem(key, JSON.stringify(mergeArrayById(cur, incoming)));
+      }
+      mergeAcct('acct_journal_v1', ac.journal);
+      mergeAcct('sales_returns_v1', ac.salesReturns);
+      mergeAcct('payment_receipts_v1', ac.payments);
     }
     recordBackupHistory({ type: 'RESTORE_VERIFIED', memos: prev.memoCount, hash: (parsed.integritySha256 || '').slice(0, 12) });
     return prev;
@@ -190,8 +244,10 @@
       '<div class="field" style="margin-bottom:10px"><label for="bkpPassphrase">Backup Passphrase (Never stored in plaintext)</label><input id="bkpPassphrase" type="password" placeholder="Enter passphrase for encrypted export/decrypt" autocomplete="new-password"></div>' +
       '<div class="grid-2" style="margin-bottom:10px">' +
         '<button type="button" class="btn btn-primary" id="exportEncryptedBkpBtn">Export Encrypted Backup</button>' +
-        '<button type="button" class="btn" id="runAutoLocalBkpBtn">Snapshot Local Now</button>' +
+        '<button type="button" class="btn" id="importEncryptedBkpBtn">Import Encrypted (.cmsenc)</button>' +
       '</div>' +
+      '<button type="button" class="btn btn-full" id="runAutoLocalBkpBtn" style="margin-bottom:10px">Snapshot Local Now</button>' +
+      '<input id="importEncryptedBkpInput" type="file" accept=".cmsenc,text/plain,application/octet-stream" hidden>' +
       '<div class="muted" style="font-size:12px;margin-bottom:8px">Recent Backups (' + hist.length + '):</div>' +
       '<div class="alerts-list">' + (hist.length ? hist.slice(0, 5).map(function (h) {
         return '<div class="alert-row"><span><strong>' + CMS.esc(h.type) + '</strong> • ' + CMS.esc(h.at.slice(0, 19)) + '</span><span class="mono">' + CMS.esc(h.hash || '') + '</span></div>';
@@ -219,6 +275,57 @@
     $('runAutoLocalBkpBtn').addEventListener('click', function () {
       runAutoLocalBackup().then(function () { CMS.showToast('Local snapshot saved'); });
     });
+
+    if ($('importEncryptedBkpBtn') && $('importEncryptedBkpInput')) {
+      $('importEncryptedBkpBtn').addEventListener('click', function () {
+        var pass = ($('bkpPassphrase').value || '').trim();
+        if (pass.length < 6) {
+          CMS.showToast('Enter your backup passphrase (min 6 chars) first', 'error');
+          return;
+        }
+        $('importEncryptedBkpInput').click();
+      });
+      $('importEncryptedBkpInput').addEventListener('change', function (e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        var pass = ($('bkpPassphrase').value || '').trim();
+        var reader = new FileReader();
+        reader.onload = function () {
+          decryptPayload(reader.result, pass).then(function (plain) {
+            var parsed = JSON.parse(plain);
+            return verifyIntegrity(parsed).then(function (chk) {
+              if (!chk.ok) throw new Error('Backup integrity checksum mismatch! File may be corrupted.');
+              var prev = verifyAndPreviewBackup(parsed);
+              if (!prev.valid) throw new Error(prev.error);
+              var body = '<p style="margin-bottom:8px">Verified encrypted backup for <strong>' + CMS.esc(prev.firmName) + '</strong></p>' +
+                '<div class="totals-summary-box">' +
+                  '<div class="totals-row"><span>Bills / Memos</span><strong>' + prev.memoCount + '</strong></div>' +
+                  '<div class="totals-row"><span>Bearings</span><strong>' + prev.bearingCount + '</strong></div>' +
+                  '<div class="totals-row"><span>Purchases</span><strong>' + prev.purchaseCount + '</strong></div>' +
+                  '<div class="totals-row"><span>Checksum</span><strong>' + (chk.checked ? 'Verified ✓' : 'Legacy (No Hash)') + '</strong></div>' +
+                '</div>';
+              var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+                '<button type="button" class="btn btn-primary" id="encRestoreConfirmBtn">Restore into Active Firm</button>';
+              CMS.openGenericModal('Restore Encrypted Backup', body, foot, 'modal-sm');
+              $('encRestoreConfirmBtn').addEventListener('click', function () {
+                try {
+                  restoreVerifiedBackup(parsed, { expectedFirmId: activeFirmId() });
+                  CMS.closeModal('genericModal');
+                  CMS.showToast('Encrypted backup restored (' + prev.memoCount + ' bills)');
+                } catch (err) {
+                  CMS.showToast(err.message || 'Restore failed', 'error');
+                }
+              });
+            });
+          }).catch(function (err) {
+            CMS.showToast((err && err.message) || 'Wrong passphrase or invalid encrypted backup', 'error');
+          }).finally(function () {
+            $('importEncryptedBkpInput').value = '';
+          });
+        };
+        reader.readAsText(f);
+      });
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -233,6 +340,7 @@
     decryptPayload: decryptPayload,
     buildFullBackupPackage: buildFullBackupPackage,
     verifyAndPreviewBackup: verifyAndPreviewBackup,
+    verifyIntegrity: verifyIntegrity,
     restoreVerifiedBackup: restoreVerifiedBackup,
     runAutoLocalBackup: runAutoLocalBackup,
     getBackupHistory: getBackupHistory

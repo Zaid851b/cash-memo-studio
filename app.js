@@ -317,7 +317,17 @@
       CMS.showToast('Recovered from corrupted browser storage. Export a backup in Settings.', 'error');
     }
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        reg.addEventListener('updatefound', function () {
+          var next = reg.installing;
+          if (!next) return;
+          next.addEventListener('statechange', function () {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              CMS.showToast('New app version available — refresh to update.');
+            }
+          });
+        });
+      }).catch(function () {});
     }
   });
 })();

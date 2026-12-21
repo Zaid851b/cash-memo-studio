@@ -552,9 +552,14 @@ body.theme-dark .btn-primary { color: #042f2e; font-weight: 700; }
 
 .badge-quote { background: var(--surface-3); color: var(--ink-2); }
 
-/* v37.0-part2 SaaS Design Tokens */
+/* v37.0-part2 SaaS Design Tokens & Backward-Compatible Variable Aliases */
 :root {
   --surface-elevated: var(--surface);
+  --surface-2: var(--surface-subtle);
+  --surface-3: var(--border);
+  --ink-2: var(--ink-secondary);
+  --text: var(--ink);
+  --text-muted: var(--muted);
   --ring: 0 0 0 3px var(--primary-soft);
   --nav-w: 256px;
 }

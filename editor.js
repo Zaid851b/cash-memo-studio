@@ -235,7 +235,15 @@
             CMS.state.items[i].description = inp.value;
             var catHit = CMS.state.catalog[inp.value.trim().toUpperCase()];
             if (catHit && (CMS.state.items[i].rate === '' || CMS.state.items[i].rate === 0)) {
-              CMS.state.items[i].rate = Number(catHit.rate) || 0;
+              var resolvedRate = Number(catHit.rate) || 0;
+              if (CMS.partyPricing && CMS.partyPricing.getPartyByName && CMS.partyPricing.getRateForPartyItem) {
+                var actParty = CMS.partyPricing.getPartyByName($('clientName') ? $('clientName').value : '');
+                if (actParty && actParty.partyId && catHit.itemId) {
+                  var pRate = CMS.partyPricing.getRateForPartyItem(actParty.partyId, catHit.itemId);
+                  if (pRate !== null) resolvedRate = pRate;
+                }
+              }
+              CMS.state.items[i].rate = resolvedRate;
               if (catHit.hsn && !CMS.state.items[i].hsn) CMS.state.items[i].hsn = catHit.hsn;
               if (catHit.unit && !CMS.state.items[i].unit) CMS.state.items[i].unit = catHit.unit;
               var rEl = card.querySelector('input[data-f="rate"]');
@@ -711,6 +719,8 @@
         discountAmount: $('discountAmount').value,
         paymentStatus: $('paymentStatus').value,
         advanceAmount: $('advanceAmount').value,
+        lockQrAmount: $('lockQrAmount') ? $('lockQrAmount').checked : false,
+        qrAmountOverride: qrOverrideEdited && $('qrAmountOverride') ? $('qrAmountOverride').value : '',
         gstBillMeta: Object.assign({}, CMS.state.gstBillMeta)
       };
       sessionStorage.setItem(getDraftStorageKey(), JSON.stringify(draft));
@@ -743,6 +753,14 @@
       $('paymentStatus').value = d.paymentStatus || 'none';
       $('advanceAmount').value = d.advanceAmount || '';
       $('advanceWrap').hidden = $('paymentStatus').value !== 'partial';
+      if ($('lockQrAmount') && typeof d.lockQrAmount === 'boolean') {
+        $('lockQrAmount').checked = d.lockQrAmount;
+        if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !d.lockQrAmount;
+      }
+      if ($('qrAmountOverride') && d.qrAmountOverride) {
+        qrOverrideEdited = true;
+        $('qrAmountOverride').value = d.qrAmountOverride;
+      }
       if (Array.isArray(d.items) && d.items.length) {
         CMS.state.items = d.items.map(function (x) { return { description: x.description || '', hsn: x.hsn || '', unit: x.unit || '', qty: x.qty != null ? x.qty : 1, rate: x.rate != null ? x.rate : '' }; });
       }
@@ -813,7 +831,17 @@
     var snap = {
       firmId: CMS.state.activeFirmId,
       docType: CMS.state.docMode,
-      gstDetails: { gstRate: Number(CMS.state.gstBillMeta.gstRate || 18), gstTaxType: CMS.state.gstBillMeta.taxMode, gstBillMeta: Object.assign({}, CMS.state.gstBillMeta) },
+      gstDetails: {
+        gstRate: Number(CMS.state.gstBillMeta.gstRate || 18),
+        gstTaxType: CMS.state.gstBillMeta.taxMode,
+        gstBillMeta: Object.assign({}, CMS.state.gstBillMeta),
+        taxableAmount: calc.taxableAmount,
+        cgstAmount: calc.cgstAmount,
+        sgstAmount: calc.sgstAmount,
+        igstAmount: calc.igstAmount,
+        totalGstAmount: calc.totalGstAmount,
+        roundOff: calc.roundOff
+      },
       memoNo: memoNo,
       memoDate: $('memoDate').value,
       clientName: $('clientName').value,
@@ -840,6 +868,9 @@
     CMS.saveMemos();
     if (!wasEditingOld) {
       advanceSeriesAfterSave(CMS.state.docMode, memoNo);
+    }
+    if (CMS.state.docMode !== 'quotation' && CMS.bearingSuite && CMS.bearingSuite.consumeStockForSale) {
+      try { CMS.bearingSuite.consumeStockForSale(memoNo, snap.items, 'SAVE'); } catch (e) {}
     }
     updateEditBanner();
     updateDraftUI();
@@ -1112,7 +1143,12 @@
     });
 
     ['memoNo', 'memoDate', 'clientName', 'location', 'clientMobile', 'freightCharge', 'discountAmount', 'advanceAmount'].forEach(function (id) {
-      $(id).addEventListener('input', function () { renderPreview(true); });
+      $(id).addEventListener('input', function () {
+        if (id === 'clientName' && CMS.partyPricing && CMS.partyPricing.updateEditorItemDatalist) {
+          CMS.partyPricing.updateEditorItemDatalist();
+        }
+        renderPreview(true);
+      });
     });
     $('paymentStatus').addEventListener('change', function () {
       $('advanceWrap').hidden = $('paymentStatus').value !== 'partial';

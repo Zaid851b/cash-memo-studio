@@ -79,6 +79,9 @@
       CMS.state.gstBillMeta.taxMode = (supCode === st.slice(0, 2)) ? 'cgst_sgst' : 'igst';
       if ($('gstTaxMode')) $('gstTaxMode').value = CMS.state.gstBillMeta.taxMode;
     }
+    if (CMS.partyPricing && CMS.partyPricing.updateEditorItemDatalist) {
+      CMS.partyPricing.updateEditorItemDatalist();
+    }
     CMS.editor.renderPreview(true);
     CMS.showToast('Selected party: ' + party.name);
   }
@@ -212,7 +215,21 @@
       b.addEventListener('click', function () { openEditCatalogModal(b.dataset.k); });
     });
     $('catalogTableBody').querySelectorAll('.cat-del').forEach(function (b) {
-      b.addEventListener('click', function () { delete CMS.state.catalog[b.dataset.k]; CMS.saveCatalog(); render(); CMS.showToast('Item deleted'); });
+      b.addEventListener('click', function () {
+        var it = CMS.state.catalog[b.dataset.k];
+        if (it && it.itemId && CMS.state.partyPricing) {
+          Object.keys(CMS.state.partyPricing).forEach(function (pk) {
+            if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].itemId === it.itemId) {
+              delete CMS.state.partyPricing[pk];
+            }
+          });
+          if (CMS.savePartyPricing) CMS.savePartyPricing();
+        }
+        delete CMS.state.catalog[b.dataset.k];
+        CMS.saveCatalog();
+        render();
+        CMS.showToast('Item deleted');
+      });
     });
 
     var pq = ($('partySearchInput').value || '').trim().toLowerCase();
@@ -243,8 +260,25 @@
       b.addEventListener('click', function () { openEditPartyModal(b.dataset.k); });
     });
     $('partiesTableBody').querySelectorAll('.p-del').forEach(function (b) {
-      b.addEventListener('click', function () { delete CMS.state.parties[b.dataset.k]; CMS.saveParties(); render(); CMS.showToast('Party deleted'); });
+      b.addEventListener('click', function () {
+        var p = CMS.state.parties[b.dataset.k];
+        if (p && p.partyId && CMS.state.partyPricing) {
+          Object.keys(CMS.state.partyPricing).forEach(function (pk) {
+            if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].partyId === p.partyId) {
+              delete CMS.state.partyPricing[pk];
+            }
+          });
+          if (CMS.savePartyPricing) CMS.savePartyPricing();
+        }
+        delete CMS.state.parties[b.dataset.k];
+        CMS.saveParties();
+        render();
+        CMS.showToast('Party deleted');
+      });
     });
+    if (CMS.partyPricing && CMS.partyPricing.render) {
+      CMS.partyPricing.render('partyPricingPanel');
+    }
   }
 
   function init() {
@@ -283,5 +317,5 @@
     enrichFromMemos();
   }
 
-  CMS.catalog = { init: init, render: render, enrichFromMemos: enrichFromMemos, openCatalogPicker: openCatalogPicker, openPartyPicker: openPartyPicker };
+  CMS.catalog = { init: init, render: render, syncDatalists: syncDatalists, enrichFromMemos: enrichFromMemos, openCatalogPicker: openCatalogPicker, openPartyPicker: openPartyPicker };
 })();
