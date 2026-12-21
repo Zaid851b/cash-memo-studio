@@ -433,7 +433,7 @@
       var sealHtml = isLast && (calc.status === 'paid' || calc.status === 'unpaid') ? '<div class="status-seal ' + calc.status + '">' + calc.status.toUpperCase() + '</div>' : '';
       var termsHtml = CMS.state.termsNote ? '<div class="memo-terms-note">Note: ' + CMS.esc(CMS.state.termsNote) + '</div>' : '';
 
-      return '<div class="sheet-scaler"><section class="invoice-sheet" data-page="' + pNum + '">' +
+      return '<div class="sheet-scaler"><section class="invoice-sheet" data-doc-mode="cash_memo" data-page="' + pNum + '">' +
         '<div class="top-accent"><svg viewBox="0 0 794 28" preserveAspectRatio="none"><rect width="794" height="28" fill="#e2e9f2"/><polygon points="0,0 474,0 446,28 0,28" fill="#c59b27"/><polygon points="0,0 462,0 434,28 0,28" fill="#081b33"/></svg></div>' +
         '<div class="invoice-content">' +
           '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
@@ -534,7 +534,7 @@
 
   function renderGstSheet(calc) {
     var g = CMS.state.gstCfg, m = CMS.state.gstBillMeta, p = CMS.state.profile;
-    var dCfg = CMS.state.designCfg || {};
+    var dCfg = CMS.getDesignForMode ? CMS.getDesignForMode('gst') : (CMS.state.designCfg || {});
     var showHsn = dCfg.showHsnSummary !== false;
     var showBank = dCfg.showBankDetails !== false;
     var showTerms = dCfg.showTerms !== false;
@@ -713,7 +713,7 @@
         : (calc.status === 'unpaid' ? '<span class="gst-hdr-status is-unpaid">UNPAID</span>'
         : (calc.status === 'partial' ? '<span class="gst-hdr-status is-partial">' + (calc.isOverpaid ? 'JAMA' : 'PARTIAL') + '</span>' : ''));
 
-      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-page="' + pNum + '">' +
+      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet" data-doc-mode="gst" data-page="' + pNum + '">' +
         '<div>' +
           '<div class="gst-corp-header">' +
             '<div class="gst-corp-brand-wrap">' +
@@ -793,7 +793,7 @@
     var qQr = qMb.showQr ? getUpiQrUrl(calc.netTotal, 'quotation') : '';
     var qUpi = qMb.showQr ? getModeUpiId('quotation') : '';
     var qSig = (qMb.showSig && CMS.isSafeImageDataUrl(qMb.signature)) ? qMb.signature : '';
-    var dCfgQ = CMS.state.designCfg || {};
+    var dCfgQ = CMS.getDesignForMode ? CMS.getDesignForMode('quotation') : (CMS.state.designCfg || {});
     var qDensity = dCfgQ.rowDensity || 'normal';
     var qMidCap = qDensity === 'compact' ? 30 : (qDensity === 'spacious' ? 20 : 25);
     var qLastCap = qDensity === 'compact' ? 24 : (qDensity === 'spacious' ? 16 : 20);
@@ -849,7 +849,7 @@
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
-      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet quote-sheet" data-page="' + pNum + '">' +
+      return '<div class="sheet-scaler"><section class="gst-sheet-box invoice-sheet quote-sheet" data-doc-mode="quotation" data-page="' + pNum + '">' +
         '<div>' +
           '<div class="gst-corp-header">' +
             '<div class="gst-corp-brand-wrap">' +
@@ -1160,6 +1160,7 @@
 
   function syncModeUI() {
     var m = CMS.state.docMode;
+    if (CMS.syncActiveDesign) CMS.syncActiveDesign();
     $('docModeSegment').querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('active', b.dataset.mode === m);
     });

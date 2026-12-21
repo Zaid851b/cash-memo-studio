@@ -36,7 +36,7 @@
 
   var FIRM_MODULES = [
     'memos', 'deletedTombstones', 'catalogTombstones', 'partyTombstones', 'pendingSync', 'profile', 'driveMeta',
-    'driveToken', 'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta',
+    'driveToken', 'gstCfg', 'designCfg', 'modeDesigns', 'catalog', 'parties', 'quoteMeta',
     'docMode', 'logo', 'signature', 'customQr', 'modeBranding', 'theme',
     'termsNote', 'qrLockDefault', 'partyPricing',
     'bearing_items_v1', 'suppliers_v1', 'purchases_v1', 'expenses_v1',
@@ -253,6 +253,21 @@
     showSig: true,
     showSub: true
   };
+
+  function normalizeDocMode(mode) {
+    return (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
+  }
+
+  function normalizeModeDesigns(raw, legacyDesignCfg) {
+    var base = Object.assign({}, DEFAULT_DESIGN, (legacyDesignCfg && typeof legacyDesignCfg === 'object' && !Array.isArray(legacyDesignCfg)) ? sanitizePlainMap(legacyDesignCfg) : {});
+    var src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    var out = {};
+    ['cash_memo', 'gst', 'quotation'].forEach(function (m) {
+      var mSrc = (src[m] && typeof src[m] === 'object' && !Array.isArray(src[m])) ? sanitizePlainMap(src[m]) : null;
+      out[m] = mSrc ? Object.assign({}, DEFAULT_DESIGN, base, mSrc) : Object.assign({}, base);
+    });
+    return out;
+  }
 
   var corruptedKeys = [];
   var lastStorageWarningAt = 0;
@@ -576,7 +591,11 @@
     ok = safeSetItem(firmKey(firmId, 'profile'), JSON.stringify(bundle.profile || Object.assign({}, DEFAULT_PROFILE))) && ok;
     ok = safeSetItem(firmKey(firmId, 'driveMeta'), JSON.stringify(bundle.driveMeta || { spreadsheetId: '', spreadsheetName: makeSafeSheetName((bundle.profile && bundle.profile.shopName) || 'Firm', firmId, false), connectedEmail: '', permanentlyBound: false })) && ok;
     ok = safeSetItem(firmKey(firmId, 'gstCfg'), JSON.stringify(bundle.gstCfg || Object.assign({}, DEFAULT_GST))) && ok;
-    ok = safeSetItem(firmKey(firmId, 'designCfg'), JSON.stringify(bundle.designCfg || Object.assign({}, DEFAULT_DESIGN))) && ok;
+    var docModeForDesign = normalizeDocMode(bundle.docMode);
+    var normalizedModeDesigns = normalizeModeDesigns(bundle.modeDesigns, bundle.designCfg);
+    var activeDesignCfg = normalizedModeDesigns[docModeForDesign] || normalizedModeDesigns.cash_memo;
+    ok = safeSetItem(firmKey(firmId, 'modeDesigns'), JSON.stringify(normalizedModeDesigns)) && ok;
+    ok = safeSetItem(firmKey(firmId, 'designCfg'), JSON.stringify(activeDesignCfg)) && ok;
     ok = safeSetItem(firmKey(firmId, 'catalog'), JSON.stringify(bundle.catalog || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'parties'), JSON.stringify(bundle.parties || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'partyPricing'), JSON.stringify(bundle.partyPricing || {})) && ok;
@@ -618,7 +637,9 @@
       safeJsonParse(localStorage.getItem(firmKey(firmId, 'driveMeta')), {}, firmKey(firmId, 'driveMeta'))
     );
     var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(firmKey(firmId, 'gstCfg')), {}, firmKey(firmId, 'gstCfg')));
-    var designCfg = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(firmKey(firmId, 'designCfg')), {}, firmKey(firmId, 'designCfg')));
+    var rawDesignCfg = safeJsonParse(localStorage.getItem(firmKey(firmId, 'designCfg')), null, firmKey(firmId, 'designCfg'));
+    var rawModeDesigns = safeJsonParse(localStorage.getItem(firmKey(firmId, 'modeDesigns')), null, firmKey(firmId, 'modeDesigns'));
+    var modeDesigns = normalizeModeDesigns(rawModeDesigns, rawDesignCfg);
     var catalog = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalog')), {}, firmKey(firmId, 'catalog'));
     if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
     var parties = safeJsonParse(localStorage.getItem(firmKey(firmId, 'parties')), {}, firmKey(firmId, 'parties'));
@@ -634,6 +655,7 @@
     var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(firmKey(firmId, 'quoteMeta')), {}, firmKey(firmId, 'quoteMeta')));
     var docMode = localStorage.getItem(firmKey(firmId, 'docMode')) || 'cash_memo';
     if (['cash_memo', 'gst', 'quotation'].indexOf(docMode) === -1) docMode = 'cash_memo';
+    var designCfg = modeDesigns[docMode] || modeDesigns.cash_memo;
     var rawLogo = localStorage.getItem(firmKey(firmId, 'logo')) || '';
     var rawQr = localStorage.getItem(firmKey(firmId, 'customQr')) || '';
     var rawSig = localStorage.getItem(firmKey(firmId, 'signature')) || '';
@@ -650,6 +672,7 @@
       driveMeta: driveMeta,
       gstCfg: gstCfg,
       designCfg: designCfg,
+      modeDesigns: modeDesigns,
       catalog: catalog,
       parties: parties,
       partyPricing: partyPricing,
@@ -724,6 +747,7 @@
       driveMeta: legacyDrive,
       gstCfg: legacyGst,
       designCfg: legacyDesign,
+      modeDesigns: normalizeModeDesigns(null, legacyDesign),
       catalog: legacyCatalog,
       parties: legacyParties,
       quoteMeta: legacyQuote,
@@ -799,7 +823,8 @@
     st.profile = data.profile;
     st.driveMeta = data.driveMeta;
     st.gstCfg = data.gstCfg;
-    st.designCfg = data.designCfg;
+    st.modeDesigns = data.modeDesigns;
+    st.designCfg = data.modeDesigns[normalizeDocMode(data.docMode)] || data.designCfg;
     st.catalog = data.catalog;
     st.parties = data.parties;
     st.partyPricing = data.partyPricing || {};
@@ -830,7 +855,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.22.07-V38.0-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.22.08-V38.1-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -843,7 +868,8 @@
       profile: initialData.profile,
       driveMeta: initialData.driveMeta,
       gstCfg: initialData.gstCfg,
-      designCfg: initialData.designCfg,
+      modeDesigns: initialData.modeDesigns,
+      designCfg: initialData.modeDesigns[normalizeDocMode(initialData.docMode)] || initialData.designCfg,
       catalog: initialData.catalog,
       parties: initialData.parties,
       partyPricing: initialData.partyPricing || {},
@@ -883,6 +909,32 @@
     getIndianFy: getIndianFy,
     normalizeDocNumbering: normalizeDocNumbering,
     normalizeModeBranding: normalizeModeBranding,
+    normalizeModeDesigns: normalizeModeDesigns,
+    getDesignForMode: function (mode) {
+      var m = normalizeDocMode(mode != null ? mode : this.state.docMode);
+      if (!this.state.modeDesigns || typeof this.state.modeDesigns !== 'object') {
+        this.state.modeDesigns = normalizeModeDesigns(null, this.state.designCfg);
+      }
+      if (!this.state.modeDesigns[m] || typeof this.state.modeDesigns[m] !== 'object') {
+        this.state.modeDesigns[m] = Object.assign({}, DEFAULT_DESIGN, this.state.designCfg || {});
+      }
+      return this.state.modeDesigns[m];
+    },
+    syncActiveDesign: function () {
+      var m = normalizeDocMode(this.state.docMode);
+      this.state.designCfg = this.getDesignForMode(m);
+      return this.state.designCfg;
+    },
+    saveModeDesigns: function () {
+      var fid = this.state.activeFirmId;
+      if (!this.state.modeDesigns || typeof this.state.modeDesigns !== 'object') {
+        this.state.modeDesigns = normalizeModeDesigns(null, this.state.designCfg);
+      }
+      var activeCfg = this.syncActiveDesign();
+      var ok1 = safeSetItem(firmKey(fid, 'modeDesigns'), JSON.stringify(this.state.modeDesigns));
+      var ok2 = safeSetItem(firmKey(fid, 'designCfg'), JSON.stringify(activeCfg));
+      return ok1 && ok2;
+    },
     getModeBranding: function (mode) {
       var m = (mode === 'gst' || mode === 'quotation') ? mode : 'cash_memo';
       if (!this.state.modeBranding || !this.state.modeBranding[m]) {
@@ -931,7 +983,14 @@
       return ok1 && ok2 && ok3;
     },
     saveDesign: function () {
-      return safeSetItem(firmKey(this.state.activeFirmId, 'designCfg'), JSON.stringify(this.state.designCfg));
+      var m = normalizeDocMode(this.state.docMode);
+      if (!this.state.modeDesigns || typeof this.state.modeDesigns !== 'object') {
+        this.state.modeDesigns = normalizeModeDesigns(null, this.state.designCfg);
+      }
+      if (this.state.designCfg && typeof this.state.designCfg === 'object') {
+        this.state.modeDesigns[m] = this.state.designCfg;
+      }
+      return this.saveModeDesigns();
     },
     saveCatalog: function () {
       var fid = this.state.activeFirmId;
@@ -1026,6 +1085,7 @@
             permanentlyBound: false
           },
           gstCfg: clonedGst,
+          modeDesigns: normalizeModeDesigns(st.modeDesigns, st.designCfg),
           designCfg: Object.assign({}, st.designCfg || DEFAULT_DESIGN),
           catalog: Object.assign({}, st.catalog || {}),
           parties: Object.assign({}, st.parties || {}),
@@ -1111,6 +1171,7 @@
             permanentlyBound: false
           },
           gstCfg: newGst,
+          modeDesigns: normalizeModeDesigns(null, DEFAULT_DESIGN),
           designCfg: Object.assign({}, DEFAULT_DESIGN),
           catalog: {},
           parties: {},
@@ -1233,6 +1294,7 @@
         var bundle = (fid === window.CMS.state.activeFirmId) ? {
           profile: window.CMS.state.profile,
           gstCfg: window.CMS.state.gstCfg,
+          modeDesigns: normalizeModeDesigns(window.CMS.state.modeDesigns, window.CMS.state.designCfg),
           designCfg: window.CMS.state.designCfg,
           quoteMeta: window.CMS.state.quoteMeta,
           docMode: window.CMS.state.docMode,
@@ -1265,6 +1327,7 @@
           },
           profile: bundle.profile,
           gstCfg: bundle.gstCfg,
+          modeDesigns: bundle.modeDesigns,
           designCfg: bundle.designCfg,
           quoteMeta: bundle.quoteMeta,
           docMode: bundle.docMode,
@@ -1346,6 +1409,29 @@
         applyGlobalLicenseToProfile(mergedProfile);
         mergedProfile.setupDone = true;
 
+        var existingModeDesigns = normalizeModeDesigns(existing.modeDesigns, existing.designCfg);
+        var importedDocMode = normalizeDocMode(parsed.docMode || existing.docMode);
+        var mergedModeDesigns;
+        if (parsed.modeDesigns && typeof parsed.modeDesigns === 'object' && !Array.isArray(parsed.modeDesigns)) {
+          mergedModeDesigns = {};
+          ['cash_memo', 'gst', 'quotation'].forEach(function (m) {
+            var remM = (parsed.modeDesigns[m] && typeof parsed.modeDesigns[m] === 'object') ? sanitizePlainMap(parsed.modeDesigns[m]) : null;
+            mergedModeDesigns[m] = remM
+              ? Object.assign({}, DEFAULT_DESIGN, opts.replaceExisting ? {} : existingModeDesigns[m], remM)
+              : Object.assign({}, opts.replaceExisting ? DEFAULT_DESIGN : existingModeDesigns[m]);
+          });
+        } else if (parsed.designCfg && typeof parsed.designCfg === 'object') {
+          var legacyInc = sanitizePlainMap(parsed.designCfg);
+          mergedModeDesigns = opts.replaceExisting
+            ? normalizeModeDesigns(null, legacyInc)
+            : Object.assign({}, existingModeDesigns);
+          if (!opts.replaceExisting) {
+            mergedModeDesigns[importedDocMode] = Object.assign({}, DEFAULT_DESIGN, existingModeDesigns[importedDocMode], legacyInc);
+          }
+        } else {
+          mergedModeDesigns = existingModeDesigns;
+        }
+
         var bundle = {
           memos: memosOut,
           deletedTombstones: tombsOut,
@@ -1353,7 +1439,8 @@
           profile: mergedProfile,
           driveMeta: existing.driveMeta,
           gstCfg: parsed.gstCfg && typeof parsed.gstCfg === 'object' ? Object.assign({}, existing.gstCfg, parsed.gstCfg) : existing.gstCfg,
-          designCfg: parsed.designCfg && typeof parsed.designCfg === 'object' ? Object.assign({}, existing.designCfg, parsed.designCfg) : existing.designCfg,
+          modeDesigns: mergedModeDesigns,
+          designCfg: mergedModeDesigns[importedDocMode],
           catalog: parsed.catalog && typeof parsed.catalog === 'object' && !Array.isArray(parsed.catalog)
             ? Object.assign(opts.replaceExisting ? {} : existing.catalog, sanitizePlainMap(parsed.catalog))
             : existing.catalog,

@@ -1,12 +1,19 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v37.4 — TABBED EXECUTIVE INVOICE DESIGNER (designer.js)
-   Full Customization across Cash Memo, GST Tax Invoice & Quotation
+   CASH MEMO STUDIO v38.1 — PER-MODE EXECUTIVE INVOICE DESIGNER (designer.js)
+   Independent Personal Saved Design for Cash Memo, GST Invoice & Quotation
    ========================================================================== */
 (function () {
   'use strict';
   var CMS = window.CMS;
   var $ = CMS.$;
   var activeTab = 'theme';
+  var designerMode = 'cash_memo';
+
+  var MODE_LABELS = {
+    cash_memo: 'Cash Memo',
+    gst: 'GST Invoice',
+    quotation: 'Quotation'
+  };
 
   var PRESETS = [
     { id: 'royal-gold', name: 'Navy & Gold', primary: '#081b33', secondary: '#102c52', accent: '#c59b27' },
@@ -19,6 +26,32 @@
     { id: 'plum-copper', name: 'Plum & Copper', primary: '#3b0764', secondary: '#581c87', accent: '#c2410c' }
   ];
 
+  function normMode(m) {
+    return (m === 'gst' || m === 'quotation') ? m : 'cash_memo';
+  }
+
+  function getModeCfg(m) {
+    var mode = normMode(m);
+    if (CMS.getDesignForMode) return CMS.getDesignForMode(mode);
+    return CMS.state.designCfg || {};
+  }
+
+  function saveCurrentModeCfg(cfg) {
+    cfg.updatedAt = new Date().toISOString();
+    if (CMS.saveModeDesigns) CMS.saveModeDesigns();
+    else CMS.saveDesign();
+  }
+
+  function isActiveEditorMode() {
+    return normMode(designerMode) === normMode(CMS.state.docMode);
+  }
+
+  function applyLiveIfVisible(needsRerender) {
+    if (!isActiveEditorMode()) return;
+    if (needsRerender) rerenderPreview();
+    else applyToSheets();
+  }
+
   function hexToRgba(hex, alpha) {
     var c = String(hex || '#081b33').replace('#', '');
     if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
@@ -28,9 +61,11 @@
   }
 
   function applyToSheets() {
-    var cfg = CMS.state.designCfg || {};
-    var wmOpacity = Math.max(0.02, Math.min(0.14, Number(cfg.watermarkOpacity) || 0.045));
     document.querySelectorAll('.invoice-sheet').forEach(function (sh) {
+      var sheetMode = normMode(sh.getAttribute('data-doc-mode') || CMS.state.docMode);
+      var cfg = getModeCfg(sheetMode);
+      var wmOpacity = Math.max(0.02, Math.min(0.14, Number(cfg.watermarkOpacity) || 0.045));
+
       sh.style.setProperty('--memo-primary', cfg.primaryColor || '#081b33');
       sh.style.setProperty('--memo-secondary', cfg.secondaryColor || cfg.primaryColor || '#102c52');
       sh.style.setProperty('--memo-accent', cfg.accentColor || '#c59b27');
@@ -93,11 +128,33 @@
   }
 
   function renderDrawer() {
-    var cfg = CMS.state.designCfg;
+    designerMode = normMode(designerMode);
+    var cfg = getModeCfg(designerMode);
+    var modeLabel = MODE_LABELS[designerMode];
+    var editorModeLabel = MODE_LABELS[normMode(CMS.state.docMode)];
+    var editingOtherMode = !isActiveEditorMode();
     var body = $('designerDrawerBody');
     if (!body) return;
     var scaleVal = Math.max(0.9, Math.min(1.12, Number(cfg.fontScale) || 1));
     var wmOp = Math.max(0.02, Math.min(0.14, Number(cfg.watermarkOpacity) || 0.045));
+
+    var modeBarHtml =
+      '<div class="des-mode-box">' +
+        '<div class="des-mode-head">' +
+          '<span class="des-mode-kicker">Separate Saved Design</span>' +
+          '<span class="des-mode-pill">' + CMS.esc(modeLabel) + '</span>' +
+        '</div>' +
+        '<div class="segmented des-mode-seg" id="desModeSeg">' +
+          '<button type="button" class="' + (designerMode === 'cash_memo' ? 'active' : '') + '" data-dmode="cash_memo">Cash Memo</button>' +
+          '<button type="button" class="' + (designerMode === 'gst' ? 'active' : '') + '" data-dmode="gst">GST Invoice</button>' +
+          '<button type="button" class="' + (designerMode === 'quotation' ? 'active' : '') + '" data-dmode="quotation">Quotation</button>' +
+        '</div>' +
+        '<div class="des-mode-hint">' +
+          (editingOtherMode
+            ? 'Editing <strong>' + CMS.esc(modeLabel) + '</strong> design (preview shows <strong>' + CMS.esc(editorModeLabel) + '</strong>). Changes save separately.'
+            : 'Changes save ONLY for <strong>' + CMS.esc(modeLabel) + '</strong> — other 2 formats stay untouched.') +
+        '</div>' +
+      '</div>';
 
     var tabsHtml =
       '<div class="segmented des-tabs" id="desTabSeg">' +
@@ -108,7 +165,7 @@
 
     var themeHtml =
       '<div class="des-section">' +
-        '<div class="des-section-title">Executive Theme Presets</div>' +
+        '<div class="des-section-title">' + CMS.esc(modeLabel) + ' Theme Presets</div>' +
         '<div class="des-preset-grid">' + PRESETS.map(function (p) {
           var active = cfg.presetId === p.id;
           return '<button type="button" class="des-preset-chip' + (active ? ' is-active' : '') + '" data-preset="' + p.id + '">' +
@@ -132,6 +189,10 @@
           '<input type="range" id="desFontScale" min="0.90" max="1.10" step="0.02" value="' + scaleVal.toFixed(2) + '" class="des-range"></div>' +
       '</div>';
 
+    var gstTitleField = designerMode === 'gst'
+      ? '<div class="field"><label>GST Invoice Title Override</label><input type="text" id="desGstTitle" value="' + CMS.esc(cfg.gstTitleText || 'Tax Invoice') + '" placeholder="Tax Invoice"></div>'
+      : '<div class="muted" style="font-size:11px;margin-top:4px">' + (designerMode === 'cash_memo' ? 'Cash Memo title can be changed in <strong>Settings → Business Profile</strong>.' : 'Quotation title is tailored automatically for quotation sheets.') + '</div>';
+
     var layoutHtml =
       '<div class="des-section">' +
         '<div class="des-section-title">Header &amp; Template</div>' +
@@ -141,7 +202,7 @@
           '<div class="field"><label>Alignment</label><select id="desHeaderAlign">' +
             '<option value="center">Centered</option><option value="left">Left Split</option></select></div>' +
         '</div>' +
-        '<div class="field"><label>GST Invoice Title Override</label><input type="text" id="desGstTitle" value="' + CMS.esc(cfg.gstTitleText || 'Tax Invoice') + '" placeholder="Tax Invoice"></div>' +
+        gstTitleField +
       '</div>' +
       '<div class="des-section" style="border-bottom:0;margin-bottom:6px">' +
         '<div class="des-section-title">Table, Density &amp; Borders</div>' +
@@ -157,21 +218,25 @@
           '<option value="sharp">Sharp (2px)</option><option value="soft">Soft (8px)</option><option value="pill">Pill / Rounded</option></select></div>' +
       '</div>';
 
+    var gstSectionsBlock = designerMode === 'gst'
+      ? '<div class="des-section">' +
+          '<div class="des-section-title">GST Invoice Sections</div>' +
+          '<div class="des-toggles">' +
+            '<label class="check-label"><input type="checkbox" id="desShowHsn" ' + (cfg.showHsnSummary !== false ? 'checked' : '') + '> Show HSN/SAC Tax Summary Strip</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowBank" ' + (cfg.showBankDetails !== false ? 'checked' : '') + '> Show Bank &amp; Payment Details</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowTerms" ' + (cfg.showTerms !== false ? 'checked' : '') + '> Show Terms &amp; Conditions</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowDecl" ' + (cfg.showDeclaration !== false ? 'checked' : '') + '> Show Certified Declaration Line</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowUnitCol" ' + (cfg.showUnitCol !== false ? 'checked' : '') + '> Show Unit Column</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowHsnCol" ' + (cfg.showHsnCol !== false ? 'checked' : '') + '> Show HSN/SAC Column</label>' +
+            '<label class="check-label"><input type="checkbox" id="desShowBrandTag" ' + (cfg.showItemBrandTag !== false ? 'checked' : '') + '> Show Brand Tag (from Bearing/Catalog)</label>' +
+          '</div>' +
+        '</div>'
+      : '';
+
     var sectionsHtml =
+      gstSectionsBlock +
       '<div class="des-section">' +
-        '<div class="des-section-title">GST Invoice Sections</div>' +
-        '<div class="des-toggles">' +
-          '<label class="check-label"><input type="checkbox" id="desShowHsn" ' + (cfg.showHsnSummary !== false ? 'checked' : '') + '> Show HSN/SAC Tax Summary Strip</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowBank" ' + (cfg.showBankDetails !== false ? 'checked' : '') + '> Show Bank &amp; Payment Details</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowTerms" ' + (cfg.showTerms !== false ? 'checked' : '') + '> Show Terms &amp; Conditions</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowDecl" ' + (cfg.showDeclaration !== false ? 'checked' : '') + '> Show Certified Declaration Line</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowUnitCol" ' + (cfg.showUnitCol !== false ? 'checked' : '') + '> Show Unit Column</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowHsnCol" ' + (cfg.showHsnCol !== false ? 'checked' : '') + '> Show HSN/SAC Column</label>' +
-          '<label class="check-label"><input type="checkbox" id="desShowBrandTag" ' + (cfg.showItemBrandTag !== false ? 'checked' : '') + '> Show Brand Tag (from Bearing/Catalog)</label>' +
-        '</div>' +
-      '</div>' +
-      '<div class="des-section">' +
-        '<div class="des-section-title">Branding Visibility</div>' +
+        '<div class="des-section-title">' + CMS.esc(modeLabel) + ' Visibility</div>' +
         '<div class="des-toggles">' +
           '<label class="check-label"><input type="checkbox" id="desShowQr" ' + (cfg.showQr ? 'checked' : '') + '> Show UPI QR Box</label>' +
           '<label class="check-label"><input type="checkbox" id="desShowSig" ' + (cfg.showSig ? 'checked' : '') + '> Show Authorized Signature</label>' +
@@ -180,15 +245,25 @@
         '<div class="muted" style="font-size:11px;margin-top:8px">Mode-wise Logo, UPI ID &amp; Signature images: <strong>Settings → Logo, QR &amp; Signature</strong>.</div>' +
       '</div>' +
       '<div class="des-section" style="border-bottom:0;margin-bottom:6px">' +
-        '<div class="des-section-title">Diagonal Watermark</div>' +
-        '<div class="field" style="margin-bottom:10px"><label>Watermark Text</label><input type="text" id="desWatermark" value="' + CMS.esc(cfg.watermarkText || '') + '" placeholder="e.g. ORIGINAL / TAX INVOICE"></div>' +
+        '<div class="des-section-title">Diagonal Watermark (' + CMS.esc(modeLabel) + ')</div>' +
+        '<div class="field" style="margin-bottom:10px"><label>Watermark Text</label><input type="text" id="desWatermark" value="' + CMS.esc(cfg.watermarkText || '') + '" placeholder="e.g. ' + (designerMode === 'gst' ? 'ORIGINAL / TAX INVOICE' : (designerMode === 'quotation' ? 'ESTIMATE / QUOTATION' : 'DUPLICATE / PAID')) + '"></div>' +
         '<div class="field"><label>Opacity <span class="mono muted" id="desWmOpVal">' + Math.round(wmOp * 100) + '%</span></label>' +
           '<input type="range" id="desWmOpacity" min="0.02" max="0.14" step="0.01" value="' + wmOp.toFixed(2) + '" class="des-range"></div>' +
       '</div>';
 
-    body.innerHTML = tabsHtml +
+    body.innerHTML = modeBarHtml + tabsHtml +
       (activeTab === 'theme' ? themeHtml : (activeTab === 'layout' ? layoutHtml : sectionsHtml)) +
-      '<button type="button" class="btn btn-full" id="desResetBtn" style="margin-top:10px">Reset Theme to Default</button>';
+      '<div class="des-actions-stack">' +
+        '<button type="button" class="btn btn-full" id="desCopyAllBtn">Copy ' + CMS.esc(modeLabel) + ' Design to All 3 Modes</button>' +
+        '<button type="button" class="btn btn-full" id="desResetBtn">Reset ' + CMS.esc(modeLabel) + ' Design to Default</button>' +
+      '</div>';
+
+    body.querySelectorAll('[data-dmode]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        designerMode = normMode(b.dataset.dmode);
+        renderDrawer();
+      });
+    });
 
     body.querySelectorAll('[data-dtab]').forEach(function (b) {
       b.addEventListener('click', function () { activeTab = b.dataset.dtab; renderDrawer(); });
@@ -201,14 +276,14 @@
           var p = PRESETS.find(function (x) { return x.id === b.dataset.preset; });
           if (!p) return;
           cfg.presetId = p.id; cfg.primaryColor = p.primary; cfg.secondaryColor = p.secondary; cfg.accentColor = p.accent;
-          CMS.saveDesign(); applyToSheets(); renderDrawer();
+          saveCurrentModeCfg(cfg); applyLiveIfVisible(false); renderDrawer();
         });
       });
-      $('desPrimary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.primaryColor = e.target.value; if ($('desPrimaryHex')) $('desPrimaryHex').textContent = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desSecondary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.secondaryColor = e.target.value; if ($('desSecondaryHex')) $('desSecondaryHex').textContent = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desAccent').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.accentColor = e.target.value; if ($('desAccentHex')) $('desAccentHex').textContent = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desFont').addEventListener('change', function (e) { cfg.fontFamily = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desFontScale').addEventListener('input', function (e) { cfg.fontScale = String(e.target.value); if ($('desScaleVal')) $('desScaleVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; CMS.saveDesign(); applyToSheets(); });
+      $('desPrimary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.primaryColor = e.target.value; if ($('desPrimaryHex')) $('desPrimaryHex').textContent = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desSecondary').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.secondaryColor = e.target.value; if ($('desSecondaryHex')) $('desSecondaryHex').textContent = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desAccent').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.accentColor = e.target.value; if ($('desAccentHex')) $('desAccentHex').textContent = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desFont').addEventListener('change', function (e) { cfg.fontFamily = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desFontScale').addEventListener('input', function (e) { cfg.fontScale = String(e.target.value); if ($('desScaleVal')) $('desScaleVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     } else if (activeTab === 'layout') {
       $('desHeaderStyle').value = cfg.headerStyle || 'ribbon';
       $('desHeaderAlign').value = cfg.headerAlign || 'center';
@@ -217,37 +292,62 @@
       $('desDensity').value = cfg.rowDensity || 'normal';
       $('desBorder').value = cfg.borderStyle || 'subtle';
       $('desCorner').value = cfg.cornerStyle || 'soft';
-      $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; CMS.saveDesign(); rerenderPreview(); });
-      $('desGstTitle').addEventListener('input', function (e) { cfg.gstTitleText = e.target.value; CMS.saveDesign(); rerenderPreview(); });
-      $('desTableStyle').addEventListener('change', function (e) { cfg.tableStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desTotalStyle').addEventListener('change', function (e) { cfg.totalStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desDensity').addEventListener('change', function (e) { cfg.rowDensity = e.target.value; CMS.saveDesign(); rerenderPreview(); });
-      $('desBorder').addEventListener('change', function (e) { cfg.borderStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desCorner').addEventListener('change', function (e) { cfg.cornerStyle = e.target.value; CMS.saveDesign(); applyToSheets(); });
+      $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desGstTitle')) {
+        $('desGstTitle').addEventListener('input', function (e) { cfg.gstTitleText = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      }
+      $('desTableStyle').addEventListener('change', function (e) { cfg.tableStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desTotalStyle').addEventListener('change', function (e) { cfg.totalStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desDensity').addEventListener('change', function (e) { cfg.rowDensity = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      $('desBorder').addEventListener('change', function (e) { cfg.borderStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desCorner').addEventListener('change', function (e) { cfg.cornerStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     } else {
-      $('desShowHsn').addEventListener('change', function (e) { cfg.showHsnSummary = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowBank').addEventListener('change', function (e) { cfg.showBankDetails = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowTerms').addEventListener('change', function (e) { cfg.showTerms = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowDecl').addEventListener('change', function (e) { cfg.showDeclaration = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowUnitCol').addEventListener('change', function (e) { cfg.showUnitCol = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowHsnCol').addEventListener('change', function (e) { cfg.showHsnCol = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowBrandTag').addEventListener('change', function (e) { cfg.showItemBrandTag = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
-      $('desShowQr').addEventListener('change', function (e) { cfg.showQr = e.target.checked; CMS.saveDesign(); applyToSheets(); });
-      $('desShowSig').addEventListener('change', function (e) { cfg.showSig = e.target.checked; CMS.saveDesign(); applyToSheets(); });
-      $('desShowSub').addEventListener('change', function (e) { cfg.showSub = e.target.checked; CMS.saveDesign(); applyToSheets(); });
-      $('desWatermark').addEventListener('input', function (e) { cfg.watermarkText = e.target.value; CMS.saveDesign(); applyToSheets(); });
-      $('desWmOpacity').addEventListener('input', function (e) { cfg.watermarkOpacity = String(e.target.value); if ($('desWmOpVal')) $('desWmOpVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; CMS.saveDesign(); applyToSheets(); });
+      if ($('desShowHsn')) $('desShowHsn').addEventListener('change', function (e) { cfg.showHsnSummary = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowBank')) $('desShowBank').addEventListener('change', function (e) { cfg.showBankDetails = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowTerms')) $('desShowTerms').addEventListener('change', function (e) { cfg.showTerms = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowDecl')) $('desShowDecl').addEventListener('change', function (e) { cfg.showDeclaration = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowUnitCol')) $('desShowUnitCol').addEventListener('change', function (e) { cfg.showUnitCol = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowHsnCol')) $('desShowHsnCol').addEventListener('change', function (e) { cfg.showHsnCol = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desShowBrandTag')) $('desShowBrandTag').addEventListener('change', function (e) { cfg.showItemBrandTag = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      $('desShowQr').addEventListener('change', function (e) { cfg.showQr = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desShowSig').addEventListener('change', function (e) { cfg.showSig = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desShowSub').addEventListener('change', function (e) { cfg.showSub = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desWatermark').addEventListener('input', function (e) { cfg.watermarkText = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desWmOpacity').addEventListener('input', function (e) { cfg.watermarkOpacity = String(e.target.value); if ($('desWmOpVal')) $('desWmOpVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     }
 
+    $('desCopyAllBtn').addEventListener('click', function () {
+      var ts = new Date().toISOString();
+      var snap = Object.assign({}, getModeCfg(designerMode));
+      if (!CMS.state.modeDesigns || typeof CMS.state.modeDesigns !== 'object') {
+        CMS.state.modeDesigns = {};
+      }
+      ['cash_memo', 'gst', 'quotation'].forEach(function (m) {
+        CMS.state.modeDesigns[m] = Object.assign({}, CMS.DEFAULT_DESIGN, snap, { updatedAt: ts });
+      });
+      if (CMS.saveModeDesigns) CMS.saveModeDesigns();
+      else CMS.saveDesign();
+      rerenderPreview();
+      CMS.showToast('Copied ' + modeLabel + ' design to Cash Memo, GST & Quotation');
+    });
+
     $('desResetBtn').addEventListener('click', function () {
-      CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN);
-      CMS.saveDesign(); rerenderPreview(); renderDrawer();
-      CMS.showToast('Design reset to default');
+      var fresh = Object.assign({}, CMS.DEFAULT_DESIGN, { updatedAt: new Date().toISOString() });
+      if (CMS.state.modeDesigns && typeof CMS.state.modeDesigns === 'object') {
+        CMS.state.modeDesigns[designerMode] = fresh;
+      }
+      if (isActiveEditorMode()) CMS.state.designCfg = fresh;
+      if (CMS.saveModeDesigns) CMS.saveModeDesigns();
+      else CMS.saveDesign();
+      applyLiveIfVisible(true);
+      renderDrawer();
+      CMS.showToast(modeLabel + ' design reset to default');
     });
   }
 
-  function open() {
+  function open(modeOverride) {
+    designerMode = normMode(modeOverride != null ? modeOverride : CMS.state.docMode);
     renderDrawer();
     $('designerBackdrop').hidden = false;
     $('designerDrawer').hidden = false;

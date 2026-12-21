@@ -466,7 +466,25 @@
             : mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, remoteBundle.gstCfg), lg);
           CMS.saveGstCfg();
         }
-        if (remoteBundle.designCfg && typeof remoteBundle.designCfg === 'object') {
+        if (remoteBundle.modeDesigns && typeof remoteBundle.modeDesigns === 'object' && !Array.isArray(remoteBundle.modeDesigns)) {
+          if (!CMS.state.modeDesigns || typeof CMS.state.modeDesigns !== 'object') {
+            CMS.state.modeDesigns = CMS.normalizeModeDesigns
+              ? CMS.normalizeModeDesigns(null, CMS.state.designCfg)
+              : { cash_memo: Object.assign({}, CMS.DEFAULT_DESIGN), gst: Object.assign({}, CMS.DEFAULT_DESIGN), quotation: Object.assign({}, CMS.DEFAULT_DESIGN) };
+          }
+          ['cash_memo', 'gst', 'quotation'].forEach(function (dm) {
+            var remD = remoteBundle.modeDesigns[dm];
+            if (!remD || typeof remD !== 'object' || Array.isArray(remD)) return;
+            var locD = CMS.state.modeDesigns[dm] || {};
+            var remTs = parseTs(remD.updatedAt);
+            var locTs = parseTs(locD.updatedAt);
+            if (!locD.updatedAt || (remTs && remTs > locTs)) {
+              CMS.state.modeDesigns[dm] = Object.assign({}, CMS.DEFAULT_DESIGN, locD, remD);
+            }
+          });
+          if (CMS.saveModeDesigns) CMS.saveModeDesigns();
+          else CMS.saveDesign();
+        } else if (remoteBundle.designCfg && typeof remoteBundle.designCfg === 'object') {
           CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN, CMS.state.designCfg, remoteBundle.designCfg);
           CMS.saveDesign();
         }
@@ -681,6 +699,7 @@
         firmId: fid,
         gstCfg: CMS.state.gstCfg || {},
         designCfg: CMS.state.designCfg || {},
+        modeDesigns: CMS.state.modeDesigns || null,
         catalog: CMS.state.catalog || {},
         parties: CMS.state.parties || {},
         catalogTombstones: CMS.state.catalogTombstones || {},
