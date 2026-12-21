@@ -120,13 +120,16 @@ h1, h2, h3, h4 {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xs);
   padding: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 14px;
 }
 
@@ -350,7 +353,9 @@ body.theme-dark .btn-primary { color: #042f2e; font-weight: 700; }
 /* Data Tables */
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);

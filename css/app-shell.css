@@ -230,10 +230,13 @@
   max-width: 1440px;
   width: 100%;
   margin: 0 auto;
+  min-width: 0;
 }
 
 .view-section {
   animation: fadeIn 0.18s ease;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* KPI Grid */
@@ -252,11 +255,14 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.kpi-value { font-family: var(--font-display); font-size: 23px; font-weight: 800; color: var(--ink); }
-.kpi-sub { font-size: 12px; color: var(--muted); }
+.kpi-value { font-family: var(--font-display); font-size: 23px; font-weight: 800; color: var(--ink); word-break: break-word; overflow-wrap: anywhere; }
+.kpi-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* Dashboard Grid */
 .dash-grid {
@@ -264,6 +270,12 @@
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+  width: 100%;
+  max-width: 100%;
+}
+.dash-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .quick-actions-grid {
@@ -297,7 +309,12 @@
 .donut-row {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.donut-row > div:last-child {
+  min-width: 150px;
 }
 .donut-box { position: relative; width: 108px; height: 108px; flex: none; }
 .donut-center {
@@ -706,12 +723,24 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
 
 /* v35.1 Mobile 360px Topbar & Zero-Overflow Polish */
 @media (max-width: 480px) {
-  .topbar { padding: 0 10px; gap: 6px; }
-  .topbar-title { font-size: 14.5px; }
-  .topbar-actions { gap: 5px; }
+  .topbar { padding: 0 8px; gap: 4px; }
+  .topbar-left { gap: 4px; }
+  .topbar-title { font-size: 14px; }
+  .topbar-actions { gap: 4px; flex: none; }
   #topSyncLabel { display: none; }
-  .sync-pill { padding: 0 8px; }
-  #topNewBillBtn { padding: 5px 9px; font-size: 12px; }
+  .sync-pill { padding: 0 7px; height: 32px; }
+  .search-trigger { padding: 0 8px; height: 32px; }
+  #themeToggleBtn { width: 32px; min-width: 32px; min-height: 32px; }
+  .mob-menu-btn { width: 34px; min-width: 34px; min-height: 34px; }
+  #topNewBillBtn { padding: 4px 8px; font-size: 11.5px; min-height: 32px; }
+  .card { padding: 14px; }
+  .kpi-card { padding: 12px 13px; }
+  .kpi-value { font-size: 17px; }
+  .quick-action-tile { padding: 11px; }
+  .dash-grid { gap: 12px; }
+  .view-section, .workspace-container, .main-col, .app-shell { max-width: 100vw; overflow-x: clip; }
+  .donut-row { justify-content: center; }
+  .donut-row > div:last-child { width: 100%; min-width: 0; }
 }
 
 /* v35.3 Unified Icon Action Bar (Desktop Preview Toolbar + Mobile Sticky Dock) */
@@ -1285,11 +1314,13 @@ body.theme-dark .topbar {
   color: #99f6e4;
   margin-bottom: 3px;
 }
+.dash-hero > * { min-width: 0; max-width: 100%; }
 .dash-hero-title {
   color: #ffffff !important;
   font-size: 21px;
   font-weight: 800;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .dash-hero-sub {
   font-size: 12.5px;
