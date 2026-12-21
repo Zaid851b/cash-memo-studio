@@ -107,7 +107,8 @@
       appVersion: 'v37.0-part5',
       firmId: fid,
       bearingSuite: suite,
-      accounting: acct
+      accounting: acct,
+      partyPricingBundle: (CMS.partyPricing && CMS.partyPricing.exportFirmPricingBundle) ? CMS.partyPricing.exportFirmPricingBundle() : {}
     });
     var canonical = JSON.stringify(pkg);
     return sha256Simple(canonical).then(function (hash) {
@@ -173,6 +174,9 @@
       var bs = parsed.bearingSuite;
       if (bs.bearings) CMS.bearingSuite.ledger.saveBearings(Object.assign(CMS.bearingSuite.ledger.getBearings(), bs.bearings));
       if (bs.suppliers) CMS.bearingSuite.ledger.saveSuppliers(Object.assign(CMS.bearingSuite.ledger.getSuppliers(), bs.suppliers));
+    }
+    if (parsed.partyPricingBundle && CMS.partyPricing && CMS.partyPricing.importFirmPricingBundle) {
+      CMS.partyPricing.importFirmPricingBundle(parsed.partyPricingBundle, { replaceExisting: false });
     }
     recordBackupHistory({ type: 'RESTORE_VERIFIED', memos: prev.memoCount, hash: (parsed.integritySha256 || '').slice(0, 12) });
     return prev;
