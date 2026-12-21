@@ -165,6 +165,9 @@
           '<label class="check-label"><input type="checkbox" id="desShowBank" ' + (cfg.showBankDetails !== false ? 'checked' : '') + '> Show Bank &amp; Payment Details</label>' +
           '<label class="check-label"><input type="checkbox" id="desShowTerms" ' + (cfg.showTerms !== false ? 'checked' : '') + '> Show Terms &amp; Conditions</label>' +
           '<label class="check-label"><input type="checkbox" id="desShowDecl" ' + (cfg.showDeclaration !== false ? 'checked' : '') + '> Show Certified Declaration Line</label>' +
+          '<label class="check-label"><input type="checkbox" id="desShowUnitCol" ' + (cfg.showUnitCol !== false ? 'checked' : '') + '> Show Unit Column</label>' +
+          '<label class="check-label"><input type="checkbox" id="desShowHsnCol" ' + (cfg.showHsnCol !== false ? 'checked' : '') + '> Show HSN/SAC Column</label>' +
+          '<label class="check-label"><input type="checkbox" id="desShowBrandTag" ' + (cfg.showItemBrandTag !== false ? 'checked' : '') + '> Show Brand Tag (from Bearing/Catalog)</label>' +
         '</div>' +
       '</div>' +
       '<div class="des-section">' +
@@ -227,6 +230,9 @@
       $('desShowBank').addEventListener('change', function (e) { cfg.showBankDetails = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
       $('desShowTerms').addEventListener('change', function (e) { cfg.showTerms = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
       $('desShowDecl').addEventListener('change', function (e) { cfg.showDeclaration = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
+      $('desShowUnitCol').addEventListener('change', function (e) { cfg.showUnitCol = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
+      $('desShowHsnCol').addEventListener('change', function (e) { cfg.showHsnCol = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
+      $('desShowBrandTag').addEventListener('change', function (e) { cfg.showItemBrandTag = e.target.checked; CMS.saveDesign(); rerenderPreview(); });
       $('desShowQr').addEventListener('change', function (e) { cfg.showQr = e.target.checked; CMS.saveDesign(); applyToSheets(); });
       $('desShowSig').addEventListener('change', function (e) { cfg.showSig = e.target.checked; CMS.saveDesign(); applyToSheets(); });
       $('desShowSub').addEventListener('change', function (e) { cfg.showSub = e.target.checked; CMS.saveDesign(); applyToSheets(); });

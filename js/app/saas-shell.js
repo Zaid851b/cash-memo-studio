@@ -53,10 +53,20 @@
     tb.innerHTML = quotes.map(function (q) {
       return '<tr><td><strong>' + CMS.esc(q.memoNo) + '</strong></td><td>' + CMS.esc(q.memoDate || '') + '</td><td>' + CMS.esc(q.clientName || 'Walk-in') + '</td>' +
         '<td class="text-right">₹' + CMS.money(q.netTotal) + '</td>' +
-        '<td class="text-right"><button type="button" class="btn btn-sm btn-primary q-open" data-no="' + CMS.esc(q.memoNo) + '">Open</button></td></tr>';
+        '<td class="text-right"><div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' +
+          '<button type="button" class="btn btn-sm q-conv-gst" data-no="' + CMS.esc(q.memoNo) + '">→ GST</button>' +
+          '<button type="button" class="btn btn-sm q-conv-memo" data-no="' + CMS.esc(q.memoNo) + '">→ Memo</button>' +
+          '<button type="button" class="btn btn-sm btn-primary q-open" data-no="' + CMS.esc(q.memoNo) + '">Open</button>' +
+        '</div></td></tr>';
     }).join('');
     tb.querySelectorAll('.q-open').forEach(function (b) {
       b.addEventListener('click', function () { CMS.editor.loadBill(b.dataset.no, false); });
+    });
+    tb.querySelectorAll('.q-conv-gst').forEach(function (b) {
+      b.addEventListener('click', function () { CMS.editor.convertQuotationTo(b.dataset.no, 'gst'); });
+    });
+    tb.querySelectorAll('.q-conv-memo').forEach(function (b) {
+      b.addEventListener('click', function () { CMS.editor.convertQuotationTo(b.dataset.no, 'cash_memo'); });
     });
   }
 

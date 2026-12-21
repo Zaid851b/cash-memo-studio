@@ -56,10 +56,17 @@
       '<div class="totals-row grand"><span>' + (isQuote ? 'Estimated Total' : 'Net Total') + '</span><span>₹' + CMS.money(m.netTotal) + '</span></div></div>' +
       '<div class="table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Item</th><th>Qty</th><th class="text-right">Rate</th><th class="text-right">Amt</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 
-    var foot = (!isQuote && m.paymentStatus !== 'paid' ? '<button type="button" class="btn btn-wa" id="readerMarkPaidBtn">Mark Paid</button>' : '') +
+    var foot = (isQuote ? '<button type="button" class="btn btn-primary" id="readerConvertGstBtn">→ GST Invoice</button><button type="button" class="btn" id="readerConvertMemoBtn">→ Cash Memo</button>' : '') +
+      (!isQuote && m.paymentStatus !== 'paid' ? '<button type="button" class="btn btn-wa" id="readerMarkPaidBtn">Mark Paid</button>' : '') +
       '<button type="button" class="btn" id="readerCloneBtn">Repeat Bill</button>' +
       '<button type="button" class="btn btn-primary" id="readerEditBtn">Edit Bill</button>';
     CMS.openGenericModal((isQuote ? 'Quotation ' : 'Bill ') + m.memoNo, body, foot);
+    if ($('readerConvertGstBtn')) {
+      $('readerConvertGstBtn').addEventListener('click', function () { CMS.closeModal('genericModal'); CMS.editor.convertQuotationTo(memoNo, 'gst'); });
+    }
+    if ($('readerConvertMemoBtn')) {
+      $('readerConvertMemoBtn').addEventListener('click', function () { CMS.closeModal('genericModal'); CMS.editor.convertQuotationTo(memoNo, 'cash_memo'); });
+    }
     if ($('readerMarkPaidBtn')) {
       $('readerMarkPaidBtn').addEventListener('click', function () {
         m.paymentStatus = 'paid'; m.updatedAt = new Date().toISOString();
@@ -109,9 +116,17 @@
           '<div class="kpi-card"><div class="kpi-label">Pending Due</div><div style="font-weight:800;color:var(--danger)">₹' + CMS.money(p.due) + '</div></div>' +
         '</div>' +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bill No</th><th>Date</th><th>Status</th><th class="text-right">Amount</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
-      var foot = '<button type="button" class="btn btn-wa" id="stmtWaShareBtn">Share on WhatsApp</button>';
+      var foot = '<button type="button" class="btn" id="stmtRecPayBtn">+ Receipt</button>' +
+        '<button type="button" class="btn" id="stmtSaleRetBtn">+ Sales Return</button>' +
+        '<button type="button" class="btn btn-wa" id="stmtWaShareBtn">WhatsApp</button>';
       CMS.openGenericModal('Party Ledger Statement', body, foot, 'modal-lg');
       $('stmtPartySel').addEventListener('change', function () { renderStmt(this.value); });
+      if ($('stmtRecPayBtn')) {
+        $('stmtRecPayBtn').addEventListener('click', function () { openReceiptModal(p.name); });
+      }
+      if ($('stmtSaleRetBtn')) {
+        $('stmtSaleRetBtn').addEventListener('click', function () { openSalesReturnModal(p.name); });
+      }
       $('stmtWaShareBtn').addEventListener('click', function () {
         var digits = String(p.mobile || '').replace(/\D+/g, '');
         if (digits.length === 10) digits = '91' + digits;
@@ -122,10 +137,63 @@
     renderStmt(selKey);
   }
 
+  function openReceiptModal(defaultParty) {
+    var parties = Object.values(CMS.state.parties || {}).map(function (p) { return p.name; }).sort();
+    var opts = parties.map(function (n) { return '<option value="' + CMS.esc(n) + '"' + (n === defaultParty ? ' selected' : '') + '>' + CMS.esc(n) + '</option>'; }).join('');
+    var body =
+      '<div class="field" style="margin-bottom:10px"><label>Party / Customer</label><input id="rcptParty" type="text" list="rcptPartyList" value="' + CMS.esc(defaultParty || '') + '" placeholder="Select or type party"><datalist id="rcptPartyList">' + opts + '</datalist></div>' +
+      '<div class="grid-2">' +
+        '<div class="field"><label>Amount Received (₹) *</label><input id="rcptAmt" type="number" min="0.01" step="0.01" placeholder="0.00"></div>' +
+        '<div class="field"><label>Payment Mode</label><select id="rcptMode"><option value="UPI">UPI</option><option value="Cash">Cash</option><option value="Bank / NEFT">Bank / NEFT</option><option value="Cheque">Cheque</option></select></div>' +
+      '</div>';
+    var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="rcptSaveBtn">Save Receipt</button>';
+    CMS.openGenericModal('Record Payment Receipt', body, foot, 'modal-sm');
+    $('rcptSaveBtn').addEventListener('click', function () {
+      var pn = ($('rcptParty').value || '').trim();
+      var amt = Number($('rcptAmt').value || 0);
+      if (!pn || !Number.isFinite(amt) || amt <= 0) { CMS.showToast('Enter valid party name and amount', 'error'); return; }
+      if (CMS.accounting && CMS.accounting.recordPaymentReceipt) {
+        CMS.accounting.recordPaymentReceipt('customer', pn, amt, $('rcptMode').value);
+      }
+      CMS.closeModal('genericModal');
+      render();
+      if (CMS.refreshDashboard) CMS.refreshDashboard();
+      CMS.showToast('Receipt ₹' + CMS.money(amt) + ' saved for ' + pn);
+    });
+  }
+
+  function openSalesReturnModal(defaultParty) {
+    var parties = Object.values(CMS.state.parties || {}).map(function (p) { return p.name; }).sort();
+    var opts = parties.map(function (n) { return '<option value="' + CMS.esc(n) + '"' + (n === defaultParty ? ' selected' : '') + '>' + CMS.esc(n) + '</option>'; }).join('');
+    var body =
+      '<div class="field" style="margin-bottom:10px"><label>Party / Customer</label><input id="sretParty" type="text" list="sretPartyList" value="' + CMS.esc(defaultParty || '') + '" placeholder="Select or type party"><datalist id="sretPartyList">' + opts + '</datalist></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>Return / Credit Note Amount (₹) *</label><input id="sretAmt" type="number" min="0.01" step="0.01" placeholder="0.00"></div>' +
+      '<div class="field"><label>Reason / Item Note</label><input id="sretNote" type="text" placeholder="e.g. Damaged bearing returned"></div>';
+    var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="sretSaveBtn">Save Sales Return</button>';
+    CMS.openGenericModal('Record Sales Return', body, foot, 'modal-sm');
+    $('sretSaveBtn').addEventListener('click', function () {
+      var pn = ($('sretParty').value || '').trim();
+      var amt = Number($('sretAmt').value || 0);
+      if (!pn || !Number.isFinite(amt) || amt <= 0) { CMS.showToast('Enter valid party name and return amount', 'error'); return; }
+      if (CMS.accounting && CMS.accounting.recordSalesReturn) {
+        CMS.accounting.recordSalesReturn(pn, amt, $('sretNote').value.trim());
+      }
+      CMS.closeModal('genericModal');
+      render();
+      if (CMS.refreshDashboard) CMS.refreshDashboard();
+      CMS.showToast('Sales Return ₹' + CMS.money(amt) + ' saved');
+    });
+  }
+
   function deleteBill(memoNo) {
     var rec = CMS.state.memos[memoNo];
     if (!rec) return;
     if (!confirm('Delete bill ' + memoNo + ' (' + (rec.clientName || 'Walk-in') + ')?')) return;
+    if (CMS.bearingSuite && CMS.bearingSuite.reverseStockForSale) {
+      try { CMS.bearingSuite.reverseStockForSale(memoNo, 'Deleted'); } catch (e) {}
+    }
     CMS.state.deletedTombstones[memoNo] = new Date().toISOString();
     delete CMS.state.memos[memoNo];
     CMS.state.pendingSync = true;
@@ -287,6 +355,8 @@
   }
 
   function init() {
+    if ($('khataReceiptBtn')) $('khataReceiptBtn').addEventListener('click', function () { openReceiptModal(''); });
+    if ($('khataReturnBtn')) $('khataReturnBtn').addEventListener('click', function () { openSalesReturnModal(''); });
     $('ledgerSearchInput').addEventListener('input', render);
     $('ledgerMonthFilter').addEventListener('change', render);
     $('ledgerStatusFilter').addEventListener('change', render);
@@ -306,5 +376,5 @@
     });
   }
 
-  CMS.khata = { init: init, render: render, openPartyStatement: openPartyStatement, computeBillFinancials: computeBillFinancials };
+  CMS.khata = { init: init, render: render, openPartyStatement: openPartyStatement, openReceiptModal: openReceiptModal, openSalesReturnModal: openSalesReturnModal, computeBillFinancials: computeBillFinancials };
 })();

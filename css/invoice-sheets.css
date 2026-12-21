@@ -908,6 +908,20 @@ table.gst-items-table tr.gst-total-bar td {
   border-color: rgba(255, 255, 255, 0.28);
 }
 
+.gst-item-brand {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0.5px 5px;
+  font-size: 7.5px;
+  font-weight: 700;
+  color: var(--memo-primary, #081b33);
+  background: var(--memo-info-bg-2, #eef3f9);
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+
 /* Row Density & Border Weight Designer Variants */
 .gst-sheet-box.memo-density-compact table.gst-items-table td { padding: 3.5px 5px; }
 .gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-filler-row td { height: 15px; }

@@ -6,13 +6,14 @@
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <title>Cash Memo Studio — Commercial Billing &amp; Khata Workspace</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/design-system.css?v=37.8">
-<link rel="stylesheet" href="./css/app-shell.css?v=37.8">
-<link rel="stylesheet" href="./css/invoice-sheets.css?v=37.8">
+<link rel="stylesheet" href="./css/design-system.css?v=38.0">
+<link rel="stylesheet" href="./css/app-shell.css?v=38.0">
+<link rel="stylesheet" href="./css/invoice-sheets.css?v=38.0">
 </head>
 <body class="mob-editor-edit">
 
@@ -225,7 +226,10 @@
               </div>
 
               <div class="field" style="margin-bottom:12px">
-                <label for="clientName" id="clientNameLabel">Customer / Party Name</label>
+                <div class="label-with-action">
+                  <label for="clientName" id="clientNameLabel">Customer / Party Name</label>
+                  <button type="button" class="link-mini-btn" id="applyPartyRatesBtn" title="Apply saved custom rates for this party to items below">Apply Saved Rates</button>
+                </div>
                 <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
                   <input id="clientName" type="text" placeholder="Walk-in customer or select party" list="partyNameDatalist">
                   <button type="button" class="btn btn-sm" id="pickPartyBtn" title="Choose from saved parties">Parties</button>
@@ -274,6 +278,10 @@
                     <input id="gstBuyerState" type="text" placeholder="24 - Gujarat">
                   </div>
                 </div>
+                <label class="check-label" style="margin-bottom:10px">
+                  <input id="gstPerItemMode" type="checkbox">
+                  <span>Use Per-Item GST Slab (for mixed 5% / 12% / 18% / 28% bills)</span>
+                </label>
                 <details class="disclosure">
                   <summary>Transport, PAN &amp; e-Way Details <span>▾</span></summary>
                   <div class="grid-2" style="margin-bottom:10px">
@@ -459,6 +467,8 @@
           <div class="card-head" style="flex-wrap:wrap">
             <div class="card-title">Bills &amp; Khata Register <span class="badge" id="khataCountBadge">0</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" id="khataReceiptBtn">+ Receipt</button>
+              <button type="button" class="btn btn-sm" id="khataReturnBtn">+ Return</button>
               <button type="button" class="btn btn-sm" id="exportCsvBtn">Export CSV</button>
               <button type="button" class="btn btn-sm btn-primary" id="khataSyncBtn">Sync Drive</button>
             </div>
@@ -790,6 +800,7 @@
               </div>
             </div>
             <button type="button" class="btn btn-full btn-primary" id="syncDriveNowBtn">Sync All Records Now</button>
+            <div id="syncHealthPanel" class="sync-health-panel"></div>
           </div>
 
           <div class="card">
@@ -929,7 +940,7 @@
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v37.8-PRO</span>
+            <span>Build: CMS-v38.0-PRO</span>
             <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
           </div>
         </div>
@@ -1112,30 +1123,30 @@
 
 <div id="toastHost"></div>
 
-<!-- External Libraries -->
+<!-- External Auth & Offline-Bundled Export Libraries -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" onload="window.__onQrReady && window.__onQrReady()" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=function(){window.__onQrReady && window.__onQrReady();};document.head.appendChild(s);"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
+<script src="./lib/qrcode.min.js?v=38.0" onload="window.__onQrReady && window.__onQrReady()"></script>
+<script src="./lib/html2canvas.min.js?v=38.0"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=37.8"></script>
-<script src="./js/core/license.js?v=37.8"></script>
-<script src="./js/core/drive-sync.js?v=37.8"></script>
-<script src="./js/core/drive-auto-reconnect.js?v=37.8"></script>
-<script src="./js/core/config.js?v=37.8"></script>
-<script src="./js/core/pin-lock.js?v=37.8"></script>
-<script src="./js/billing/designer.js?v=37.8"></script>
-<script src="./js/billing/thermal.js?v=37.8"></script>
-<script src="./js/billing/editor.js?v=37.8"></script>
-<script src="./js/business/khata.js?v=37.8"></script>
-<script src="./js/business/catalog.js?v=37.8"></script>
-<script src="./js/business/party-pricing.js?v=37.8"></script>
-<script src="./js/app/settings.js?v=37.8"></script>
-<script src="./js/app/app.js?v=37.8"></script>
-<script src="./js/app/saas-shell.js?v=37.8"></script>
-<script src="./js/business/bearing-inventory.js?v=37.8"></script>
-<script src="./js/business/accounting.js?v=37.8"></script>
-<script src="./js/app/security-backup.js?v=37.8"></script>
+<script src="./js/core/store.js?v=38.0"></script>
+<script src="./js/core/license.js?v=38.0"></script>
+<script src="./js/core/drive-sync.js?v=38.0"></script>
+<script src="./js/core/drive-auto-reconnect.js?v=38.0"></script>
+<script src="./js/core/config.js?v=38.0"></script>
+<script src="./js/core/pin-lock.js?v=38.0"></script>
+<script src="./js/billing/designer.js?v=38.0"></script>
+<script src="./js/billing/thermal.js?v=38.0"></script>
+<script src="./js/billing/editor.js?v=38.0"></script>
+<script src="./js/business/khata.js?v=38.0"></script>
+<script src="./js/business/catalog.js?v=38.0"></script>
+<script src="./js/business/party-pricing.js?v=38.0"></script>
+<script src="./js/app/settings.js?v=38.0"></script>
+<script src="./js/app/app.js?v=38.0"></script>
+<script src="./js/app/saas-shell.js?v=38.0"></script>
+<script src="./js/business/bearing-inventory.js?v=38.0"></script>
+<script src="./js/business/accounting.js?v=38.0"></script>
+<script src="./js/app/security-backup.js?v=38.0"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">

@@ -132,18 +132,76 @@
     } catch (e) { return []; }
   }
 
+  // Zero-dependency IndexedDB auto-snapshot engine (bypasses 5MB localStorage limit)
+  var IDB_NAME = 'cms_backups_idb_v1';
+  var IDB_STORE = 'snapshots';
+
+  function openSnapshotDb() {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB unavailable')); return; }
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function (e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('IDB open failed')); };
+    });
+  }
+
+  function saveSnapshotToIdb(entry) {
+    return openSnapshotDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(entry);
+        tx.oncomplete = function () { resolve(entry); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function listIdbSnapshots(firmId) {
+    var fid = firmId || activeFirmId();
+    return openSnapshotDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = function () {
+          var all = (req.result || []).filter(function (x) { return x && x.firmId === fid; })
+            .sort(function (a, b) { return String(b.savedAt || '').localeCompare(String(a.savedAt || '')); });
+          resolve(all.slice(0, 10));
+        };
+        req.onerror = function () { resolve([]); };
+      });
+    }).catch(function () { return []; });
+  }
+
   function runAutoLocalBackup() {
     return buildFullBackupPackage().then(function (pkg) {
-      var snapKey = 'cms_auto_backup_v37_' + activeFirmId();
-      var serialized = JSON.stringify({ savedAt: new Date().toISOString(), integritySha256: pkg.integritySha256, package: pkg });
-      // Avoid doubling localStorage usage into QuotaExceededError for large firms with embedded images
-      if (serialized.length > 800000) {
-        recordBackupHistory({ type: 'AUTO_SKIPPED_SIZE', memos: Object.keys(pkg.memos || {}).length, hash: (pkg.integritySha256 || '').slice(0, 12) });
+      var fid = activeFirmId();
+      var snapId = fid + '__' + new Date().toISOString().slice(0, 10);
+      var entry = {
+        id: snapId,
+        firmId: fid,
+        savedAt: new Date().toISOString(),
+        memoCount: Object.keys(pkg.memos || {}).length,
+        integritySha256: pkg.integritySha256,
+        package: pkg
+      };
+      return saveSnapshotToIdb(entry).then(function () {
+        recordBackupHistory({ type: 'AUTO_IDB', memos: entry.memoCount, hash: (pkg.integritySha256 || '').slice(0, 12) });
         return pkg;
-      }
-      CMS.safeSetItem(snapKey, serialized);
-      recordBackupHistory({ type: 'AUTO_LOCAL', memos: Object.keys(pkg.memos || {}).length, hash: (pkg.integritySha256 || '').slice(0, 12) });
-      return pkg;
+      }).catch(function () {
+        var snapKey = 'cms_auto_backup_v37_' + fid;
+        var serialized = JSON.stringify(entry);
+        if (serialized.length <= 800000) {
+          CMS.safeSetItem(snapKey, serialized);
+          recordBackupHistory({ type: 'AUTO_LOCAL', memos: entry.memoCount, hash: (pkg.integritySha256 || '').slice(0, 12) });
+        }
+        return pkg;
+      });
     });
   }
 
@@ -246,7 +304,10 @@
         '<button type="button" class="btn btn-primary" id="exportEncryptedBkpBtn">Export Encrypted Backup</button>' +
         '<button type="button" class="btn" id="importEncryptedBkpBtn">Import Encrypted (.cmsenc)</button>' +
       '</div>' +
-      '<button type="button" class="btn btn-full" id="runAutoLocalBkpBtn" style="margin-bottom:10px">Snapshot Local Now</button>' +
+      '<div class="grid-2" style="margin-bottom:10px">' +
+        '<button type="button" class="btn" id="runAutoLocalBkpBtn">Save Snapshot Now</button>' +
+        '<button type="button" class="btn" id="viewIdbSnapshotsBtn">View Restore Points</button>' +
+      '</div>' +
       '<input id="importEncryptedBkpInput" type="file" accept=".cmsenc,text/plain,application/octet-stream" hidden>' +
       '<div class="muted" style="font-size:12px;margin-bottom:8px">Recent Backups (' + hist.length + '):</div>' +
       '<div class="alerts-list">' + (hist.length ? hist.slice(0, 5).map(function (h) {
@@ -273,8 +334,27 @@
     });
 
     $('runAutoLocalBkpBtn').addEventListener('click', function () {
-      runAutoLocalBackup().then(function () { CMS.showToast('Local snapshot saved'); });
+      runAutoLocalBackup().then(function () { CMS.showToast('Snapshot saved to IndexedDB'); });
     });
+    if ($('viewIdbSnapshotsBtn')) {
+      $('viewIdbSnapshotsBtn').addEventListener('click', function () {
+        listIdbSnapshots().then(function (list) {
+          var body = list.length ? '<div class="alerts-list">' + list.map(function (s, i) {
+            return '<div class="alert-row"><div><strong>' + CMS.esc(s.savedAt.slice(0, 16).replace('T', ' ')) + '</strong><div class="muted" style="font-size:11px">' + s.memoCount + ' bills • #' + CMS.esc((s.integritySha256 || '').slice(0, 8)) + '</div></div><button type="button" class="btn btn-sm btn-primary idb-rest-btn" data-i="' + i + '">Restore</button></div>';
+          }).join('') + '</div>' : '<div class="empty-state"><h4>No restore points yet</h4><p>Click "Save Snapshot Now" to create an IndexedDB restore point.</p></div>';
+          CMS.openGenericModal('Daily Auto-Snapshots (IndexedDB)', body, '<button type="button" class="btn" data-close-modal="genericModal">Close</button>', 'modal-sm');
+          document.querySelectorAll('.idb-rest-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var snap = list[Number(btn.dataset.i)];
+              if (!snap || !snap.package) return;
+              restoreVerifiedBackup(snap.package, { expectedFirmId: activeFirmId() });
+              CMS.closeModal('genericModal');
+              CMS.showToast('Restored snapshot (' + snap.memoCount + ' bills)');
+            });
+          });
+        });
+      });
+    }
 
     if ($('importEncryptedBkpBtn') && $('importEncryptedBkpInput')) {
       $('importEncryptedBkpBtn').addEventListener('click', function () {
@@ -343,6 +423,7 @@
     verifyIntegrity: verifyIntegrity,
     restoreVerifiedBackup: restoreVerifiedBackup,
     runAutoLocalBackup: runAutoLocalBackup,
+    listIdbSnapshots: listIdbSnapshots,
     getBackupHistory: getBackupHistory
   };
 })();

@@ -1,36 +1,40 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v37.8 — PWA SERVICE WORKER (sw.js)
-   Static App Shell Cache • Network-First HTML • Bypasses Google OAuth/Drive
+   CASH MEMO STUDIO v38.0 — PWA SERVICE WORKER (sw.js)
+   100% Offline Static Shell + Export Libs + PNG Icons • Bypasses Google APIs
    ========================================================================== */
-var CACHE_NAME = 'cms-studio-v37.8';
+var CACHE_NAME = 'cms-studio-v38.0';
 var STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './logo.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
   './privacy.html',
   './terms.html',
-  './css/design-system.css?v=37.8',
-  './css/app-shell.css?v=37.8',
-  './css/invoice-sheets.css?v=37.8',
-  './js/core/store.js?v=37.8',
-  './js/core/license.js?v=37.8',
-  './js/core/drive-sync.js?v=37.8',
-  './js/core/drive-auto-reconnect.js?v=37.8',
-  './js/core/config.js?v=37.8',
-  './js/core/pin-lock.js?v=37.8',
-  './js/billing/designer.js?v=37.8',
-  './js/billing/thermal.js?v=37.8',
-  './js/billing/editor.js?v=37.8',
-  './js/business/khata.js?v=37.8',
-  './js/business/catalog.js?v=37.8',
-  './js/business/party-pricing.js?v=37.8',
-  './js/app/settings.js?v=37.8',
-  './js/app/app.js?v=37.8',
-  './js/app/saas-shell.js?v=37.8',
-  './js/business/bearing-inventory.js?v=37.8',
-  './js/business/accounting.js?v=37.8',
-  './js/app/security-backup.js?v=37.8'
+  './css/design-system.css?v=38.0',
+  './css/app-shell.css?v=38.0',
+  './css/invoice-sheets.css?v=38.0',
+  './lib/qrcode.min.js?v=38.0',
+  './lib/html2canvas.min.js?v=38.0',
+  './js/core/store.js?v=38.0',
+  './js/core/license.js?v=38.0',
+  './js/core/drive-sync.js?v=38.0',
+  './js/core/drive-auto-reconnect.js?v=38.0',
+  './js/core/config.js?v=38.0',
+  './js/core/pin-lock.js?v=38.0',
+  './js/billing/designer.js?v=38.0',
+  './js/billing/thermal.js?v=38.0',
+  './js/billing/editor.js?v=38.0',
+  './js/business/khata.js?v=38.0',
+  './js/business/catalog.js?v=38.0',
+  './js/business/party-pricing.js?v=38.0',
+  './js/app/settings.js?v=38.0',
+  './js/app/app.js?v=38.0',
+  './js/app/saas-shell.js?v=38.0',
+  './js/business/bearing-inventory.js?v=38.0',
+  './js/business/accounting.js?v=38.0',
+  './js/app/security-backup.js?v=38.0'
 ];
 
 self.addEventListener('install', function (event) {

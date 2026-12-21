@@ -1,24 +1,26 @@
-# Cash Memo Studio v37.3 — Multi-Firm Billing, GST & Business Suite
+# Cash Memo Studio v38.0 — Multi-Firm Billing, GST & Business Suite
 
-Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledger, Party-Wise Pricing, Bearing Inventory, Thermal POS & Google Drive Cloud Sync** PWA.
+Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledger, Party-Wise Pricing, Bearing Inventory, Thermal POS & Google Drive Cloud Sync** PWA (with **100% offline-bundled** QR & HD PNG export libraries and native PNG app icons).
 
 ## Project Structure
 ```text
 cash-memo-studio/
-├── index.html                  # App shell & views (GitHub Pages root)
-├── manifest.json               # PWA manifest
-├── sw.js                       # Service Worker (cms-studio-v37.3)
-├── logo.svg                    # Brand/PWA icon
+├── index.html                  # App shell & 12 views (GitHub Pages root)
+├── manifest.json               # PWA manifest (PNG 192/512 + SVG icons)
+├── sw.js                       # Service Worker (cms-studio-v38.0)
+├── logo.svg                    # Brand vector icon
+├── icons/                      # Native PNG icons (192x192, 512x512)
+├── lib/                        # Offline-bundled qrcode.min.js & html2canvas.min.js
 ├── privacy.html / terms.html   # Policy pages
 ├── css/
 │   ├── design-system.css       # Design tokens, dark mode & components
-│   ├── app-shell.css           # Sidebar, topbar, mobile drawer & workspace layout
-│   └── invoice-sheets.css      # Cash Memo, GST Invoice, Quotation & 80mm Thermal print CSS
+│   ├── app-shell.css           # Sidebar, glass topbar, mobile drawer & layout
+│   └── invoice-sheets.css      # Cash Memo, GST Invoice, Quotation & Thermal CSS
 ├── js/
 │   ├── core/                   # Multi-firm store, config, license, PIN lock, Drive sync
-│   ├── billing/                # Bill editor, live designer, 80mm thermal POS
+│   ├── billing/                # Bill editor, tabbed designer, 80mm thermal POS
 │   ├── business/               # Catalog, party pricing, khata, bearing inventory, accounting
-│   └── app/                    # Settings, router/dashboard, navigation shell, encrypted backup
+│   └── app/                    # Settings, router/dashboard, nav shell, IDB/encrypted backup
 └── docs/                       # CHANGELOG, BUG_REPORT, MIGRATION, TEST_REPORT
 ```
 

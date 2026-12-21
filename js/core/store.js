@@ -35,12 +35,12 @@
   };
 
   var FIRM_MODULES = [
-    'memos', 'deletedTombstones', 'pendingSync', 'profile', 'driveMeta',
+    'memos', 'deletedTombstones', 'catalogTombstones', 'partyTombstones', 'pendingSync', 'profile', 'driveMeta',
     'driveToken', 'gstCfg', 'designCfg', 'catalog', 'parties', 'quoteMeta',
     'docMode', 'logo', 'signature', 'customQr', 'modeBranding', 'theme',
     'termsNote', 'qrLockDefault', 'partyPricing',
     'bearing_items_v1', 'suppliers_v1', 'purchases_v1', 'expenses_v1',
-    'stock_history_v1', 'applied_tx_ids_v1',
+    'stock_history_v1', 'applied_tx_ids_v1', 'sale_allocations_v1',
     'acct_journal_v1', 'sales_returns_v1', 'payment_receipts_v1'
   ];
 
@@ -246,6 +246,9 @@
     showBankDetails: true,
     showTerms: true,
     showDeclaration: true,
+    showUnitCol: true,
+    showHsnCol: true,
+    showItemBrandTag: true,
     showQr: true,
     showSig: true,
     showSub: true
@@ -567,6 +570,8 @@
     var ok = true;
     ok = safeSetItem(firmKey(firmId, 'memos'), JSON.stringify(bundle.memos || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'deletedTombstones'), JSON.stringify(bundle.deletedTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'catalogTombstones'), JSON.stringify(bundle.catalogTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'partyTombstones'), JSON.stringify(bundle.partyTombstones || {})) && ok;
     ok = safeSetItem(firmKey(firmId, 'pendingSync'), bundle.pendingSync ? '1' : '0') && ok;
     ok = safeSetItem(firmKey(firmId, 'profile'), JSON.stringify(bundle.profile || Object.assign({}, DEFAULT_PROFILE))) && ok;
     ok = safeSetItem(firmKey(firmId, 'driveMeta'), JSON.stringify(bundle.driveMeta || { spreadsheetId: '', spreadsheetName: makeSafeSheetName((bundle.profile && bundle.profile.shopName) || 'Firm', firmId, false), connectedEmail: '', permanentlyBound: false })) && ok;
@@ -622,6 +627,10 @@
     if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
     var deletedTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'deletedTombstones')), {}, firmKey(firmId, 'deletedTombstones'));
     if (!deletedTombstones || typeof deletedTombstones !== 'object' || Array.isArray(deletedTombstones)) deletedTombstones = {};
+    var catalogTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalogTombstones')), {}, firmKey(firmId, 'catalogTombstones'));
+    if (!catalogTombstones || typeof catalogTombstones !== 'object' || Array.isArray(catalogTombstones)) catalogTombstones = {};
+    var partyTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'partyTombstones')), {}, firmKey(firmId, 'partyTombstones'));
+    if (!partyTombstones || typeof partyTombstones !== 'object' || Array.isArray(partyTombstones)) partyTombstones = {};
     var quoteMeta = Object.assign({ validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' }, safeJsonParse(localStorage.getItem(firmKey(firmId, 'quoteMeta')), {}, firmKey(firmId, 'quoteMeta')));
     var docMode = localStorage.getItem(firmKey(firmId, 'docMode')) || 'cash_memo';
     if (['cash_memo', 'gst', 'quotation'].indexOf(docMode) === -1) docMode = 'cash_memo';
@@ -645,6 +654,8 @@
       parties: parties,
       partyPricing: partyPricing,
       deletedTombstones: deletedTombstones,
+      catalogTombstones: catalogTombstones,
+      partyTombstones: partyTombstones,
       quoteMeta: quoteMeta,
       docMode: docMode,
       logo: isSafeImageDataUrl(rawLogo) ? rawLogo : '',
@@ -793,6 +804,8 @@
     st.parties = data.parties;
     st.partyPricing = data.partyPricing || {};
     st.deletedTombstones = data.deletedTombstones;
+    st.catalogTombstones = data.catalogTombstones || {};
+    st.partyTombstones = data.partyTombstones || {};
     st.quoteMeta = data.quoteMeta;
     st.docMode = data.docMode;
     st.logo = data.logo;
@@ -817,7 +830,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2026.12.22.06-V37.8-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2026.12.22.07-V38.0-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -835,6 +848,8 @@
       parties: initialData.parties,
       partyPricing: initialData.partyPricing || {},
       deletedTombstones: initialData.deletedTombstones,
+      catalogTombstones: initialData.catalogTombstones || {},
+      partyTombstones: initialData.partyTombstones || {},
       quoteMeta: initialData.quoteMeta,
       docMode: initialData.docMode,
       logo: initialData.logo,
@@ -919,10 +934,14 @@
       return safeSetItem(firmKey(this.state.activeFirmId, 'designCfg'), JSON.stringify(this.state.designCfg));
     },
     saveCatalog: function () {
-      return safeSetItem(firmKey(this.state.activeFirmId, 'catalog'), JSON.stringify(this.state.catalog));
+      var fid = this.state.activeFirmId;
+      safeSetItem(firmKey(fid, 'catalogTombstones'), JSON.stringify(this.state.catalogTombstones || {}));
+      return safeSetItem(firmKey(fid, 'catalog'), JSON.stringify(this.state.catalog));
     },
     saveParties: function () {
-      return safeSetItem(firmKey(this.state.activeFirmId, 'parties'), JSON.stringify(this.state.parties));
+      var fid = this.state.activeFirmId;
+      safeSetItem(firmKey(fid, 'partyTombstones'), JSON.stringify(this.state.partyTombstones || {}));
+      return safeSetItem(firmKey(fid, 'parties'), JSON.stringify(this.state.parties));
     },
     savePartyPricing: function () {
       return safeSetItem(firmKey(this.state.activeFirmId, 'partyPricing'), JSON.stringify(this.state.partyPricing || {}));

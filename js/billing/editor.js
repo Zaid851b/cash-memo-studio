@@ -132,11 +132,28 @@
     var taxableAmount = Math.max(0, gross - appliedDiscount);
 
     var isGst = CMS.state.docMode === 'gst';
+    var perItemGst = isGst && Boolean(CMS.state.gstBillMeta && CMS.state.gstBillMeta.perItemGst);
     var gstRatePct = isGst ? Math.max(0, Number(CMS.state.gstBillMeta.gstRate) || 0) : 0;
     var gstTaxType = CMS.state.gstBillMeta.taxMode || 'cgst_sgst';
-    var cgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
-    var sgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
-    var igstAmount = (isGst && gstTaxType === 'igst') ? CMS.round2(taxableAmount * gstRatePct / 100) : 0;
+    var cgstAmount = 0, sgstAmount = 0, igstAmount = 0;
+    if (perItemGst && activeItems.length > 0 && itemsSubtotal > 0) {
+      var shareRatio = taxableAmount / itemsSubtotal;
+      activeItems.forEach(function (it) {
+        var lineAmt = Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0);
+        var lineTaxable = lineAmt * shareRatio;
+        var lr = it.gstRate != null && it.gstRate !== '' ? Math.max(0, Number(it.gstRate) || 0) : gstRatePct;
+        if (gstTaxType === 'igst') {
+          igstAmount = CMS.round2(igstAmount + CMS.round2(lineTaxable * lr / 100));
+        } else {
+          cgstAmount = CMS.round2(cgstAmount + CMS.round2(lineTaxable * (lr / 2) / 100));
+          sgstAmount = CMS.round2(sgstAmount + CMS.round2(lineTaxable * (lr / 2) / 100));
+        }
+      });
+    } else {
+      cgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
+      sgstAmount = (isGst && gstTaxType !== 'igst') ? CMS.round2(taxableAmount * (gstRatePct / 2) / 100) : 0;
+      igstAmount = (isGst && gstTaxType === 'igst') ? CMS.round2(taxableAmount * gstRatePct / 100) : 0;
+    }
     var totalGstAmount = isGst ? CMS.round2(gstTaxType === 'igst' ? igstAmount : (cgstAmount + sgstAmount)) : 0;
 
     var rawNet = CMS.round2(Math.max(0, taxableAmount + totalGstAmount));
@@ -202,32 +219,61 @@
 
   function renderItemEditors() {
     var isGst = CMS.state.docMode === 'gst';
+    var perItemGst = isGst && Boolean(CMS.state.gstBillMeta && CMS.state.gstBillMeta.perItemGst);
+    var defGst = String(CMS.state.gstBillMeta.gstRate || '18');
     var defHsn = CMS.state.gstCfg.defaultHsn || 'HSN';
     var defUnit = CMS.state.gstCfg.defaultUnit || 'PCS';
     var host = $('itemEditors');
     if (!host) return;
+    var actParty = (CMS.partyPricing && CMS.partyPricing.getPartyByName && $('clientName')) ? CMS.partyPricing.getPartyByName($('clientName').value) : null;
 
     host.innerHTML = CMS.state.items.map(function (it, idx) {
       var lineAmt = Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0);
+      var hintHtml = '';
+      var dTrim = String(it.description || '').trim();
+      if (dTrim) {
+        var catRec = CMS.state.catalog[dTrim.toUpperCase()];
+        if (actParty && actParty.partyId && catRec && catRec.itemId && CMS.partyPricing.getRateForPartyItem) {
+          var pr = CMS.partyPricing.getRateForPartyItem(actParty.partyId, catRec.itemId);
+          if (pr !== null && Math.abs(Number(it.rate) - pr) < 0.01) {
+            hintHtml = '<div class="item-rate-hint is-party">Party Rate ✓</div>';
+          } else if (pr !== null) {
+            hintHtml = '<div class="item-rate-hint">Saved ₹' + CMS.money(pr, 0) + '</div>';
+          }
+        }
+      }
+      var slabSel = perItemGst
+        ? '<select data-f="gstRate" aria-label="Item GST %">' + ['0', '5', '12', '18', '28'].map(function (r) {
+            var curR = String(it.gstRate != null && it.gstRate !== '' ? it.gstRate : defGst);
+            return '<option value="' + r + '"' + (curR === r ? ' selected' : '') + '>' + r + '%</option>';
+          }).join('') + '</select>'
+        : '';
       return '<div class="item-row-card" data-idx="' + idx + '">' +
         '<div class="item-row-top">' +
           '<input type="text" data-f="description" list="itemDescDatalist" placeholder="Item / description" value="' + CMS.esc(it.description) + '">' +
           '<button type="button" class="btn btn-icon btn-danger remove-item-btn" title="Remove item">×</button>' +
         '</div>' +
-        (isGst ? '<div class="item-row-gst-meta">' +
+        (isGst ? '<div class="item-row-gst-meta' + (perItemGst ? ' has-slab' : '') + '">' +
           '<input type="text" data-f="hsn" placeholder="HSN (' + CMS.esc(defHsn) + ')" value="' + CMS.esc(it.hsn || '') + '">' +
           '<input type="text" data-f="unit" placeholder="' + CMS.esc(defUnit) + '" value="' + CMS.esc(it.unit || '') + '" style="text-transform:uppercase">' +
+          slabSel +
         '</div>' : '') +
         '<div class="item-row-nums">' +
           '<input type="number" data-f="qty" min="0" step="any" placeholder="Qty" value="' + CMS.esc(it.qty) + '">' +
           '<input type="number" data-f="rate" min="0" step="0.01" placeholder="Rate ₹" value="' + (it.rate === '' || it.rate == null ? '' : CMS.esc(it.rate)) + '">' +
-          '<div class="item-line-total">₹' + CMS.money(lineAmt) + '</div>' +
+          '<div style="text-align:right"><div class="item-line-total">₹' + CMS.money(lineAmt) + '</div>' + hintHtml + '</div>' +
         '</div>' +
       '</div>';
     }).join('');
 
     host.querySelectorAll('.item-row-card').forEach(function (card) {
       var i = Number(card.dataset.idx);
+      card.querySelectorAll('select[data-f="gstRate"]').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+          CMS.state.items[i].gstRate = sel.value;
+          renderPreview(true);
+        });
+      });
       card.querySelectorAll('input').forEach(function (inp) {
         inp.addEventListener('input', function () {
           var f = inp.dataset.f;
@@ -493,6 +539,10 @@
     var showBank = dCfg.showBankDetails !== false;
     var showTerms = dCfg.showTerms !== false;
     var showDecl = dCfg.showDeclaration !== false;
+    var showUnitCol = dCfg.showUnitCol !== false;
+    var showHsnCol = dCfg.showHsnCol !== false;
+    var showBrandTag = dCfg.showItemBrandTag !== false;
+    var visibleColCount = 5 + (showUnitCol ? 1 : 0) + (showHsnCol ? 1 : 0);
     var supName = g.supplierName || p.shopName || 'YOUR COMPANY NAME';
     var supAddr = g.supplierAddr || p.shopSub || '';
     var supPan = g.supplierPan || CMS.extractPanFromGstin(g.supplierGstin);
@@ -547,11 +597,13 @@
         var it = entry.item;
         var q = Math.max(0, Number(it.qty) || 0), r = Math.max(0, Number(it.rate) || 0);
         pageQty += q; pageSub = CMS.round2(pageSub + (q * r));
+        var catObj = CMS.state.catalog[String(it.description || '').trim().toUpperCase()] || null;
+        var brandSub = (showBrandTag && catObj && catObj.brand) ? '<span class="gst-item-brand">' + CMS.esc(catObj.brand) + '</span>' : '';
         return '<tr class="gst-item-row">' +
           '<td style="text-align:center">' + runningSr + '</td>' +
-          '<td><strong>' + CMS.esc(it.description) + '</strong></td>' +
-          '<td style="text-align:center">' + CMS.esc(it.unit || g.defaultUnit || 'PCS') + '</td>' +
-          '<td style="text-align:center">' + CMS.esc(it.hsn || g.defaultHsn || '') + '</td>' +
+          '<td><strong>' + CMS.esc(it.description) + '</strong>' + brandSub + '</td>' +
+          (showUnitCol ? '<td style="text-align:center">' + CMS.esc(it.unit || g.defaultUnit || 'PCS') + '</td>' : '') +
+          (showHsnCol ? '<td style="text-align:center">' + CMS.esc(it.hsn || g.defaultHsn || '') + '</td>' : '') +
           '<td style="text-align:right">' + CMS.money(q, 2) + '</td>' +
           '<td style="text-align:right">' + CMS.money(r) + '</td>' +
           '<td style="text-align:right">' + CMS.money(q * r) + '</td></tr>';
@@ -559,8 +611,9 @@
       runningSub = CMS.round2(runningSub + pageSub);
 
       var targetRows = pg.capacity || (isLast ? caps.lastCap : caps.midCap);
+      var emptyCells = (showUnitCol ? '<td></td>' : '') + (showHsnCol ? '<td></td>' : '');
       for (var f = 0; f < Math.max(0, targetRows - pg.slotsUsed); f++) {
-        rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+        rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td>' + emptyCells + '<td></td><td></td><td></td></tr>';
       }
 
       var bankRows = [
@@ -591,7 +644,7 @@
       }
 
       var bfRow = (totalPages > 1 && pNum > 1)
-        ? '<tr class="gst-bf-row"><td colspan="6" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
+        ? '<tr class="gst-bf-row"><td colspan="' + (visibleColCount - 1) + '" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
         : '';
 
       var footerBlock = isLast
@@ -703,8 +756,8 @@
             '<colgroup>' +
               '<col style="width:46px">' +
               '<col>' +
-              '<col style="width:54px">' +
-              '<col style="width:78px">' +
+              (showUnitCol ? '<col style="width:54px">' : '') +
+              (showHsnCol ? '<col style="width:78px">' : '') +
               '<col style="width:68px">' +
               '<col style="width:84px">' +
               '<col style="width:98px">' +
@@ -712,15 +765,15 @@
             '<thead><tr>' +
               '<th style="text-align:center">Sr. No.</th>' +
               '<th style="text-align:left">Description of Goods &amp; Services</th>' +
-              '<th style="text-align:center">Unit</th>' +
-              '<th style="text-align:center">HSN/SAC</th>' +
+              (showUnitCol ? '<th style="text-align:center">Unit</th>' : '') +
+              (showHsnCol ? '<th style="text-align:center">HSN/SAC</th>' : '') +
               '<th style="text-align:right">Qty</th>' +
               '<th style="text-align:right">Rate</th>' +
               '<th style="text-align:right">Amount</th>' +
             '</tr></thead>' +
             '<tbody>' + bfRow + rowsHtml +
               '<tr class="gst-total-bar">' +
-                '<td colspan="4" style="text-align:right">' + (isLast ? (totalPages > 1 ? 'Total (All ' + totalPages + ' Pages)' : 'Subtotal') : 'Page ' + pNum + ' Total (C/F)') + '</td>' +
+                '<td colspan="' + (visibleColCount - 3) + '" style="text-align:right">' + (isLast ? (totalPages > 1 ? 'Total (All ' + totalPages + ' Pages)' : 'Subtotal') : 'Page ' + pNum + ' Total (C/F)') + '</td>' +
                 '<td style="text-align:right">' + CMS.money(isLast ? totalQtyAll : pageQty, 2) + '</td>' +
                 '<td></td>' +
                 '<td style="text-align:right">' + CMS.money(isLast ? calc.itemsSubtotal : runningSub) + '</td>' +
@@ -1026,7 +1079,7 @@
       advanceSeriesAfterSave(CMS.state.docMode, memoNo);
     }
     if (CMS.state.docMode !== 'quotation' && CMS.bearingSuite && CMS.bearingSuite.consumeStockForSale) {
-      try { CMS.bearingSuite.consumeStockForSale(memoNo, snap.items, 'SAVE'); } catch (e) {}
+      try { CMS.bearingSuite.consumeStockForSale(memoNo, snap.items, 'SAVE', wasEditingOld); } catch (e) {}
     }
     var savedPartyRates = 0;
     if (CMS.partyPricing && CMS.partyPricing.saveRatesFromInvoice && (!$('autoSavePartyRates') || $('autoSavePartyRates').checked)) {
@@ -1383,6 +1436,22 @@
     $('gstTaxMode').addEventListener('change', function () { CMS.state.gstBillMeta.taxMode = this.value; renderPreview(true); });
     $('gstRate').addEventListener('change', function () { CMS.state.gstBillMeta.gstRate = this.value; renderPreview(true); });
     $('gstCopyLabel').addEventListener('change', function () { CMS.state.gstBillMeta.copyLabel = this.value; renderPreview(true); });
+    if ($('gstPerItemMode')) {
+      $('gstPerItemMode').addEventListener('change', function () {
+        CMS.state.gstBillMeta.perItemGst = Boolean(this.checked);
+        renderItemEditors();
+        renderPreview(true);
+      });
+    }
+    if ($('applyPartyRatesBtn')) {
+      $('applyPartyRatesBtn').addEventListener('click', function () {
+        if (!CMS.partyPricing || !CMS.partyPricing.getPartyByName) return;
+        var p = CMS.partyPricing.getPartyByName($('clientName').value);
+        if (!p || !p.partyId) { CMS.showToast('Select a saved party first', 'error'); return; }
+        var cnt = CMS.partyPricing.applyPartyRatesToCurrentInvoice(p.partyId);
+        CMS.showToast(cnt > 0 ? ('Applied ' + cnt + ' saved rate' + (cnt === 1 ? '' : 's') + ' for ' + p.name) : 'All items already match saved rates');
+      });
+    }
     $('quoteValidity').addEventListener('input', function () { CMS.state.quoteMeta.validityDays = this.value; CMS.saveGstCfg(); renderPreview(true); });
     $('quoteNote').addEventListener('input', function () { CMS.state.quoteMeta.quoteNote = this.value; CMS.saveGstCfg(); renderPreview(true); });
 
@@ -1463,7 +1532,10 @@
     });
 
     // Exports & Share
-    $('printPdfBtn').addEventListener('click', function () { captureSnapshot(true); window.print(); });
+    $('printPdfBtn').addEventListener('click', function () {
+      if (CMS.state.docMode === 'gst') openMultiCopyPrintModal();
+      else { captureSnapshot(true); window.print(); }
+    });
     $('openThermalBtn').addEventListener('click', function () { captureSnapshot(true); CMS.thermal.open(); });
     $('openDesignerBtn').addEventListener('click', function () { CMS.designer.open(); });
     $('toggleZoomBtn').addEventListener('click', function () {
@@ -1545,6 +1617,67 @@
     }
   }
 
+  function convertQuotationTo(memoNo, targetMode) {
+    var rec = CMS.state.memos[memoNo];
+    if (!rec) return;
+    var mode = targetMode === 'gst' ? 'gst' : 'cash_memo';
+    loadBill(memoNo, true);
+    CMS.state.docMode = mode;
+    CMS.saveGstCfg();
+    CMS.state.isEditingExisting = false;
+    CMS.state.activeSavedKey = '';
+    $('memoNo').value = getNextDocNo(mode);
+    $('memoDate').value = CMS.today();
+    updateEditBanner();
+    syncModeUI();
+    renderPreview(true);
+    CMS.showToast('Converted ' + memoNo + ' → new ' + (mode === 'gst' ? 'GST Invoice' : 'Cash Memo') + ' draft');
+  }
+
+  function openMultiCopyPrintModal() {
+    var body =
+      '<p class="muted" style="margin-bottom:10px">Select invoice copies to print together in one A4 PDF:</p>' +
+      '<div class="des-toggles">' +
+        '<label class="check-label"><input type="checkbox" id="mcOrig" checked> Original For Recipient</label>' +
+        '<label class="check-label"><input type="checkbox" id="mcDup"> Duplicate For Transporter</label>' +
+        '<label class="check-label"><input type="checkbox" id="mcTrip"> Triplicate For Supplier</label>' +
+      '</div>';
+    var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="mcPrintNowBtn">Print Selected Copies</button>';
+    CMS.openGenericModal('Print / Save PDF', body, foot, 'modal-sm');
+    $('mcPrintNowBtn').addEventListener('click', function () {
+      var copies = [];
+      if ($('mcOrig').checked) copies.push('Original For Recipient');
+      if ($('mcDup').checked) copies.push('Duplicate For Transporter');
+      if ($('mcTrip').checked) copies.push('Triplicate For Supplier');
+      if (!copies.length) { CMS.showToast('Select at least one copy', 'error'); return; }
+      CMS.closeModal('genericModal');
+      captureSnapshot(true);
+      var origLabel = CMS.state.gstBillMeta.copyLabel;
+      var origHtml = $('pagesContainer').innerHTML;
+      if (copies.length > 1) {
+        var calc = computeTotals();
+        var combined = copies.map(function (lbl) {
+          CMS.state.gstBillMeta.copyLabel = lbl;
+          return renderGstSheet(calc);
+        }).join('');
+        CMS.state.gstBillMeta.copyLabel = origLabel;
+        $('pagesContainer').innerHTML = combined;
+        CMS.designer.applyToSheets();
+      }
+      setTimeout(function () {
+        window.print();
+        if (copies.length > 1) {
+          setTimeout(function () {
+            $('pagesContainer').innerHTML = origHtml;
+            CMS.designer.applyToSheets();
+            fitPreviewSheets();
+          }, 400);
+        }
+      }, 120);
+    });
+  }
+
   CMS.editor = {
     init: init,
     onFirmSwitch: onFirmSwitch,
@@ -1553,6 +1686,8 @@
     renderPreview: renderPreview,
     startNewBill: startNewBill,
     loadBill: loadBill,
+    convertQuotationTo: convertQuotationTo,
+    openMultiCopyPrintModal: openMultiCopyPrintModal,
     captureSnapshot: captureSnapshot,
     saveBillToKhata: saveBillToKhata,
     discardDraft: discardDraft,

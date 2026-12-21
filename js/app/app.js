@@ -186,6 +186,8 @@
     var actions = [
       { label: 'New Cash Memo', sub: 'Editor', run: function () { CMS.editor.startNewBill('cash_memo'); } },
       { label: 'New GST Tax Invoice', sub: 'CGST/SGST/IGST', run: function () { CMS.editor.startNewBill('gst'); } },
+      { label: 'Record Payment Receipt', sub: 'Khata', run: function () { if (CMS.khata && CMS.khata.openReceiptModal) CMS.khata.openReceiptModal(''); } },
+      { label: 'Record Sales Return', sub: 'Credit Note', run: function () { if (CMS.khata && CMS.khata.openSalesReturnModal) CMS.khata.openSalesReturnModal(''); } },
       { label: 'Open 80mm Thermal POS Receipt', sub: 'Print', run: function () { CMS.thermal.open(); } },
       { label: 'Open Live Memo Designer', sub: 'Theme & Layout', run: function () { switchView('editor'); CMS.designer.open(); } },
       { label: 'Open Khata Ledger', sub: 'Analytics', run: function () { switchView('khata'); } },
@@ -285,6 +287,12 @@
     $('cmdSearchInput').addEventListener('input', renderCmdResults);
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if ($('viewEditor') && !$('viewEditor').hidden && CMS.editor && CMS.editor.saveBillToKhata) {
+          e.preventDefault();
+          CMS.editor.saveBillToKhata();
+        }
+      }
       else if (e.key === 'Escape') {
         ['bulkModal', 'genericModal', 'cmdPaletteModal'].forEach(CMS.closeModal);
         CMS.designer.close();

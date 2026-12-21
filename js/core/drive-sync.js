@@ -128,6 +128,26 @@
       if (lbl) lbl.textContent = 'Local (' + count + ')';
       if (setLbl) setLbl.textContent = firmName + ' — Google Drive: Not Connected (Saved Locally)';
     }
+    renderSyncHealthPanel();
+  }
+
+  function renderSyncHealthPanel() {
+    var host = $('syncHealthPanel');
+    if (!host) return;
+    var dm = CMS.state.driveMeta || {};
+    var localCount = Object.keys(CMS.state.memos || {}).length;
+    var cloudCount = dm.lastCloudRowCount != null ? dm.lastCloudRowCount : '—';
+    var lastSync = dm.lastSyncedAt ? new Date(dm.lastSyncedAt).toLocaleString('en-IN') : 'Never';
+    var sheetLink = dm.spreadsheetId
+      ? '<a class="btn btn-sm" href="https://docs.google.com/spreadsheets/d/' + encodeURIComponent(dm.spreadsheetId) + '/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a>'
+      : '';
+    host.innerHTML =
+      '<div class="sync-health-grid">' +
+        '<div><span class="muted">Last Synced</span><strong>' + CMS.esc(lastSync) + '</strong></div>' +
+        '<div><span class="muted">Local / Cloud Bills</span><strong>' + localCount + ' / ' + CMS.esc(String(cloudCount)) + '</strong></div>' +
+        '<div><span class="muted">Target Sheet</span><strong class="mono" style="font-size:11.5px">' + CMS.esc(getActiveSheetName()) + '</strong></div>' +
+      '</div>' +
+      (sheetLink ? '<div style="margin-top:10px">' + sheetLink + '</div>' : '');
   }
 
   function getHintEmail() {
@@ -424,9 +444,12 @@
         CMS.state.profile = merged;
         CMS.saveProfile();
 
-        // Keep Multi-Firm registry name in sync with restored shop name
+        // Keep Multi-Firm registry name in sync with restored shop name (only when changed, to avoid re-hydrating unsaved in-memory state)
         if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.updateFirmMeta) {
-          try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName }); } catch (e) {}
+          var curMeta = CMS.firms.getById ? CMS.firms.getById(activeFid) : null;
+          if (!curMeta || curMeta.name !== merged.shopName) {
+            try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName }); } catch (e) {}
+          }
         }
       }
     }
@@ -447,12 +470,24 @@
           CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN, CMS.state.designCfg, remoteBundle.designCfg);
           CMS.saveDesign();
         }
+        if (remoteBundle.catalogTombstones && typeof remoteBundle.catalogTombstones === 'object') {
+          CMS.state.catalogTombstones = Object.assign({}, CMS.state.catalogTombstones || {}, remoteBundle.catalogTombstones);
+        }
+        if (remoteBundle.partyTombstones && typeof remoteBundle.partyTombstones === 'object') {
+          CMS.state.partyTombstones = Object.assign({}, CMS.state.partyTombstones || {}, remoteBundle.partyTombstones);
+        }
         if (remoteBundle.catalog && typeof remoteBundle.catalog === 'object' && !Array.isArray(remoteBundle.catalog)) {
-          CMS.state.catalog = Object.assign({}, remoteBundle.catalog, CMS.state.catalog);
+          var cTombs = CMS.state.catalogTombstones || {};
+          var mergedCat = Object.assign({}, remoteBundle.catalog, CMS.state.catalog);
+          Object.keys(cTombs).forEach(function (tk) { delete mergedCat[tk]; });
+          CMS.state.catalog = mergedCat;
           CMS.saveCatalog();
         }
         if (remoteBundle.parties && typeof remoteBundle.parties === 'object' && !Array.isArray(remoteBundle.parties)) {
-          CMS.state.parties = Object.assign({}, remoteBundle.parties, CMS.state.parties);
+          var pTombs = CMS.state.partyTombstones || {};
+          var mergedParties = Object.assign({}, remoteBundle.parties, CMS.state.parties);
+          Object.keys(pTombs).forEach(function (tk) { delete mergedParties[tk]; });
+          CMS.state.parties = mergedParties;
           CMS.saveParties();
         }
         if (remoteBundle.partyPricing && typeof remoteBundle.partyPricing === 'object' && !Array.isArray(remoteBundle.partyPricing)) {
@@ -648,6 +683,8 @@
         designCfg: CMS.state.designCfg || {},
         catalog: CMS.state.catalog || {},
         parties: CMS.state.parties || {},
+        catalogTombstones: CMS.state.catalogTombstones || {},
+        partyTombstones: CMS.state.partyTombstones || {},
         theme: CMS.state.theme || 'light',
         termsNote: CMS.state.termsNote || '',
         quoteMeta: CMS.state.quoteMeta || {},
@@ -679,6 +716,9 @@
     }).then(function () {
       cloudRowCountByFirm[fid] = rows.length;
       if (fid === CMS.state.activeFirmId) {
+        CMS.state.driveMeta.lastSyncedAt = new Date().toISOString();
+        CMS.state.driveMeta.lastCloudRowCount = Math.max(0, rows.length - 1);
+        CMS.saveProfile();
         CMS.state.pendingSync = false;
         CMS.saveMemos();
         updateSyncBadge('idle');

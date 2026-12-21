@@ -227,6 +227,8 @@
           });
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
+        if (!CMS.state.catalogTombstones) CMS.state.catalogTombstones = {};
+        CMS.state.catalogTombstones[b.dataset.k] = new Date().toISOString();
         delete CMS.state.catalog[b.dataset.k];
         CMS.saveCatalog();
         render();
@@ -272,6 +274,8 @@
           });
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
+        if (!CMS.state.partyTombstones) CMS.state.partyTombstones = {};
+        CMS.state.partyTombstones[b.dataset.k] = new Date().toISOString();
         delete CMS.state.parties[b.dataset.k];
         CMS.saveParties();
         render();
@@ -300,6 +304,7 @@
       var name = $('catAddName').value.trim(), rate = Math.max(0, Number($('catAddRate').value) || 0);
       if (!name) { CMS.showToast('Enter an item name', 'error'); return; }
       var prevCat = CMS.state.catalog[name.toUpperCase()] || {};
+      if (CMS.state.catalogTombstones) delete CMS.state.catalogTombstones[name.toUpperCase()];
       CMS.state.catalog[name.toUpperCase()] = Object.assign({}, prevCat, {
         itemId: prevCat.itemId || ('itm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: name, hsn: $('catAddHsn').value.trim(), unit: ($('catAddUnit').value.trim() || 'PCS').toUpperCase(), rate: rate
@@ -316,6 +321,7 @@
         CMS.showToast('GSTIN format looks invalid (15 characters expected)', 'error');
       }
       var prevP = CMS.state.parties[name.toUpperCase()] || {};
+      if (CMS.state.partyTombstones) delete CMS.state.partyTombstones[name.toUpperCase()];
       CMS.state.parties[name.toUpperCase()] = Object.assign({}, prevP, {
         partyId: prevP.partyId || ('pty_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: name, mobile: $('partyAddMobile').value.trim(), location: $('partyAddLocation').value.trim(), gstin: gstin, state: CMS.extractStateFromGstin(gstin), pan: CMS.extractPanFromGstin(gstin)

@@ -39,7 +39,9 @@
     getStockHistory: function () { return loadJson('stock_history_v1', []); },
     saveStockHistory: function (d) { return saveJson('stock_history_v1', d); },
     getTxLogIds: function () { return loadJson('applied_tx_ids_v1', {}); },
-    saveTxLogIds: function (d) { return saveJson('applied_tx_ids_v1', d); }
+    saveTxLogIds: function (d) { return saveJson('applied_tx_ids_v1', d); },
+    getSaleAllocations: function () { return loadJson('sale_allocations_v1', {}); },
+    saveSaleAllocations: function (d) { return saveJson('sale_allocations_v1', d); }
   };
 
   function makePartKey(brand, partNo, condition) {
@@ -134,13 +136,57 @@
     return rec;
   }
 
-  // FIFO stock consumption for sales/invoices (idempotent per memoNo)
-  function consumeStockForSale(memoNo, items, refId) {
-    var txKey = 'SALE_' + String(memoNo || '').trim() + '_' + String(refId || 'v1');
+  // Reverses prior FIFO deductions for a bill (exact lot restoration on edit or delete)
+  function reverseStockForSale(memoNo, reason) {
+    var cleanNo = String(memoNo || '').trim();
+    if (!cleanNo) return false;
+    var allocMap = ledger.getSaleAllocations();
+    var allocs = allocMap[cleanNo];
+    if (!Array.isArray(allocs) || !allocs.length) return false;
+    var bearings = ledger.getBearings();
+    allocs.forEach(function (a) {
+      var b = bearings[a.key];
+      if (!b || !Array.isArray(b.lots)) return;
+      var lot = b.lots.find(function (l) { return l.lotId === a.lotId; });
+      if (lot) {
+        lot.remainingQty = Math.min(Number(lot.qty) || (Number(lot.remainingQty) + a.qty), (Number(lot.remainingQty) || 0) + a.qty);
+      } else {
+        b.lots.push({ lotId: a.lotId || 'REV-' + Date.now().toString(36), purchasePrice: Number(a.cost) || 0, qty: a.qty, remainingQty: a.qty, date: CMS.today() });
+      }
+      b.qty = computeTotalQty(b);
+      bearings[a.key] = b;
+      recordStockHistory({
+        type: 'SALE_REVERSAL',
+        key: a.key,
+        partNo: b.partNo,
+        brand: b.brand,
+        lotId: a.lotId,
+        deltaQty: a.qty,
+        ref: (reason || 'Reversed') + ' ' + cleanNo
+      });
+    });
+    delete allocMap[cleanNo];
+    ledger.saveSaleAllocations(allocMap);
+    ledger.saveBearings(bearings);
+    var txIds = ledger.getTxLogIds();
+    Object.keys(txIds).forEach(function (tk) {
+      if (tk.indexOf('SALE_' + cleanNo + '_') === 0) delete txIds[tk];
+    });
+    ledger.saveTxLogIds(txIds);
+    return true;
+  }
+
+  // FIFO stock consumption for sales/invoices (reversible on edit/delete)
+  function consumeStockForSale(memoNo, items, refId, forceReapply) {
+    var cleanNo = String(memoNo || '').trim();
+    if (!cleanNo) return false;
+    if (forceReapply) reverseStockForSale(cleanNo, 'Edited');
+    var txKey = 'SALE_' + cleanNo + '_' + String(refId || 'v1');
     var txIds = ledger.getTxLogIds();
     if (txIds[txKey]) return false;
     var bearings = ledger.getBearings();
     var touched = false;
+    var recordedAllocs = [];
 
     (items || []).forEach(function (it) {
       var desc = String((it && it.description) || '').trim().toUpperCase();
@@ -163,8 +209,11 @@
         if (rem <= 0) return;
         var avail = Math.max(0, Number(lot.remainingQty) || 0);
         var take = Math.min(avail, rem);
-        lot.remainingQty = avail - take;
-        rem -= take;
+        if (take > 0) {
+          lot.remainingQty = avail - take;
+          recordedAllocs.push({ key: matchKey, lotId: lot.lotId, qty: take, cost: lot.purchasePrice });
+          rem -= take;
+        }
       });
       b.qty = computeTotalQty(b);
       bearings[matchKey] = b;
@@ -176,7 +225,7 @@
         partNo: b.partNo,
         brand: b.brand,
         deltaQty: -reqQty,
-        ref: memoNo
+        ref: cleanNo
       });
     });
 
@@ -184,6 +233,11 @@
       txIds[txKey] = Date.now();
       ledger.saveTxLogIds(txIds);
       ledger.saveBearings(bearings);
+      if (recordedAllocs.length) {
+        var allocMap = ledger.getSaleAllocations();
+        allocMap[cleanNo] = recordedAllocs;
+        ledger.saveSaleAllocations(allocMap);
+      }
     }
     return touched;
   }
@@ -649,6 +703,7 @@
     ledger: ledger,
     addLotToBearing: addLotToBearing,
     consumeStockForSale: consumeStockForSale,
+    reverseStockForSale: reverseStockForSale,
     adjustBearingStock: adjustBearingStock,
     recordPurchase: recordPurchase,
     recordSupplierPayment: recordSupplierPayment,
