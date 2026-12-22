@@ -213,8 +213,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               <button type="button" class="btn btn-sm btn-primary" id="bannerNewBillBtn">Cancel Edit / + New Bill</button>
             </div>
 
-            <div class="card">
-              <div class="editor-toolbar" style="margin-bottom:14px">
+            <div class="card editor-meta-card">
+              <div class="editor-toolbar editor-mode-toolbar">
                 <div class="segmented" id="docModeSegment" style="flex:1">
                   <button type="button" class="active" data-mode="cash_memo">Cash Memo</button>
                   <button type="button" data-mode="gst">GST Invoice</button>
@@ -222,7 +222,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 </div>
               </div>
 
-              <div class="grid-2" style="margin-bottom:12px">
+              <div class="grid-2 editor-meta-grid">
                 <div class="field">
                   <div class="label-with-action">
                     <label for="memoNo" id="memoNoLabel">Memo Number</label>
@@ -236,18 +236,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 </div>
               </div>
 
-              <div class="field" style="margin-bottom:12px">
+              <div class="field editor-party-field">
                 <div class="label-with-action">
                   <label for="clientName" id="clientNameLabel">Customer / Party Name</label>
                   <button type="button" class="link-mini-btn" id="applyPartyRatesBtn" title="Apply saved custom rates for this party to items below">Apply Saved Rates</button>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+                <div class="editor-party-row">
                   <input id="clientName" type="text" placeholder="Walk-in customer or select party" list="partyNameDatalist">
                   <button type="button" class="btn btn-sm" id="pickPartyBtn" title="Choose from saved parties">Parties</button>
                 </div>
               </div>
 
-              <div class="grid-2">
+              <div class="grid-2 editor-contact-grid">
                 <div class="field">
                   <label for="location" id="locationLabel">Location / Address</label>
                   <input id="location" type="text" placeholder="City or full address">
@@ -259,8 +259,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               </div>
 
               <!-- Progressive Disclosure: GST Fields -->
-              <div id="gstFieldsBox" hidden style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-                <div class="grid-2" style="margin-bottom:10px">
+              <div id="gstFieldsBox" class="editor-gst-box" hidden>
+                <div class="grid-2 editor-sub-grid">
                   <div class="field">
                     <label for="gstTaxMode">Tax Type</label>
                     <select id="gstTaxMode">
@@ -279,7 +279,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                     </select>
                   </div>
                 </div>
-                <div class="grid-2" style="margin-bottom:10px">
+                <div class="grid-2 editor-sub-grid">
                   <div class="field">
                     <label for="gstBuyerGstin">Buyer GSTIN</label>
                     <input id="gstBuyerGstin" type="text" placeholder="24ABCDE1234F1Z5" style="text-transform:uppercase">
@@ -289,13 +289,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                     <input id="gstBuyerState" type="text" placeholder="24 - Gujarat">
                   </div>
                 </div>
-                <label class="check-label" style="margin-bottom:10px">
+                <label class="check-label editor-slab-check">
                   <input id="gstPerItemMode" type="checkbox">
                   <span>Use Per-Item GST Slab (for mixed 5% / 12% / 18% / 28% bills)</span>
                 </label>
                 <details class="disclosure">
                   <summary>Transport, PAN &amp; e-Way Details <span>▾</span></summary>
-                  <div class="grid-2" style="margin-bottom:10px">
+                  <div class="grid-2 editor-sub-grid">
                     <div class="field"><label for="gstBuyerPan">Buyer PAN</label><input id="gstBuyerPan" type="text" style="text-transform:uppercase"></div>
                     <div class="field"><label for="gstCopyLabel">Copy Label</label>
                       <select id="gstCopyLabel">
@@ -305,11 +305,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                       </select>
                     </div>
                   </div>
-                  <div class="grid-2" style="margin-bottom:10px">
+                  <div class="grid-2 editor-sub-grid">
                     <div class="field"><label for="gstVehicleNo">Vehicle No</label><input id="gstVehicleNo" type="text" style="text-transform:uppercase"></div>
                     <div class="field"><label for="gstTransporter">Transporter</label><input id="gstTransporter" type="text"></div>
                   </div>
-                  <div class="grid-2">
+                  <div class="grid-2 editor-sub-grid-last">
                     <div class="field"><label for="gstBrokerName">Broker Name</label><input id="gstBrokerName" type="text"></div>
                     <div class="field"><label for="gstEwayBillNo">e-Way Bill No</label><input id="gstEwayBillNo" type="text"></div>
                   </div>
@@ -317,8 +317,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               </div>
 
               <!-- Progressive Disclosure: Quotation Fields -->
-              <div id="quoteFieldsBox" hidden style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-                <div class="grid-2">
+              <div id="quoteFieldsBox" class="editor-quote-box" hidden>
+                <div class="grid-2 editor-sub-grid-last">
                   <div class="field"><label for="quoteValidity">Validity</label><input id="quoteValidity" type="text" value="15 Days"></div>
                   <div class="field"><label for="quoteNote">Quotation Terms</label><input id="quoteNote" type="text" placeholder="Delivery & validity note"></div>
                 </div>
@@ -326,10 +326,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
             </div>
 
             <!-- Items Card -->
-            <div class="card">
-              <div class="card-head">
+            <div class="card editor-items-card">
+              <div class="card-head editor-items-head">
                 <div class="card-title">Items <span class="badge" id="itemCountBadge">0 items</span></div>
-                <div style="display:flex;gap:6px">
+                <div class="editor-items-tools">
                   <button type="button" class="btn btn-sm" id="openCatalogPickerBtn">+ Catalog</button>
                   <button type="button" class="btn btn-sm" id="openBulkModalBtn">Bulk Paste</button>
                 </div>
@@ -337,25 +337,24 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
               <div class="item-list" id="itemEditors"></div>
 
-              <div style="display:flex;gap:8px;margin-top:12px">
+              <div class="editor-items-foot">
                 <button type="button" class="btn btn-primary btn-sm" id="addItemBtn" style="flex:1">+ Add Item</button>
                 <button type="button" class="btn btn-sm btn-ghost" id="clearItemsBtn">Clear</button>
               </div>
             </div>
 
             <!-- Charges, Payment & Output Card -->
-            <div class="card">
-              <div class="card-head">
+            <div class="card editor-totals-card">
+              <div class="card-head editor-totals-head">
                 <div class="card-title">Totals &amp; Payment</div>
-                <button type="button" class="btn btn-sm btn-ghost" id="openTermsNoteBtn">Memo Note</button>
               </div>
 
-              <div class="grid-2" style="margin-bottom:12px">
+              <div class="grid-2 editor-totals-grid">
                 <div class="field"><label for="freightCharge">Freight / Packing (+₹)</label><input id="freightCharge" type="number" min="0" step="0.01" placeholder="0.00"></div>
                 <div class="field"><label for="discountAmount">Discount (-₹)</label><input id="discountAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
               </div>
 
-              <div class="grid-2" style="margin-bottom:12px">
+              <div class="grid-2 editor-totals-grid">
                 <div class="field">
                   <label for="paymentStatus">Payment Status</label>
                   <select id="paymentStatus">
@@ -371,24 +370,31 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 </div>
               </div>
 
-              <div class="qr-lock-mini" id="qrLockMiniRow">
-                <label class="check-label qr-lock-toggle">
-                  <input id="lockQrAmount" type="checkbox">
-                  <span>Lock QR Amount</span>
-                </label>
-                <div class="qr-lock-amt-wrap" id="qrAmountOverrideWrap" hidden>
-                  <span class="qr-lock-rs">₹</span>
-                  <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Auto" aria-label="QR Amount Override">
-                </div>
-              </div>
+              <details class="disclosure editor-options-disclosure">
+                <summary>Optional: QR Lock, Party Rates &amp; Memo Note <span>▾</span></summary>
+                <div class="editor-options-body">
+                  <div class="qr-lock-mini editor-qr-row" id="qrLockMiniRow">
+                    <label class="check-label qr-lock-toggle">
+                      <input id="lockQrAmount" type="checkbox">
+                      <span>Lock QR Amount</span>
+                    </label>
+                    <div class="qr-lock-amt-wrap" id="qrAmountOverrideWrap" hidden>
+                      <span class="qr-lock-rs">₹</span>
+                      <input id="qrAmountOverride" type="number" min="0" step="0.01" placeholder="Auto" aria-label="QR Amount Override">
+                    </div>
+                  </div>
 
-              <div class="qr-lock-mini" id="autoSavePartyRatesRow" style="margin-top:-4px">
-                <label class="check-label qr-lock-toggle" title="Automatically remembers item rates for this party on save without affecting global catalog rates">
-                  <input id="autoSavePartyRates" type="checkbox" checked>
-                  <span>Remember item rates for this party</span>
-                </label>
-                <span class="badge badge-primary" style="font-size:10px" id="partyRateActiveCount" hidden>0 saved</span>
-              </div>
+                  <div class="qr-lock-mini editor-rate-row" id="autoSavePartyRatesRow">
+                    <label class="check-label qr-lock-toggle" title="Automatically remembers item rates for this party on save without affecting global catalog rates">
+                      <input id="autoSavePartyRates" type="checkbox" checked>
+                      <span>Remember item rates for this party</span>
+                    </label>
+                    <span class="badge badge-primary" style="font-size:10px" id="partyRateActiveCount" hidden>0 saved</span>
+                  </div>
+
+                  <button type="button" class="btn btn-sm btn-full editor-memo-note-btn" id="openTermsNoteBtn">Edit Memo Note / Terms</button>
+                </div>
+              </details>
 
               <div class="totals-summary-box" id="editorTotalsSummary"></div>
 
@@ -432,9 +438,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
         <!-- Mobile Sticky Grand Total & Icon Action Bar -->
         <div class="mobile-sticky-total" id="mobStickyTotal">
-          <div style="min-width:0">
-            <div style="font-size:10.5px;opacity:0.72" id="mobStickyMeta">0 items</div>
-            <div style="font-size:15px;font-weight:800;white-space:nowrap" id="mobStickyAmount">₹0.00</div>
+          <div class="mob-sticky-info">
+            <div class="mob-sticky-meta" id="mobStickyMeta">0 items</div>
+            <div class="mob-sticky-amount" id="mobStickyAmount">₹0.00</div>
           </div>
           <div class="mob-icon-actions">
             <button type="button" class="mob-act-icon is-wa" id="mobQuickWaBtn" title="WhatsApp Share" aria-label="WhatsApp Share">
