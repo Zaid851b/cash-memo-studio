@@ -23,7 +23,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/design-system.css?v=38.2">
-<link rel="stylesheet" href="./css/app-shell.css?v=38.2">
+<link rel="stylesheet" href="./css/app-shell.css?v=38.2.4">
 <link rel="stylesheet" href="./css/invoice-sheets.css?v=38.2">
 </head>
 <body class="mob-editor-edit">
@@ -222,37 +222,33 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 </div>
               </div>
 
-              <div class="grid-2 editor-meta-grid">
-                <div class="field">
+              <div class="editor-fields-grid">
+                <div class="field ef-memo">
                   <div class="label-with-action">
                     <label for="memoNo" id="memoNoLabel">Memo Number</label>
                     <button type="button" class="link-mini-btn" id="quickSeriesBtn" title="Configure prefix, FY &amp; sequence for this mode">Series ⚙</button>
                   </div>
                   <input id="memoNo" type="text" value="MEMO-26-27-001">
                 </div>
-                <div class="field">
+                <div class="field ef-date">
                   <label for="memoDate">Date</label>
                   <input id="memoDate" type="text">
                 </div>
-              </div>
-
-              <div class="field editor-party-field">
-                <div class="label-with-action">
-                  <label for="clientName" id="clientNameLabel">Customer / Party Name</label>
-                  <button type="button" class="link-mini-btn" id="applyPartyRatesBtn" title="Apply saved custom rates for this party to items below">Apply Saved Rates</button>
+                <div class="field ef-party">
+                  <div class="label-with-action">
+                    <label for="clientName" id="clientNameLabel">Customer / Party Name</label>
+                    <button type="button" class="link-mini-btn" id="applyPartyRatesBtn" title="Apply saved custom rates for this party to items below">Apply Saved Rates</button>
+                  </div>
+                  <div class="editor-party-row">
+                    <input id="clientName" type="text" placeholder="Walk-in customer or select party" list="partyNameDatalist">
+                    <button type="button" class="btn btn-sm" id="pickPartyBtn" title="Choose from saved parties">Parties</button>
+                  </div>
                 </div>
-                <div class="editor-party-row">
-                  <input id="clientName" type="text" placeholder="Walk-in customer or select party" list="partyNameDatalist">
-                  <button type="button" class="btn btn-sm" id="pickPartyBtn" title="Choose from saved parties">Parties</button>
-                </div>
-              </div>
-
-              <div class="grid-2 editor-contact-grid">
-                <div class="field">
+                <div class="field ef-loc">
                   <label for="location" id="locationLabel">Location / Address</label>
                   <input id="location" type="text" placeholder="City or full address">
                 </div>
-                <div class="field">
+                <div class="field ef-mobile">
                   <label for="clientMobile">Mobile (WhatsApp)</label>
                   <input id="clientMobile" type="tel" placeholder="10-digit mobile">
                 </div>
@@ -260,15 +256,15 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
               <!-- Progressive Disclosure: GST Fields -->
               <div id="gstFieldsBox" class="editor-gst-box" hidden>
-                <div class="grid-2 editor-sub-grid">
-                  <div class="field">
+                <div class="editor-gst-grid">
+                  <div class="field eg-tax">
                     <label for="gstTaxMode">Tax Type</label>
                     <select id="gstTaxMode">
                       <option value="cgst_sgst">CGST + SGST (Intra-State)</option>
                       <option value="igst">IGST (Inter-State)</option>
                     </select>
                   </div>
-                  <div class="field">
+                  <div class="field eg-rate">
                     <label for="gstRate">GST Rate (%)</label>
                     <select id="gstRate">
                       <option value="0">0%</option>
@@ -278,13 +274,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                       <option value="28">28%</option>
                     </select>
                   </div>
-                </div>
-                <div class="grid-2 editor-sub-grid">
-                  <div class="field">
+                  <div class="field eg-gstin">
                     <label for="gstBuyerGstin">Buyer GSTIN</label>
                     <input id="gstBuyerGstin" type="text" placeholder="24ABCDE1234F1Z5" style="text-transform:uppercase">
                   </div>
-                  <div class="field">
+                  <div class="field eg-state">
                     <label for="gstBuyerState">Place of Supply (State)</label>
                     <input id="gstBuyerState" type="text" placeholder="24 - Gujarat">
                   </div>
@@ -295,8 +289,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 </label>
                 <details class="disclosure">
                   <summary>Transport, PAN &amp; e-Way Details <span>▾</span></summary>
-                  <div class="grid-2 editor-sub-grid">
+                  <div class="editor-transport-grid">
+                    <div class="field"><label for="gstTransporter">Transport Name</label><input id="gstTransporter" type="text"></div>
+                    <div class="field"><label for="gstVehicleNo">Vehicle No</label><input id="gstVehicleNo" type="text" style="text-transform:uppercase"></div>
                     <div class="field"><label for="gstBuyerPan">Buyer PAN</label><input id="gstBuyerPan" type="text" style="text-transform:uppercase"></div>
+                    <div class="field"><label for="gstEwayBillNo">e-Way Bill No</label><input id="gstEwayBillNo" type="text"></div>
+                    <div class="field"><label for="gstBrokerName">Broker Name</label><input id="gstBrokerName" type="text"></div>
                     <div class="field"><label for="gstCopyLabel">Copy Label</label>
                       <select id="gstCopyLabel">
                         <option value="Original For Recipient">Original For Recipient</option>
@@ -305,20 +303,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                       </select>
                     </div>
                   </div>
-                  <div class="grid-2 editor-sub-grid">
-                    <div class="field"><label for="gstVehicleNo">Vehicle No</label><input id="gstVehicleNo" type="text" style="text-transform:uppercase"></div>
-                    <div class="field"><label for="gstTransporter">Transporter</label><input id="gstTransporter" type="text"></div>
-                  </div>
-                  <div class="grid-2 editor-sub-grid-last">
-                    <div class="field"><label for="gstBrokerName">Broker Name</label><input id="gstBrokerName" type="text"></div>
-                    <div class="field"><label for="gstEwayBillNo">e-Way Bill No</label><input id="gstEwayBillNo" type="text"></div>
-                  </div>
                 </details>
               </div>
 
               <!-- Progressive Disclosure: Quotation Fields -->
               <div id="quoteFieldsBox" class="editor-quote-box" hidden>
-                <div class="grid-2 editor-sub-grid-last">
+                <div class="editor-quote-grid">
                   <div class="field"><label for="quoteValidity">Validity</label><input id="quoteValidity" type="text" value="15 Days"></div>
                   <div class="field"><label for="quoteNote">Quotation Terms</label><input id="quoteNote" type="text" placeholder="Delivery & validity note"></div>
                 </div>
@@ -349,13 +339,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 <div class="card-title">Totals &amp; Payment</div>
               </div>
 
-              <div class="grid-2 editor-totals-grid">
-                <div class="field"><label for="freightCharge">Freight / Packing (+₹)</label><input id="freightCharge" type="number" min="0" step="0.01" placeholder="0.00"></div>
-                <div class="field"><label for="discountAmount">Discount (-₹)</label><input id="discountAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
-              </div>
-
-              <div class="grid-2 editor-totals-grid">
-                <div class="field">
+              <div class="editor-totals-multi">
+                <div class="field et-freight"><label for="freightCharge">Freight / Packing (+₹)</label><input id="freightCharge" type="number" min="0" step="0.01" placeholder="0.00"></div>
+                <div class="field et-discount"><label for="discountAmount">Discount (-₹)</label><input id="discountAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+                <div class="field et-status">
                   <label for="paymentStatus">Payment Status</label>
                   <select id="paymentStatus">
                     <option value="none">Standard (No Stamp)</option>
@@ -364,7 +351,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                     <option value="partial">Partial Received</option>
                   </select>
                 </div>
-                <div class="field" id="advanceWrap" hidden>
+                <div class="field et-advance" id="advanceWrap" hidden>
                   <label for="advanceAmount">Received Amount (₹)</label>
                   <input id="advanceAmount" type="number" min="0" step="0.01" placeholder="0.00">
                 </div>

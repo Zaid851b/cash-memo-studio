@@ -1905,3 +1905,201 @@ details.disclosure[open] > *:not(summary) {
   .mob-act-icon { width: 32px; height: 32px; border-radius: 9px; }
   .mob-act-icon svg { width: 15.5px; height: 15.5px; }
 }
+
+/* ================= v38.2.4 MULTI-COLUMN COMPACT BILL EDITOR ================= */
+/* Base multi-column grids (Desktop > 960px & Tablets >= 640px) */
+.editor-fields-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.85fr 1fr;
+  grid-template-areas:
+    "memo date mobile"
+    "party party loc";
+  gap: 10px;
+}
+.ef-memo { grid-area: memo; }
+.ef-date { grid-area: date; }
+.ef-party { grid-area: party; }
+.ef-loc { grid-area: loc; }
+.ef-mobile { grid-area: mobile; }
+
+.editor-gst-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 0.7fr;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+.editor-transport-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.editor-quote-grid {
+  display: grid;
+  grid-template-columns: 0.7fr 1.3fr;
+  gap: 10px;
+}
+.editor-totals-multi {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.editor-totals-multi:has(#advanceWrap:not([hidden])) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Slightly roomier desktop left editor column for multi-column item rows */
+@media (min-width: 1200px) {
+  .editor-layout {
+    grid-template-columns: minmax(480px, 560px) minmax(0, 1fr);
+  }
+}
+
+/* Multi-column 2-row GST item cards & 4-col GST on wide tablets/desktop (>= 640px) */
+@media (min-width: 640px) {
+  #viewEditor .editor-gst-grid {
+    grid-template-columns: 1.3fr 0.65fr 1.15fr 1fr;
+    gap: 8px;
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta) {
+    display: grid;
+    grid-template-columns: 1.05fr 0.56fr 0.56fr 0.85fr minmax(72px, auto);
+    gap: 6px;
+    align-items: center;
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta.has-slab) {
+    grid-template-columns: 1fr 0.52fr 0.62fr 0.52fr 0.82fr minmax(70px, auto);
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta) .item-row-top {
+    grid-column: 1 / -1;
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta) .item-row-gst-meta,
+  #viewEditor .item-row-card:has(.item-row-gst-meta) .item-row-nums {
+    display: contents;
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta) input,
+  #viewEditor .item-row-card:has(.item-row-gst-meta) select {
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+  }
+  #viewEditor .item-row-card:has(.item-row-gst-meta) .item-row-top input[type="text"] {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+/* Phones & compact viewports (< 640px): true 2-col & 3-col grids overriding design-system 1fr */
+@media (max-width: 639px) {
+  #viewEditor .editor-fields-grid {
+    grid-template-columns: 1.25fr 0.85fr;
+    grid-template-areas:
+      "memo date"
+      "party party"
+      "loc mobile";
+    gap: 7px;
+  }
+  #viewEditor .editor-gst-grid {
+    grid-template-columns: 1.32fr 0.68fr;
+    gap: 6px 7px;
+    margin-bottom: 7px;
+  }
+  #viewEditor .editor-transport-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 7px;
+  }
+  #viewEditor .editor-quote-grid {
+    grid-template-columns: 0.72fr 1.28fr;
+    gap: 7px;
+  }
+  /* Items: 3-column HSN | Unit | Slab and 3-column Qty | Rate | Amount */
+  #viewEditor .item-row-gst-meta {
+    grid-template-columns: 1.35fr 0.65fr;
+    gap: 5px;
+  }
+  #viewEditor .item-row-gst-meta.has-slab {
+    grid-template-columns: 1.2fr 0.65fr 0.75fr;
+    gap: 5px;
+  }
+  #viewEditor .item-row-nums {
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  /* Totals & Payment: crisp 2-col Freight | Discount and Status | Received Amount */
+  #viewEditor .editor-totals-multi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+  #viewEditor .editor-totals-multi:not(:has(#advanceWrap:not([hidden]))) .et-status {
+    grid-column: 1 / -1;
+  }
+  #viewEditor .editor-totals-multi .field label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #viewEditor .editor-totals-multi input,
+  #viewEditor .editor-totals-multi select {
+    min-height: 35px;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+}
+
+/* Extra narrow phone tune (360px - 375px) */
+@media (max-width: 375px) {
+  #viewEditor .item-row-gst-meta.has-slab {
+    grid-template-columns: 1.15fr 0.6fr 0.75fr;
+    gap: 4px;
+  }
+  #viewEditor .item-row-nums {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  #viewEditor .item-line-total {
+    min-width: 60px;
+    font-size: 13px;
+  }
+}
+
+/* Compact desktop field spacing inside Bill Editor */
+@media (min-width: 961px) {
+  #viewEditor .editor-meta-card,
+  #viewEditor .editor-items-card,
+  #viewEditor .editor-totals-card {
+    padding: 14px 16px;
+  }
+  #viewEditor .editor-col { gap: 11px; }
+  #viewEditor .editor-fields-grid .field label,
+  #viewEditor .editor-gst-grid .field label,
+  #viewEditor .editor-transport-grid .field label,
+  #viewEditor .editor-quote-grid .field label,
+  #viewEditor .editor-totals-multi .field label {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #viewEditor .editor-meta-card input,
+  #viewEditor .editor-meta-card select,
+  #viewEditor .editor-totals-card input,
+  #viewEditor .editor-totals-card select {
+    min-height: 36px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  #viewEditor .editor-gst-grid {
+    grid-template-columns: 1.3fr 0.7fr;
+  }
+  #viewEditor .editor-totals-multi {
+    margin-bottom: 10px;
+  }
+}
+
+@media (min-width: 1200px) {
+  #viewEditor .editor-gst-grid {
+    grid-template-columns: 1.25fr 0.65fr 1.15fr 1fr;
+    gap: 7px;
+  }
+}
