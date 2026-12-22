@@ -469,7 +469,9 @@
           }
         }
       });
-      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+      var swRegPromise = window.__cmsSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
+      swRegPromise.then(function (reg) {
+        if (!reg) return;
         swRegistration = reg;
         if (CMS.state && CMS.state.pendingSync) registerBackgroundSync(reg);
         registerPeriodicSync(reg);
