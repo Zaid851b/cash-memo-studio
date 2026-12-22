@@ -56,6 +56,43 @@
       "purpose": "any"
     }
   ],
+  "screenshots": [
+    {
+      "src": "/cash-memo-studio/screenshots/1.png",
+      "sizes": "1511x2596",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "All-in-one business dashboard for sales, GST billing, Khata and inventory"
+    },
+    {
+      "src": "/cash-memo-studio/screenshots/2.png",
+      "sizes": "1512x2625",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Tax and GST invoicing with HSN codes and multi-rate support"
+    },
+    {
+      "src": "/cash-memo-studio/screenshots/3.png",
+      "sizes": "1512x2616",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Cash memo and receipts editor with quick billing controls"
+    },
+    {
+      "src": "/cash-memo-studio/screenshots/4.png",
+      "sizes": "1512x2622",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Smart item catalog with HSN codes and saved party-wise rates"
+    },
+    {
+      "src": "/cash-memo-studio/screenshots/5.png",
+      "sizes": "1512x2618",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Khata ledger for party-wise dues, collection rate and monthly trends"
+    }
+  ],
   "shortcuts": [
     {
       "name": "New Cash Memo",
