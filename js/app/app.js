@@ -7,6 +7,102 @@
   var $ = CMS.$;
   var TITLES = { dashboard: 'Dashboard', editor: 'Bill Editor', khata: 'Khata Ledger', catalog: 'Catalog & Parties', settings: 'Settings' };
   var deferredPrompt = null;
+  var swRegistration = null;
+  var swUpdateReloadRequested = false;
+  var swReloading = false;
+  var pendingShortcutHash = '';
+  var pinUnlockObserver = null;
+  var SHORTCUT_HASHES = {
+    'cash-memo': function () {
+      switchView('editor');
+      var btn = document.querySelector('#docModeSegment button[data-mode="cash_memo"]');
+      if (btn) btn.click();
+    },
+    'gst-invoice': function () {
+      switchView('editor');
+      var btn = document.querySelector('#docModeSegment button[data-mode="gst"]');
+      if (btn) btn.click();
+    },
+    'khata': function () { switchView('khata'); },
+    'catalog': function () { switchView('catalog'); }
+  };
+
+  function watchPinUnlockForShortcut() {
+    if (pinUnlockObserver || typeof MutationObserver !== 'function') return;
+    var overlay = $('cmsPinLockOverlay');
+    if (!overlay) return;
+    pinUnlockObserver = new MutationObserver(function () {
+      if (CMS.pinLock && CMS.pinLock.isLocked()) return;
+      pinUnlockObserver.disconnect();
+      pinUnlockObserver = null;
+      if (pendingShortcutHash) {
+        var h = pendingShortcutHash;
+        pendingShortcutHash = '';
+        applyShortcutRoute(h);
+      }
+    });
+    pinUnlockObserver.observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  function applyShortcutRoute(rawHash) {
+    var key = String(rawHash || '').replace(/^#/, '').trim().toLowerCase();
+    if (!key || !SHORTCUT_HASHES[key]) return false;
+    if (CMS.pinLock && CMS.pinLock.isLocked()) {
+      pendingShortcutHash = key;
+      watchPinUnlockForShortcut();
+      return false;
+    }
+    SHORTCUT_HASHES[key]();
+    return true;
+  }
+
+  function registerBackgroundSync(reg) {
+    try {
+      if (reg && reg.sync && typeof reg.sync.register === 'function') {
+        reg.sync.register('cms-drive-sync-queue').catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function registerPeriodicSync(reg) {
+    try {
+      if (!reg || !reg.periodicSync || typeof reg.periodicSync.register !== 'function') return;
+      if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return;
+      navigator.permissions.query({ name: 'periodic-background-sync' }).then(function (status) {
+        if (status && status.state === 'granted') {
+          reg.periodicSync.register('cms-periodic-sync', { minInterval: 24 * 60 * 60 * 1000 }).catch(function () {});
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function showSwUpdateToast(waitingWorker) {
+    var host = $('toastHost');
+    if (!host || !waitingWorker || $('cmsSwUpdateToast')) return;
+    var el = document.createElement('div');
+    el.id = 'cmsSwUpdateToast';
+    el.className = 'toast toast-success show';
+    el.setAttribute('role', 'status');
+    el.innerHTML =
+      '<span>App update ready</span>' +
+      '<button type="button" class="btn btn-sm btn-primary" id="cmsSwUpdateNowBtn" style="padding:4px 10px;font-size:12px">Update</button>' +
+      '<button type="button" class="btn btn-sm btn-ghost" id="cmsSwUpdateLaterBtn" aria-label="Dismiss update" style="color:#cbd5e1;padding:4px 6px">×</button>';
+    host.appendChild(el);
+    var updateBtn = $('cmsSwUpdateNowBtn');
+    var laterBtn = $('cmsSwUpdateLaterBtn');
+    if (updateBtn) {
+      updateBtn.addEventListener('click', function () {
+        updateBtn.disabled = true;
+        updateBtn.textContent = 'Updating...';
+        try { if (CMS.editor && CMS.editor.flushSave) CMS.editor.flushSave(); } catch (e) {}
+        swUpdateReloadRequested = true;
+        try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { swUpdateReloadRequested = false; }
+      });
+    }
+    if (laterBtn) {
+      laterBtn.addEventListener('click', function () { el.remove(); });
+    }
+  }
 
   function renderFirmSwitcher() {
     if (!CMS.firms) return;
@@ -235,6 +331,10 @@
   });
   window.addEventListener('offline', function () {
     if (CMS.drive) CMS.drive.updateSyncBadge('idle');
+    if (swRegistration && CMS.state && CMS.state.pendingSync) registerBackgroundSync(swRegistration);
+  });
+  window.addEventListener('hashchange', function () {
+    applyShortcutRoute(location.hash);
   });
   window.addEventListener('beforeunload', function () {
     if (CMS.editor) CMS.editor.flushSave();
@@ -341,14 +441,47 @@
     if (CMS.state.corruptedKeys && CMS.state.corruptedKeys.length) {
       CMS.showToast('Recovered from corrupted browser storage. Export a backup in Settings.', 'error');
     }
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+    if ('launchQueue' in window && typeof window.launchQueue.setConsumer === 'function') {
+      try {
+        window.launchQueue.setConsumer(function (launchParams) {
+          if (!launchParams || !launchParams.targetURL) return;
+          try {
+            var targetUrl = new URL(launchParams.targetURL, location.href);
+            if (targetUrl.hash) applyShortcutRoute(targetUrl.hash);
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+    if (location.hash) applyShortcutRoute(location.hash);
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (swUpdateReloadRequested && !swReloading) {
+          swReloading = true;
+          location.reload();
+        }
+      });
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        var data = event.data;
+        if (!data || !data.type) return;
+        if (data.type === 'CMS_SYNC_REQUESTED' || data.type === 'CMS_PERIODIC_SYNC') {
+          if (CMS.drive && CMS.drive.pushIfConnected && navigator.onLine !== false && !(CMS.pinLock && CMS.pinLock.isLocked())) {
+            CMS.drive.pushIfConnected();
+          }
+        }
+      });
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+        swRegistration = reg;
+        if (CMS.state && CMS.state.pendingSync) registerBackgroundSync(reg);
+        registerPeriodicSync(reg);
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showSwUpdateToast(reg.waiting);
+        }
         reg.addEventListener('updatefound', function () {
           var next = reg.installing;
           if (!next) return;
           next.addEventListener('statechange', function () {
             if (next.state === 'installed' && navigator.serviceWorker.controller) {
-              CMS.showToast('New app version available — refresh to update.');
+              showSwUpdateToast(reg.waiting || next);
             }
           });
         });
