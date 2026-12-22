@@ -1,4 +1,4 @@
-# Cash Memo Studio v38.0 — Multi-Firm Billing, GST & Business Suite
+# Cash Memo Studio v38.2 — Multi-Firm Billing, GST & Business Suite
 
 Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledger, Party-Wise Pricing, Bearing Inventory, Thermal POS & Google Drive Cloud Sync** PWA (with **100% offline-bundled** QR & HD PNG export libraries and native PNG app icons).
 
@@ -7,7 +7,7 @@ Commercial-grade **Multi-Firm Cash Memo, GST Tax Invoice, Quotation, Khata Ledge
 cash-memo-studio/
 ├── index.html                  # App shell & 12 views (GitHub Pages root)
 ├── manifest.json               # PWA manifest (PNG 192/512 + SVG icons)
-├── sw.js                       # Service Worker (cms-studio-v38.0)
+├── sw.js                       # Service Worker (cms-studio-v38.2.5)
 ├── logo.svg                    # Brand vector icon
 ├── icons/                      # Native PNG icons (192x192, 512x512)
 ├── lib/                        # Offline-bundled qrcode.min.js & html2canvas.min.js
@@ -33,7 +33,7 @@ cash-memo-studio/
 ## GitHub Pages Deployment
 1. Push `main` branch (root folder) to GitHub.
 2. Enable **Settings → Pages → Deploy from `main` / root**.
-3. Hard-refresh your live URL; `sw.js` automatically upgrades the cache to `cms-studio-v37.3`.
+3. Hard-refresh your live URL; `sw.js` automatically upgrades the cache to `cms-studio-v38.2.5`.
 
 ## Architecture Note on Cloud Isolation & PIN Lock
 Google Drive sync uses `drive.file` scope with a separate Google Sheets file per firm and `firmId` merge guards. Optional App PIN Lock uses a Cloudflare Worker backend configured via `js/core/config.js` (Worker source is maintained separately).
