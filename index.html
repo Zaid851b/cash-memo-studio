@@ -811,8 +811,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
             <div class="card-head">
               <div>
                 <div class="card-title">Local JSON Backup &amp; Restore</div>
-                <div class="muted" style="font-size:12px;margin-top:2px">Full offline backup of bills, GST config, catalog, parties &amp; signature</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Offline backup of bills, quotations, GST config, catalog, parties, party-wise rates &amp; branding</div>
               </div>
+            </div>
+            <div class="muted" style="font-size:11.5px;line-height:1.45;margin-bottom:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,rgba(15,23,42,0.03))">
+              <strong>Note:</strong> Standard <code>.json</code> backup (schema v2) excludes Bearing Inventory, FIFO allocations, Suppliers, Purchases, Expenses, Stock History &amp; Accounting. For complete recovery including inventory &amp; accounting, use <strong>Export Encrypted Backup (.cmsenc)</strong> below.
             </div>
             <div class="cloud-backup-grid">
               <button type="button" class="btn btn-full" id="exportBackupBtn">Export Full JSON Backup</button>
@@ -1137,7 +1140,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2"></script>
+<script src="./js/core/store.js?v=38.2.8"></script>
 <script src="./js/core/license.js?v=38.2.7"></script>
 <script src="./js/core/drive-sync.js?v=38.2"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2"></script>
@@ -1149,12 +1152,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
-<script src="./js/app/settings.js?v=38.2"></script>
+<script src="./js/app/settings.js?v=38.2.8"></script>
 <script src="./js/app/app.js?v=38.2.7"></script>
 <script src="./js/app/saas-shell.js?v=38.2.7"></script>
 <script src="./js/business/bearing-inventory.js?v=38.2"></script>
 <script src="./js/business/accounting.js?v=38.2"></script>
-<script src="./js/app/security-backup.js?v=38.2"></script>
+<script src="./js/app/security-backup.js?v=38.2.8"></script>
 
 <!-- ================= OPTIONAL PIN LOCK OVERLAY ================= -->
 <div id="cmsPinLockOverlay" hidden style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;">

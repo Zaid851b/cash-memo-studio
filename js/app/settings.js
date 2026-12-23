@@ -172,7 +172,7 @@
     a.download = 'CashMemo_' + safeName + '_Backup_' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-    CMS.showToast('Exported backup for ' + payload.firmName + ' (' + payload.recordCounts.memos + ' bills)');
+    CMS.showToast('Exported JSON backup for ' + payload.firmName + ' (' + payload.recordCounts.memos + ' bills). Use .cmsenc for inventory & accounting.');
   }
 
   function updateSeriesLivePreview() {
@@ -703,9 +703,14 @@
       $('wipeExecuteBtn').addEventListener('click', function () {
         CMS.drive.deleteSpreadsheetIfPossible().finally(function () {
           CMS.drive.signOut();
-          CMS.firms.wipeAllFirmsData();
-          sessionStorage.clear();
-          window.location.reload();
+          var idbClear = (CMS.securitySuite && CMS.securitySuite.deleteAllIdbSnapshots)
+            ? Promise.resolve(CMS.securitySuite.deleteAllIdbSnapshots()).catch(function () {})
+            : Promise.resolve();
+          idbClear.finally(function () {
+            CMS.firms.wipeAllFirmsData();
+            sessionStorage.clear();
+            window.location.reload();
+          });
         });
       });
     });
