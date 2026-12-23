@@ -920,6 +920,8 @@
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
     firmKey: firmKey,
     FIRM_MODULES: FIRM_MODULES,
+    sanitizeDeep: sanitizeDeep,
+    sanitizePlainMap: sanitizePlainMap,
     getIndianFy: getIndianFy,
     normalizeDocNumbering: normalizeDocNumbering,
     normalizeModeBranding: normalizeModeBranding,
@@ -1066,6 +1068,9 @@
       },
       getDefaultId: function () { return registry.defaultFirmId; },
       cloneActiveAsNewFirm: function (desiredName) {
+        if (window.CMS.state && window.CMS.state.__restoreInProgress) {
+          throw new Error('Cannot clone firm while a backup restore is in progress.');
+        }
         var baseName = String(desiredName || (window.CMS.state.profile && window.CMS.state.profile.shopName) || 'Offline Profile').trim();
         if (!baseName || baseName === 'YOUR SHOP NAME') baseName = 'Offline Profile';
         var existingNames = registry.firms.map(function (f) { return String(f.name || '').trim().toLowerCase(); });
@@ -1075,21 +1080,25 @@
           while (existingNames.indexOf((baseName + ' (' + n + ')').toLowerCase()) !== -1) n++;
           finalName = baseName + ' (' + n + ')';
         }
+        var srcFirmId = window.CMS.state.activeFirmId;
         var newFirmId = generateFirmId(finalName);
         var st = window.CMS.state;
         var clonedMemos = {};
         Object.keys(st.memos || {}).forEach(function (k) {
-          clonedMemos[k] = Object.assign({}, st.memos[k], { firmId: newFirmId });
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+          clonedMemos[k] = Object.assign({}, sanitizeDeep(st.memos[k]), { firmId: newFirmId });
         });
-        var clonedProfile = Object.assign({}, st.profile, {
+        var clonedProfile = Object.assign({}, sanitizeDeep(st.profile || {}), {
           shopName: finalName,
           setupDone: true,
           updatedAt: new Date().toISOString()
         });
-        var clonedGst = Object.assign({}, st.gstCfg);
+        var clonedGst = Object.assign({}, sanitizeDeep(st.gstCfg || {}));
         var bundle = {
           memos: clonedMemos,
-          deletedTombstones: Object.assign({}, st.deletedTombstones || {}),
+          deletedTombstones: sanitizePlainMap(st.deletedTombstones || {}),
+          catalogTombstones: sanitizePlainMap(st.catalogTombstones || {}),
+          partyTombstones: sanitizePlainMap(st.partyTombstones || {}),
           pendingSync: true,
           profile: clonedProfile,
           driveMeta: {
@@ -1100,21 +1109,39 @@
           },
           gstCfg: clonedGst,
           modeDesigns: normalizeModeDesigns(st.modeDesigns, st.designCfg),
-          designCfg: Object.assign({}, st.designCfg || DEFAULT_DESIGN),
-          catalog: Object.assign({}, st.catalog || {}),
-          parties: Object.assign({}, st.parties || {}),
-          partyPricing: Object.assign({}, st.partyPricing || {}),
-          quoteMeta: Object.assign({}, st.quoteMeta || {}),
+          designCfg: Object.assign({}, sanitizeDeep(st.designCfg || DEFAULT_DESIGN)),
+          catalog: sanitizePlainMap(st.catalog || {}),
+          parties: sanitizePlainMap(st.parties || {}),
+          partyPricing: sanitizePlainMap(st.partyPricing || {}),
+          quoteMeta: sanitizePlainMap(st.quoteMeta || {}),
           docMode: st.docMode || 'cash_memo',
-          logo: st.logo || '',
-          signature: st.signature || '',
-          customQr: st.customQr || '',
-          modeBranding: st.modeBranding || null,
+          logo: isSafeImageDataUrl(st.logo || '') ? st.logo : '',
+          signature: isSafeImageDataUrl(st.signature || '') ? st.signature : '',
+          customQr: isSafeImageDataUrl(st.customQr || '') ? st.customQr : '',
+          modeBranding: st.modeBranding ? sanitizeDeep(st.modeBranding) : null,
           theme: st.theme || 'light',
           termsNote: st.termsNote || '',
           qrLockDefault: Boolean(st.qrLockDefault)
         };
-        writeFirmBundle(newFirmId, bundle);
+        var ok = writeFirmBundle(newFirmId, bundle);
+        // Copy remaining firm-scoped modules (bearing, FIFO, accounting) while NEVER leaking driveToken
+        var EXTRA_CLONE_MODS = [
+          'bearing_items_v1', 'suppliers_v1', 'purchases_v1', 'expenses_v1',
+          'stock_history_v1', 'applied_tx_ids_v1', 'sale_allocations_v1',
+          'acct_journal_v1', 'sales_returns_v1', 'payment_receipts_v1'
+        ];
+        EXTRA_CLONE_MODS.forEach(function (mod) {
+          var raw = null;
+          try { raw = localStorage.getItem(firmKey(srcFirmId, mod)); } catch (e) {}
+          if (raw !== null) {
+            ok = safeSetItem(firmKey(newFirmId, mod), raw) && ok;
+          }
+        });
+        safeRemoveItem(firmKey(newFirmId, 'driveToken'));
+        if (!ok) {
+          FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(newFirmId, mod)); });
+          throw new Error('Failed to clone offline firm safely (storage full or unavailable).');
+        }
         var meta = {
           firmId: newFirmId,
           name: finalName,
@@ -1129,6 +1156,46 @@
         registry.firms.push(meta);
         saveRegistry();
         return meta;
+      },
+      clearActiveFirmBusinessModules: function (preserveLicenseProfile) {
+        if (window.CMS.state && window.CMS.state.__restoreInProgress) {
+          throw new Error('Cannot clear firm modules while a backup restore is in progress.');
+        }
+        var fid = window.CMS.state.activeFirmId;
+        var keepMods = { driveMeta: 1, driveToken: 1 };
+        FIRM_MODULES.forEach(function (mod) {
+          if (keepMods[mod]) return;
+          safeRemoveItem(firmKey(fid, mod));
+        });
+        var lp = preserveLicenseProfile || {};
+        window.CMS.state.memos = {};
+        window.CMS.state.deletedTombstones = {};
+        window.CMS.state.catalogTombstones = {};
+        window.CMS.state.partyTombstones = {};
+        window.CMS.state.catalog = {};
+        window.CMS.state.parties = {};
+        window.CMS.state.partyPricing = {};
+        window.CMS.state.modeDesigns = normalizeModeDesigns(null, DEFAULT_DESIGN);
+        window.CMS.state.designCfg = Object.assign({}, DEFAULT_DESIGN);
+        window.CMS.state.quoteMeta = { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' };
+        window.CMS.state.docMode = 'cash_memo';
+        window.CMS.state.logo = '';
+        window.CMS.state.signature = '';
+        window.CMS.state.customQr = '';
+        window.CMS.state.modeBranding = normalizeModeBranding(null, '', '', '', DEFAULT_PROFILE, DEFAULT_GST);
+        window.CMS.state.termsNote = '';
+        window.CMS.state.qrLockDefault = false;
+        window.CMS.state.theme = 'light';
+        window.CMS.state.pendingSync = false;
+        window.CMS.state.profile = Object.assign({}, DEFAULT_PROFILE, {
+          trialStartedAt: lp.trialStartedAt || '',
+          maxSeenClockMs: lp.maxSeenClockMs || 0,
+          buyerDeviceId: lp.buyerDeviceId || '',
+          licenseActivated: Boolean(lp.licenseActivated),
+          activatedCode: lp.activatedCode || ''
+        });
+        window.CMS.state.gstCfg = Object.assign({}, DEFAULT_GST);
+        return true;
       },
 
       createFirm: function (opts) {

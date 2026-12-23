@@ -77,9 +77,19 @@
     }
     lastAttemptAt = now;
 
+    function finishReconnect(ok) {
+      restoringFlag = false;
+      if (CMS.licenseEvaluateSetupGate) {
+        try { CMS.licenseEvaluateSetupGate(); } catch (e) {}
+      }
+      return Boolean(ok);
+    }
+
     restoringFlag = true;
     return waitForGis(18000).then(function (gisReady) {
-      if (!gisReady || !hasBoundDrive()) return false;
+      if (!gisReady || !hasBoundDrive()) {
+        return finishReconnect(false);
+      }
       return CMS.drive.silentReconnect().then(function (ok) {
         if (ok) {
           var info = CMS.drive.getTokenInfo ? CMS.drive.getTokenInfo() : null;
@@ -88,16 +98,14 @@
           else CMS.drive.updateSyncBadge('idle');
           if (CMS.pinLock && CMS.pinLock.onAuthReady) CMS.pinLock.onAuthReady();
         }
-        restoringFlag = false;
-        if (CMS.licenseEvaluateSetupGate) CMS.licenseEvaluateSetupGate();
-        return ok;
+        return finishReconnect(ok);
       }).catch(function () {
-        // Silent reconnect failed (e.g. browser cleared Google cookies); keep local data safe silently
-        restoringFlag = false;
-        if (CMS.licenseEvaluateSetupGate) CMS.licenseEvaluateSetupGate();
         CMS.drive.updateSyncBadge('idle');
-        return false;
+        return finishReconnect(false);
       });
+    }).catch(function () {
+      try { CMS.drive.updateSyncBadge('idle'); } catch (e) {}
+      return finishReconnect(false);
     });
   }
 

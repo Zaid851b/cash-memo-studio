@@ -720,7 +720,7 @@
         }
         var btn = $('wipeExecuteBtn');
         btn.disabled = true;
-        CMS.drive.deleteSpreadsheetIfPossible().finally(function () {
+        CMS.drive.deleteSpreadsheetIfPossible({ confirmed: true }).finally(function () {
           if (CMS.state && CMS.state.__restoreInProgress) {
             btn.disabled = false;
             CMS.showToast('Global wipe aborted because a restore is in progress.', 'error');

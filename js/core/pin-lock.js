@@ -96,13 +96,6 @@
         var info = CMS.drive.getTokenInfo();
         if (info && info.token) return info.token;
       }
-      var fid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
-      var raw = sessionStorage.getItem('cashMemoStudio_DriveSession_' + fid) ||
-        localStorage.getItem(CMS.KEYS.DRIVE_TOKEN);
-      if (raw) {
-        var obj = JSON.parse(raw);
-        if (obj && obj.token && (!obj.exp || Date.now() < obj.exp - 45000)) return obj.token;
-      }
     } catch (e) {}
     return '';
   }
