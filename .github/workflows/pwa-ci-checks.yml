@@ -1,0 +1,187 @@
+name: PWA CI Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - ai-development
+  push:
+    branches:
+      - ai-development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pwa-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pwa-integrity:
+    name: pwa-integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JavaScript syntax (node --check)
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            count=$((count + 1))
+          done < <(find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -print0 | sort -z)
+          echo "Syntax check passed for $count JavaScript file(s)."
+          test "$count" -gt 0
+
+      - name: Validate manifest.json and all JSON files
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            function walk(dir, out = []) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (ent.name === ".git" || ent.name === "node_modules") continue;
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full, out);
+                else if (ent.name.endsWith(".json")) out.push(full);
+              }
+              return out;
+            }
+
+            const files = walk(".").sort();
+            if (!files.length) throw new Error("No JSON files found.");
+            for (const f of files) {
+              JSON.parse(fs.readFileSync(f, "utf8"));
+              console.log("Valid JSON:", f);
+            }
+
+            const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            for (const key of ["name", "short_name", "start_url", "scope", "display", "icons"]) {
+              if (!manifest[key]) throw new Error("manifest.json missing required key: " + key);
+            }
+            if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) {
+              throw new Error("manifest.json icons array must not be empty.");
+            }
+            console.log("manifest.json required keys verified.");
+          '
+
+      - name: Check index.html and sw.js version parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const html = fs.readFileSync("index.html", "utf8");
+            const sw = fs.readFileSync("sw.js", "utf8");
+
+            function parseVer(v) {
+              const m = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(v);
+              if (!m) return null;
+              return [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
+            }
+
+            function cmpVer(a, b) {
+              for (let i = 0; i < 3; i++) {
+                if (a[i] !== b[i]) return a[i] - b[i];
+              }
+              return 0;
+            }
+
+            const cacheMatch = sw.match(/var\s+CACHE_NAME\s*=\s*["\x27]([^"\x27]+)["\x27]/);
+            if (!cacheMatch || !cacheMatch[1]) {
+              throw new Error("sw.js is missing a valid CACHE_NAME definition.");
+            }
+            const cacheName = cacheMatch[1];
+            const cacheVerMatch = /^cms-studio-v(\d+\.\d+\.\d+)$/.exec(cacheName);
+            if (!cacheVerMatch) {
+              throw new Error("sw.js CACHE_NAME has invalid format (expected cms-studio-vX.Y.Z): " + cacheName);
+            }
+            const cacheVerStr = cacheVerMatch[1];
+            const cacheVer = parseVer(cacheVerStr);
+            console.log("sw.js CACHE_NAME:", cacheName, "(version " + cacheVerStr + ")");
+
+            const staticBlock = sw.match(/var\s+STATIC_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+            if (!staticBlock) throw new Error("sw.js STATIC_ASSETS array not found.");
+            const swAssets = Array.from(staticBlock[1].matchAll(/["\x27](\.\/[^"\x27]+)["\x27]/g)).map(m => m[1]);
+            if (!swAssets.length) throw new Error("sw.js STATIC_ASSETS is empty.");
+
+            const missingOnDisk = [];
+            for (const asset of swAssets) {
+              const diskPath = asset.split("?")[0];
+              if (diskPath === "./") continue;
+              if (!fs.existsSync(diskPath)) missingOnDisk.push(asset);
+            }
+            if (missingOnDisk.length) {
+              throw new Error("Missing SW assets on disk: " + missingOnDisk.join(", "));
+            }
+
+            const htmlRefs = new Set();
+            for (const m of html.matchAll(/(?:src|href)=["\x27](\.\/(?:css|js|lib)\/[^"\x27]+)["\x27]/g)) {
+              htmlRefs.add(m[1]);
+            }
+            const swCodeAssets = swAssets.filter(a => /^\.\/(?:css|js|lib)\//.test(a));
+            const swSet = new Set(swCodeAssets);
+            const missingInSw = [...htmlRefs].filter(r => !swSet.has(r));
+            const missingInHtml = swCodeAssets.filter(a => !htmlRefs.has(a));
+
+            if (missingInSw.length) {
+              throw new Error("Referenced in index.html but missing or version-mismatched in sw.js: " + missingInSw.join(", "));
+            }
+            if (missingInHtml.length) {
+              throw new Error("Cached in sw.js but missing or version-mismatched in index.html: " + missingInHtml.join(", "));
+            }
+
+            function validateVersions(label, list) {
+              let maxVer = [0, 0, 0];
+              let maxStr = "";
+              for (const asset of list) {
+                const vm = /\?v=([^&#]+)$/.exec(asset);
+                if (!vm) {
+                  throw new Error(label + " asset is missing ?v= version query parameter: " + asset);
+                }
+                const parsed = parseVer(vm[1]);
+                if (!parsed) {
+                  throw new Error(label + " asset has invalid ?v= format: " + asset);
+                }
+                if (cmpVer(parsed, cacheVer) > 0) {
+                  throw new Error(label + " asset version (" + vm[1] + ") exceeds CACHE_NAME version (" + cacheVerStr + "): " + asset);
+                }
+                if (cmpVer(parsed, maxVer) > 0) {
+                  maxVer = parsed;
+                  maxStr = vm[1];
+                }
+              }
+              if (cmpVer(maxVer, cacheVer) !== 0) {
+                throw new Error(label + " highest asset version (" + (maxStr || "none") + ") does not match CACHE_NAME version (" + cacheVerStr + ").");
+              }
+              return maxStr;
+            }
+
+            const htmlMax = validateVersions("index.html", [...htmlRefs]);
+            const swMax = validateVersions("sw.js", swCodeAssets);
+            console.log("Version & asset parity passed: index.html max=" + htmlMax + ", sw.js max=" + swMax + ", CACHE_NAME=" + cacheVerStr + " (" + htmlRefs.size + " assets).");
+          '
+
+      - name: Detect exposed *ForTest hooks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -rnE '[a-zA-Z0-9_]*ForTest\b' js/ sw.js; then
+            echo "ERROR: Exposed *ForTest hook detected in application code."
+            exit 1
+          fi
+          echo "No exposed *ForTest hooks found."
