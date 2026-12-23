@@ -718,6 +718,13 @@
     recordSupplierPayment: recordSupplierPayment,
     recordExpense: recordExpense,
     globalSearch: globalSearch,
-    exportBearingsCsv: exportBearingsCsv
+    exportBearingsCsv: exportBearingsCsv,
+    refreshViews: function () {
+      if (typeof document === 'undefined') return;
+      try { renderInventorySection(); } catch (e) {}
+      try { renderSuppliersSection(); } catch (e) {}
+      try { renderPurchasesSection(); } catch (e) {}
+      try { renderExpensesSection(); } catch (e) {}
+    }
   };
 })();

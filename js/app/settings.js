@@ -150,13 +150,26 @@
       $('delFirmExecBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
     });
     $('delFirmExecBtn').addEventListener('click', function () {
+      var btn = $('delFirmExecBtn');
+      btn.disabled = true;
       try {
-        CMS.firms.deleteFirm(firmId);
-        CMS.closeModal('genericModal');
-        renderFirmsList();
-        if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
-        CMS.showToast('Deleted firm: ' + f.name);
+        CMS.firms.deleteFirm(firmId, { skipIdbClear: true });
+        var cleanup = (CMS.securitySuite && CMS.securitySuite.deleteIdbSnapshotsForFirm)
+          ? Promise.resolve(CMS.securitySuite.deleteIdbSnapshotsForFirm(firmId))
+          : Promise.resolve(0);
+        cleanup.then(function () {
+          CMS.closeModal('genericModal');
+          renderFirmsList();
+          if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
+          CMS.showToast('Deleted firm: ' + f.name);
+        }).catch(function (err) {
+          CMS.closeModal('genericModal');
+          renderFirmsList();
+          if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
+          CMS.showToast('Deleted firm, but failed to clear old IndexedDB snapshots: ' + ((err && err.message) || 'IDB error'), 'error');
+        });
       } catch (err) {
+        btn.disabled = false;
         CMS.showToast(err.message || 'Could not delete firm', 'error');
       }
     });
@@ -701,13 +714,15 @@
         $('wipeExecuteBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
       });
       $('wipeExecuteBtn').addEventListener('click', function () {
+        var btn = $('wipeExecuteBtn');
+        btn.disabled = true;
         CMS.drive.deleteSpreadsheetIfPossible().finally(function () {
           CMS.drive.signOut();
           var idbClear = (CMS.securitySuite && CMS.securitySuite.deleteAllIdbSnapshots)
             ? Promise.resolve(CMS.securitySuite.deleteAllIdbSnapshots()).catch(function () {})
             : Promise.resolve();
           idbClear.finally(function () {
-            CMS.firms.wipeAllFirmsData();
+            CMS.firms.wipeAllFirmsData({ skipIdbClear: true });
             sessionStorage.clear();
             window.location.reload();
           });

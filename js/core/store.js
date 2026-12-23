@@ -49,9 +49,22 @@
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
     Object.keys(obj).forEach(function (k) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
-      out[k] = obj[k];
+      out[k] = sanitizeDeep(obj[k]);
     });
     return out;
+  }
+
+  function sanitizeDeep(val) {
+    if (Array.isArray(val)) return val.map(sanitizeDeep);
+    if (val && typeof val === 'object') {
+      var out = {};
+      Object.keys(val).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        out[k] = sanitizeDeep(val[k]);
+      });
+      return out;
+    }
+    return val;
   }
 
   var GST_STATES = {
@@ -1246,7 +1259,11 @@
         saveRegistry();
         return true;
       },
-      deleteFirm: function (firmId) {
+      deleteFirm: function (firmId, opts) {
+        var o = opts || {};
+        if (window.CMS.state && window.CMS.state.__restoreInProgress) {
+          throw new Error('Cannot delete a firm while a backup restore is in progress.');
+        }
         if (registry.firms.length <= 1) {
           throw new Error('Cannot delete the only remaining firm. Create another firm first.');
         }
@@ -1257,8 +1274,12 @@
         safeRemoveItem('cms_backup_history_v37_' + firmId);
         safeRemoveItem('cms_auto_backup_v37_' + firmId);
         try { sessionStorage.removeItem('cms_draft_v36_1_' + firmId); } catch (e) {}
-        if (window.CMS.securitySuite && window.CMS.securitySuite.deleteIdbSnapshotsForFirm) {
-          Promise.resolve(window.CMS.securitySuite.deleteIdbSnapshotsForFirm(firmId)).catch(function () {});
+        if (!o.skipIdbClear && window.CMS.securitySuite && window.CMS.securitySuite.deleteIdbSnapshotsForFirm) {
+          Promise.resolve(window.CMS.securitySuite.deleteIdbSnapshotsForFirm(firmId)).catch(function (err) {
+            if (typeof document !== 'undefined' && document.getElementById('toastHost')) {
+              showToast('Warning: could not clear old snapshots (' + ((err && err.message) || 'IDB error') + ')', 'error');
+            }
+          });
         }
         registry.firms.splice(idx, 1);
         if (registry.defaultFirmId === firmId) registry.defaultFirmId = registry.firms[0].firmId;
@@ -1272,6 +1293,9 @@
       },
       switchFirm: function (firmId, opts) {
         var o = opts || {};
+        if (!o.allowDuringRestore && window.CMS.state && window.CMS.state.__restoreInProgress) {
+          throw new Error('Cannot switch firms while a backup restore is in progress.');
+        }
         var target = registry.firms.find(function (f) { return f.firmId === firmId; });
         if (!target) throw new Error('Firm not found: ' + firmId);
         if (!o.skipFlush && window.CMS.editor && window.CMS.editor.flushSave) {
@@ -1288,6 +1312,8 @@
         if (window.CMS.catalog && window.CMS.catalog.render) window.CMS.catalog.render();
         if (window.CMS.partyPricing && window.CMS.partyPricing.render) window.CMS.partyPricing.render();
         if (window.CMS.khata && window.CMS.khata.render) window.CMS.khata.render();
+        if (window.CMS.bearingSuite && window.CMS.bearingSuite.refreshViews) window.CMS.bearingSuite.refreshViews();
+        if (window.CMS.accounting && window.CMS.accounting.refreshReports) window.CMS.accounting.refreshReports();
         if (window.CMS.refreshDashboard) window.CMS.refreshDashboard();
         if (window.CMS.editor && window.CMS.editor.onFirmSwitch) window.CMS.editor.onFirmSwitch();
         return target;
@@ -1395,10 +1421,21 @@
         }
 
         var existing = readFirmBundle(targetFirmId);
-        var incoming = parsed.memos && typeof parsed.memos === 'object' ? parsed.memos : {};
+        var incoming = parsed.memos && typeof parsed.memos === 'object' ? sanitizePlainMap(parsed.memos) : {};
         var count = 0;
         var memosOut = opts.replaceExisting ? {} : Object.assign({}, existing.memos);
         var tombsOut = opts.replaceExisting ? {} : Object.assign({}, existing.deletedTombstones);
+        if (parsed.deletedTombstones && typeof parsed.deletedTombstones === 'object' && !Array.isArray(parsed.deletedTombstones)) {
+          tombsOut = Object.assign(tombsOut, sanitizePlainMap(parsed.deletedTombstones));
+        }
+        var catTombsOut = opts.replaceExisting ? {} : Object.assign({}, existing.catalogTombstones || {});
+        if (parsed.catalogTombstones && typeof parsed.catalogTombstones === 'object' && !Array.isArray(parsed.catalogTombstones)) {
+          catTombsOut = Object.assign(catTombsOut, sanitizePlainMap(parsed.catalogTombstones));
+        }
+        var partyTombsOut = opts.replaceExisting ? {} : Object.assign({}, existing.partyTombstones || {});
+        if (parsed.partyTombstones && typeof parsed.partyTombstones === 'object' && !Array.isArray(parsed.partyTombstones)) {
+          partyTombsOut = Object.assign(partyTombsOut, sanitizePlainMap(parsed.partyTombstones));
+        }
 
         Object.keys(incoming).forEach(function (k) {
           if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
@@ -1406,14 +1443,14 @@
           if (v && typeof v === 'object' && !Array.isArray(v) && (v.memoNo || v.items || v.netTotal != null)) {
             var key = String(v.memoNo || k).trim();
             if (!key) return;
-            memosOut[key] = Object.assign({}, v, { memoNo: key, firmId: targetFirmId });
+            memosOut[key] = Object.assign({}, sanitizeDeep(v), { memoNo: key, firmId: targetFirmId });
             delete tombsOut[key];
             count++;
           }
         });
 
-        var mergedProfile = parsed.profile && typeof parsed.profile === 'object'
-          ? Object.assign({}, existing.profile, parsed.profile)
+        var mergedProfile = parsed.profile && typeof parsed.profile === 'object' && !Array.isArray(parsed.profile)
+          ? Object.assign({}, existing.profile, sanitizePlainMap(parsed.profile))
           : existing.profile;
         applyGlobalLicenseToProfile(mergedProfile);
         mergedProfile.setupDone = true;
@@ -1444,10 +1481,12 @@
         var bundle = {
           memos: memosOut,
           deletedTombstones: tombsOut,
+          catalogTombstones: catTombsOut,
+          partyTombstones: partyTombsOut,
           pendingSync: true,
           profile: mergedProfile,
           driveMeta: existing.driveMeta,
-          gstCfg: parsed.gstCfg && typeof parsed.gstCfg === 'object' ? Object.assign({}, existing.gstCfg, parsed.gstCfg) : existing.gstCfg,
+          gstCfg: parsed.gstCfg && typeof parsed.gstCfg === 'object' && !Array.isArray(parsed.gstCfg) ? Object.assign({}, existing.gstCfg, sanitizePlainMap(parsed.gstCfg)) : existing.gstCfg,
           modeDesigns: mergedModeDesigns,
           designCfg: mergedModeDesigns[importedDocMode],
           catalog: parsed.catalog && typeof parsed.catalog === 'object' && !Array.isArray(parsed.catalog)
@@ -1459,30 +1498,34 @@
           partyPricing: parsed.partyPricing && typeof parsed.partyPricing === 'object' && !Array.isArray(parsed.partyPricing)
             ? Object.assign(opts.replaceExisting ? {} : (existing.partyPricing || {}), sanitizePlainMap(parsed.partyPricing))
             : (existing.partyPricing || {}),
-          quoteMeta: parsed.quoteMeta && typeof parsed.quoteMeta === 'object' ? Object.assign({}, existing.quoteMeta, parsed.quoteMeta) : existing.quoteMeta,
+          quoteMeta: parsed.quoteMeta && typeof parsed.quoteMeta === 'object' && !Array.isArray(parsed.quoteMeta) ? Object.assign({}, existing.quoteMeta, sanitizePlainMap(parsed.quoteMeta)) : existing.quoteMeta,
           docMode: parsed.docMode || existing.docMode,
           logo: (parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo,
           customQr: (parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : existing.customQr,
           signature: (parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : existing.signature,
-          modeBranding: parsed.modeBranding ? normalizeModeBranding(parsed.modeBranding, existing.logo, existing.customQr, existing.signature, mergedProfile, existing.gstCfg) : existing.modeBranding,
+          modeBranding: parsed.modeBranding ? normalizeModeBranding(sanitizeDeep(parsed.modeBranding), existing.logo, existing.customQr, existing.signature, mergedProfile, existing.gstCfg) : existing.modeBranding,
           theme: (parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : existing.theme,
           termsNote: typeof parsed.termsNote === 'string' ? parsed.termsNote : existing.termsNote,
           qrLockDefault: typeof parsed.qrLockDefault === 'boolean' ? parsed.qrLockDefault : existing.qrLockDefault
         };
 
-        writeFirmBundle(targetFirmId, bundle);
-        if (targetFirmId === window.CMS.state.activeFirmId || opts.switchToTarget) {
-          this.switchFirm(targetFirmId, { skipFlush: true });
+        var writeOk = writeFirmBundle(targetFirmId, bundle);
+        if (!writeOk) {
+          throw new Error('Failed to save restored firm bundle (storage full or unavailable).');
         }
-        return { firmId: targetFirmId, count: count };
+        if (!opts.skipSwitch && (targetFirmId === window.CMS.state.activeFirmId || opts.switchToTarget)) {
+          this.switchFirm(targetFirmId, { skipFlush: true, allowDuringRestore: Boolean(opts.allowDuringRestore) });
+        }
+        return { firmId: targetFirmId, count: count, writeOk: true };
       },
-      wipeAllFirmsData: function () {
+      wipeAllFirmsData: function (opts) {
+        var o = opts || {};
         registry.firms.forEach(function (f) {
           FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(f.firmId, mod)); });
           safeRemoveItem('cms_backup_history_v37_' + f.firmId);
           safeRemoveItem('cms_auto_backup_v37_' + f.firmId);
         });
-        if (window.CMS.securitySuite && window.CMS.securitySuite.deleteAllIdbSnapshots) {
+        if (!o.skipIdbClear && window.CMS.securitySuite && window.CMS.securitySuite.deleteAllIdbSnapshots) {
           Promise.resolve(window.CMS.securitySuite.deleteAllIdbSnapshots()).catch(function () {});
         }
         Object.values(KEYS).forEach(function (k) { safeRemoveItem(k); });
