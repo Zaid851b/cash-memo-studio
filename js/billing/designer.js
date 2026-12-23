@@ -349,13 +349,17 @@
   function open(modeOverride) {
     designerMode = normMode(modeOverride != null ? modeOverride : CMS.state.docMode);
     renderDrawer();
+    var wasHidden = Boolean($('designerDrawer') && $('designerDrawer').hidden);
     $('designerBackdrop').hidden = false;
     $('designerDrawer').hidden = false;
+    if (wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('designerDrawer');
   }
 
   function close() {
+    var wasOpen = Boolean($('designerDrawer') && !$('designerDrawer').hidden);
     $('designerBackdrop').hidden = true;
     $('designerDrawer').hidden = true;
+    if (wasOpen && CMS.consumeModalHistory) CMS.consumeModalHistory('designerDrawer');
   }
 
   CMS.designer = { open: open, close: close, applyToSheets: applyToSheets };

@@ -943,9 +943,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
             <button type="button" class="btn" id="signOutDriveBtn">Sign Out Google Drive</button>
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
-          <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Build: CMS-v38.2-PRO</span>
-            <span><a href="./privacy.html" style="color:var(--primary)">Privacy</a> · <a href="./terms.html" style="color:var(--primary)">Terms</a></span>
+          <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <span id="settingsBuildVersion">Build: CMS-v38.2-PRO</span>
+            <span style="display:inline-flex;align-items:center;gap:10px">
+              <a href="./privacy.html" style="color:var(--primary);font-weight:600">Privacy Policy</a>
+              <span aria-hidden="true">·</span>
+              <a href="./terms.html" style="color:var(--primary);font-weight:600">Terms &amp; Conditions</a>
+            </span>
           </div>
         </div>
       </section>
@@ -1134,20 +1138,20 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 <!-- Organized Modular Application Scripts -->
 <script src="./js/core/store.js?v=38.2"></script>
-<script src="./js/core/license.js?v=38.2"></script>
+<script src="./js/core/license.js?v=38.2.7"></script>
 <script src="./js/core/drive-sync.js?v=38.2"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2"></script>
 <script src="./js/core/config.js?v=38.2"></script>
 <script src="./js/core/pin-lock.js?v=38.2"></script>
-<script src="./js/billing/designer.js?v=38.2"></script>
+<script src="./js/billing/designer.js?v=38.2.7"></script>
 <script src="./js/billing/thermal.js?v=38.2"></script>
-<script src="./js/billing/editor.js?v=38.2"></script>
+<script src="./js/billing/editor.js?v=38.2.7"></script>
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
 <script src="./js/app/settings.js?v=38.2"></script>
-<script src="./js/app/app.js?v=38.2"></script>
-<script src="./js/app/saas-shell.js?v=38.2"></script>
+<script src="./js/app/app.js?v=38.2.7"></script>
+<script src="./js/app/saas-shell.js?v=38.2.7"></script>
 <script src="./js/business/bearing-inventory.js?v=38.2"></script>
 <script src="./js/business/accounting.js?v=38.2"></script>
 <script src="./js/app/security-backup.js?v=38.2"></script>
