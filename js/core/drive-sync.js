@@ -338,7 +338,6 @@
   function findOrCreateSheet() {
     var dm = CMS.state.driveMeta;
     var sheetTitle = getActiveSheetName();
-    dm.spreadsheetName = sheetTitle;
     var safeQueryTitle = sheetTitle.replace(/'/g, "\\'");
     var q = encodeURIComponent("name = '" + safeQueryTitle + "' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
     var check = dm.spreadsheetId
@@ -350,13 +349,12 @@
           })
       : Promise.resolve(false);
 
+    // Defer persisting any new spreadsheetId until pullData validation & Option-3 confirmation succeed
     return check.then(function (ok) {
-      if (ok) return dm.spreadsheetId;
+      if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
-          dm.spreadsheetId = d.files[0].id;
-          CMS.saveProfile();
-          return dm.spreadsheetId;
+          return { spreadsheetId: d.files[0].id, spreadsheetName: sheetTitle };
         }
         return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
           method: 'POST',
@@ -366,9 +364,7 @@
           })
         }).then(function (c) {
           if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-          dm.spreadsheetId = c.spreadsheetId;
-          CMS.saveProfile();
-          return dm.spreadsheetId;
+          return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
         });
       });
     });
@@ -627,11 +623,11 @@
       });
   }
 
-  function pullData(expectedFirmId) {
+  function pullData(expectedFirmId, spreadsheetIdOverride) {
     if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
-    var sid = CMS.state.driveMeta.spreadsheetId;
+    var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
     var encSid = encodeURIComponent(sid);
     return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2')
@@ -663,12 +659,21 @@
         if (setRows.length && setRows[0][2]) {
           try { remotePartyPricing = JSON.parse(setRows[0][2]); } catch (e) { throw new Error('Corrupt remote PartyPricingJSON in Settings!C2.'); }
         }
+        if (remoteProfile != null && !isPlainObject(remoteProfile)) {
+          throw new Error('Malformed remote ProfileJSON in Settings!A2.');
+        }
+        if (remoteBundle != null && !isPlainObject(remoteBundle)) {
+          throw new Error('Malformed remote FirmBundleJSON in Settings!B2.');
+        }
         if (remotePartyPricing != null && !isPlainObject(remotePartyPricing)) {
           throw new Error('Malformed remote PartyPricingJSON in Settings!C2.');
         }
+        if (remoteBundle && remoteBundle.partyPricing != null && !isPlainObject(remoteBundle.partyPricing)) {
+          throw new Error('Malformed remote partyPricing inside Settings!B2.');
+        }
         if (remotePartyPricing) {
-          remoteBundle = Object.assign({}, isPlainObject(remoteBundle) ? remoteBundle : {}, {
-            partyPricing: Object.assign({}, (isPlainObject(remoteBundle) && isPlainObject(remoteBundle.partyPricing)) ? remoteBundle.partyPricing : {}, remotePartyPricing)
+          remoteBundle = Object.assign({}, remoteBundle || {}, {
+            partyPricing: Object.assign({}, (remoteBundle && remoteBundle.partyPricing) || {}, remotePartyPricing)
           });
         }
         // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
@@ -691,7 +696,10 @@
             }
             var confirmMsg = 'Existing Google Drive data was found for "' + (remoteShop || 'Cloud Firm') + '".\n\n' +
               'To keep both separate, your current offline firm (including inventory, FIFO & accounting) will be cloned as "' + desiredLocalName + '", and the cloud firm will be restored into this slot.\n\nProceed?';
-            if (typeof confirm === 'function' && !confirm(confirmMsg)) {
+            if (typeof confirm !== 'function') {
+              throw new Error('Browser confirmation dialog is unavailable. Sync aborted to protect offline firm data.');
+            }
+            if (!confirm(confirmMsg)) {
               throw new Error('Sync cancelled to keep offline firm data unchanged.');
             }
             var savedOfflineMeta = CMS.firms.cloneActiveAsNewFirm(desiredLocalName);
@@ -734,11 +742,11 @@
     return rows;
   }
 
-  function pushData(expectedFirmId) {
+  function pushData(expectedFirmId, spreadsheetIdOverride) {
     if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
-    var sid = CMS.state.driveMeta.spreadsheetId;
+    var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
     var rows = buildValidatedRows(fid);
     var profilePayload = Object.assign({}, CMS.state.profile, { firmId: fid });
@@ -840,10 +848,28 @@
     updateSyncBadge('busy');
     var promptMode = forceAccountPicker ? 'select_account' : '';
     var allowCache = !forceAccountPicker;
+    var pendingSheet = null;
     syncInFlight = requestToken(promptMode, allowCache, false)
       .then(findOrCreateSheet)
-      .then(function () { return pullData(syncFirmId); })
-      .then(function () { return pushData(syncFirmId); })
+      .then(function (sheetInfo) {
+        pendingSheet = (sheetInfo && typeof sheetInfo === 'object') ? sheetInfo : { spreadsheetId: sheetInfo, spreadsheetName: getActiveSheetName() };
+        if (!pendingSheet.spreadsheetId) throw new Error('Failed to resolve Drive spreadsheet.');
+        return pullData(syncFirmId, pendingSheet.spreadsheetId);
+      })
+      .then(function (pulled) {
+        if (pulled !== true) {
+          throw new Error('Drive pull did not complete. Binding not updated.');
+        }
+        // Commit binding ONLY after pull validation, Option-3 confirmation/clone & merge succeed for this firm
+        if (syncFirmId === CMS.state.activeFirmId && pendingSheet && pendingSheet.spreadsheetId) {
+          CMS.state.driveMeta.spreadsheetId = pendingSheet.spreadsheetId;
+          if (pendingSheet.spreadsheetName) {
+            CMS.state.driveMeta.spreadsheetName = pendingSheet.spreadsheetName;
+          }
+          CMS.saveProfile();
+        }
+        return pushData(syncFirmId, pendingSheet.spreadsheetId);
+      })
       .then(function (pushed) {
         if (pushed !== true) {
           throw new Error('Drive sync did not complete. Pending sync preserved.');
@@ -937,8 +963,8 @@
 
   function deleteSpreadsheetIfPossible(opts) {
     var o = opts || {};
-    // Require explicit confirmation before moving any Drive spreadsheet to trash
-    if (!o.confirmed) {
+    // Require explicit strict boolean confirmation before moving any Drive spreadsheet to trash
+    if (!o || o.confirmed !== true) {
       return Promise.resolve(false);
     }
     var sid = CMS.state.driveMeta.spreadsheetId;
@@ -976,9 +1002,6 @@
     _mergeRemoteData: mergeRemoteData,
     _buildValidatedRows: buildValidatedRows,
     _pushData: pushData,
-    _pullData: pullData,
-    _saveTokenForTest: saveToken,
-    _setAccessTokenForTest: function (t) { accessToken = t || ''; },
-    _setWasLinkedForTest: function (v) { wasLinkedBeforeSync = Boolean(v); }
+    _pullData: pullData
   };
 })();
