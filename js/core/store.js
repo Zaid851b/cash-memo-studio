@@ -1567,10 +1567,27 @@
             : (existing.partyPricing || {}),
           quoteMeta: parsed.quoteMeta && typeof parsed.quoteMeta === 'object' && !Array.isArray(parsed.quoteMeta) ? Object.assign({}, existing.quoteMeta, sanitizePlainMap(parsed.quoteMeta)) : existing.quoteMeta,
           docMode: parsed.docMode || existing.docMode,
-          logo: (parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo,
-          customQr: (parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : existing.customQr,
-          signature: (parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : existing.signature,
-          modeBranding: parsed.modeBranding ? normalizeModeBranding(sanitizeDeep(parsed.modeBranding), existing.logo, existing.customQr, existing.signature, mergedProfile, existing.gstCfg) : existing.modeBranding,
+          logo: (opts.replaceExisting && opts.replaceBranding)
+            ? ((parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : '')
+            : ((parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : existing.logo),
+          customQr: (opts.replaceExisting && opts.replaceBranding)
+            ? ((parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : '')
+            : ((parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : existing.customQr),
+          signature: (opts.replaceExisting && opts.replaceBranding)
+            ? ((parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : '')
+            : ((parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : existing.signature),
+          modeBranding: parsed.modeBranding
+            ? normalizeModeBranding(
+                sanitizeDeep(parsed.modeBranding),
+                (opts.replaceExisting && opts.replaceBranding) ? ((parsed.logo && isSafeImageDataUrl(parsed.logo)) ? parsed.logo : '') : existing.logo,
+                (opts.replaceExisting && opts.replaceBranding) ? ((parsed.customQr && isSafeImageDataUrl(parsed.customQr)) ? parsed.customQr : '') : existing.customQr,
+                (opts.replaceExisting && opts.replaceBranding) ? ((parsed.signature && isSafeImageDataUrl(parsed.signature)) ? parsed.signature : '') : existing.signature,
+                mergedProfile,
+                existing.gstCfg
+              )
+            : ((opts.replaceExisting && opts.replaceBranding)
+                ? normalizeModeBranding(null, '', '', '', mergedProfile, existing.gstCfg)
+                : existing.modeBranding),
           theme: (parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : existing.theme,
           termsNote: typeof parsed.termsNote === 'string' ? parsed.termsNote : existing.termsNote,
           qrLockDefault: typeof parsed.qrLockDefault === 'boolean' ? parsed.qrLockDefault : existing.qrLockDefault

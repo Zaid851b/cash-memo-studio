@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CASH MEMO STUDIO v38.2.9 (Phase 4A-1b) — WEB CRYPTO BACKUP & RECOVERY
-   AES-GCM-256 + PBKDF2 • Verified Pre-Restore • Atomic Rollback • Tombstones
+   CASH MEMO STUDIO v38.2.13 (Phase 4A-4C) — WEB CRYPTO BACKUP & RECOVERY
+   AES-GCM-256 + PBKDF2 • Canonical SHA-256 • H1/H2 Safe Restore • Tombstones
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,8 +11,12 @@
   var HIST_KEY_PREFIX = 'cms_backup_history_v37_';
   var AUTO_LOCAL_PREFIX = 'cms_auto_backup_v37_';
   var ENC_MAGIC = 'CMS_ENC_V1:';
+  var ENC_MAGIC_V2 = 'CMS_ENC_V2:';
   var IDB_NAME = 'cms_backups_idb_v1';
   var IDB_STORE = 'snapshots';
+  var SUPPORTED_MAX_SCHEMA = 4;
+  var DEFAULT_ENC_V2_ITERATIONS = 310000;
+  var MODULE_TOMBSTONE_KEY_PREFIX = 'cms_mod_tombstones_v1_';
   var restoreInFlight = false;
 
   var ACCT_ARR_MODULES = {
@@ -76,6 +80,24 @@
     return out;
   }
 
+  function canonicalizeForHash(val) {
+    if (Array.isArray(val)) return val.map(canonicalizeForHash);
+    if (isPlainObject(val)) {
+      var out = {};
+      Object.keys(val).sort().forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        if (val[k] === undefined) return;
+        out[k] = canonicalizeForHash(val[k]);
+      });
+      return out;
+    }
+    return val;
+  }
+
+  function canonicalStringify(val) {
+    return JSON.stringify(canonicalizeForHash(val));
+  }
+
   function sha256Simple(str) {
     if (window.crypto && crypto.subtle && window.TextEncoder) {
       return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) {
@@ -85,12 +107,13 @@
     return Promise.resolve('');
   }
 
-  function deriveAesKey(passphrase, saltBytes) {
+  function deriveAesKey(passphrase, saltBytes, iterations) {
+    var iters = Math.max(100000, Number(iterations) || 120000);
     var enc = new TextEncoder();
     return crypto.subtle.importKey('raw', enc.encode(String(passphrase || '')), 'PBKDF2', false, ['deriveKey'])
       .then(function (keyMat) {
         return crypto.subtle.deriveKey(
-          { name: 'PBKDF2', salt: saltBytes, iterations: 120000, hash: 'SHA-256' },
+          { name: 'PBKDF2', salt: saltBytes, iterations: iters, hash: 'SHA-256' },
           keyMat,
           { name: 'AES-GCM', length: 256 },
           false,
@@ -99,24 +122,45 @@
       });
   }
 
-  function encryptPayload(plainText, passphrase) {
+  function encryptPayload(plainText, passphrase, opts) {
     if (!window.crypto || !crypto.subtle) {
       return Promise.reject(new Error('Web Crypto API unavailable in this browser context.'));
     }
+    var o = opts || {};
+    var useV2 = o.format !== 'v1';
     try {
       var salt = crypto.getRandomValues(new Uint8Array(16));
       var iv = crypto.getRandomValues(new Uint8Array(12));
       var enc = new TextEncoder();
-      return deriveAesKey(passphrase, salt).then(function (key) {
-        return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, enc.encode(plainText)).then(function (ct) {
-          return ENC_MAGIC + JSON.stringify({
-            v: 1,
-            alg: 'AES-GCM-256',
-            kdf: 'PBKDF2-SHA256-120k',
-            salt: bytesToB64(salt),
-            iv: bytesToB64(iv),
-            ct: bytesToB64(new Uint8Array(ct))
+      if (!useV2) {
+        return deriveAesKey(passphrase, salt, 120000).then(function (key) {
+          return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, enc.encode(plainText)).then(function (ct) {
+            return ENC_MAGIC + JSON.stringify({
+              v: 1,
+              alg: 'AES-GCM-256',
+              kdf: 'PBKDF2-SHA256-120k',
+              salt: bytesToB64(salt),
+              iv: bytesToB64(iv),
+              ct: bytesToB64(new Uint8Array(ct))
+            });
           });
+        });
+      }
+      var iterations = Math.max(120000, Math.min(1000000, Number(o.iterations) || DEFAULT_ENC_V2_ITERATIONS));
+      var metaHeader = {
+        v: 2,
+        alg: 'AES-GCM-256',
+        kdf: 'PBKDF2-SHA256',
+        iterations: iterations,
+        salt: bytesToB64(salt),
+        iv: bytesToB64(iv)
+      };
+      var aadBytes = enc.encode(canonicalStringify(metaHeader));
+      return deriveAesKey(passphrase, salt, iterations).then(function (key) {
+        return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: aadBytes }, key, enc.encode(plainText)).then(function (ct) {
+          return ENC_MAGIC_V2 + JSON.stringify(Object.assign({}, metaHeader, {
+            ct: bytesToB64(new Uint8Array(ct))
+          }));
         });
       });
     } catch (err) {
@@ -132,13 +176,16 @@
           return;
         }
         var raw = String(cipherText || '').trim();
-        if (raw.indexOf(ENC_MAGIC) !== 0) {
-          reject(new Error('Not an encrypted CMS_ENC_V1 payload.'));
+        var isV2 = raw.indexOf(ENC_MAGIC_V2) === 0;
+        var isV1 = raw.indexOf(ENC_MAGIC) === 0;
+        if (!isV1 && !isV2) {
+          reject(new Error('Not an encrypted CMS_ENC_V1 or CMS_ENC_V2 payload.'));
           return;
         }
+        var magic = isV2 ? ENC_MAGIC_V2 : ENC_MAGIC;
         var pkg;
         try {
-          pkg = JSON.parse(raw.slice(ENC_MAGIC.length));
+          pkg = JSON.parse(raw.slice(magic.length));
         } catch (parseErr) {
           reject(new Error('Malformed encrypted backup JSON: ' + ((parseErr && parseErr.message) || 'invalid format')));
           return;
@@ -160,9 +207,26 @@
           reject(new Error('Encrypted backup cryptographic fields are truncated or invalid.'));
           return;
         }
+        var iterations = isV2 ? Number(pkg.iterations || DEFAULT_ENC_V2_ITERATIONS) : 120000;
+        if (isV2 && (!isFinite(iterations) || iterations < 100000 || iterations > 2000000)) {
+          reject(new Error('Encrypted backup KDF iteration count is invalid.'));
+          return;
+        }
         var dec = new TextDecoder();
-        deriveAesKey(passphrase, salt).then(function (key) {
-          return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+        var decParams = { name: 'AES-GCM', iv: iv };
+        if (isV2) {
+          var metaHeader = {
+            v: pkg.v,
+            alg: pkg.alg,
+            kdf: pkg.kdf,
+            iterations: pkg.iterations,
+            salt: pkg.salt,
+            iv: pkg.iv
+          };
+          decParams.additionalData = new TextEncoder().encode(canonicalStringify(metaHeader));
+        }
+        deriveAesKey(passphrase, salt, iterations).then(function (key) {
+          return crypto.subtle.decrypt(decParams, key, ct);
         }).then(function (pt) {
           resolve(dec.decode(pt));
         }).catch(function (decErr) {
@@ -232,9 +296,76 @@
     if (!ok) throw new Error('Failed to write "' + mod + '" (storage full or unavailable).');
   }
 
+  function readModuleTombstones(fid) {
+    try {
+      var raw = localStorage.getItem(MODULE_TOMBSTONE_KEY_PREFIX + fid);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return isPlainObject(parsed) ? deepSanitize(parsed) : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeModuleTombstones(fid, map) {
+    try {
+      var clean = isPlainObject(map) ? deepSanitize(map) : {};
+      return CMS.safeSetItem(MODULE_TOMBSTONE_KEY_PREFIX + fid, JSON.stringify(clean));
+    } catch (e) { return false; }
+  }
+
+  function recordModuleTombstone(mod, recordId, isoTs, firmIdOverride) {
+    var fid = firmIdOverride || activeFirmId();
+    var m = String(mod || '').trim();
+    var id = String(recordId || '').trim();
+    if (!m || !id || m === '__proto__' || m === 'constructor' || m === 'prototype') return false;
+    var map = readModuleTombstones(fid);
+    if (!isPlainObject(map[m])) map[m] = {};
+    map[m][id] = isoTs || new Date().toISOString();
+    return writeModuleTombstones(fid, map);
+  }
+
+  function mergeModuleTombstones(localMap, incomingMap) {
+    var out = isPlainObject(localMap) ? deepSanitize(localMap) : {};
+    if (!isPlainObject(incomingMap)) return out;
+    Object.keys(incomingMap).forEach(function (mod) {
+      if (mod === '__proto__' || mod === 'constructor' || mod === 'prototype') return;
+      var incMod = incomingMap[mod];
+      if (!isPlainObject(incMod)) return;
+      if (!isPlainObject(out[mod])) out[mod] = {};
+      Object.keys(incMod).forEach(function (id) {
+        if (id === '__proto__' || id === 'constructor' || id === 'prototype') return;
+        var incIso = String(incMod[id] || '');
+        var locIso = String(out[mod][id] || '');
+        if (!locIso || parseRecordTs({ updatedAt: incIso }) > parseRecordTs({ updatedAt: locIso })) {
+          out[mod][id] = incIso || new Date().toISOString();
+        }
+      });
+    });
+    return out;
+  }
+
+  function parseRecordTs(entry) {
+    if (!entry || typeof entry !== 'object') return 0;
+    var raw = entry.updatedAt || entry.modifiedAt || entry.ts || entry.createdAt || entry.date || '';
+    var t = Date.parse(String(raw));
+    return isNaN(t) ? 0 : t;
+  }
+
+  function isTombstoned(tombsForMod, id, rec) {
+    if (!isPlainObject(tombsForMod) || !id) return false;
+    if (!Object.prototype.hasOwnProperty.call(tombsForMod, id)) return false;
+    var tombTs = parseRecordTs({ updatedAt: tombsForMod[id] });
+    var recTs = parseRecordTs(rec);
+    // Keep deletion if tombstone is newer or equal (or if record lacks a timestamp)
+    return tombTs === 0 || recTs === 0 || tombTs >= recTs;
+  }
+
   function buildFullBackupPackage(firmIdOverride) {
     var fid = firmIdOverride || activeFirmId();
     var base = CMS.firms && CMS.firms.exportFirmBackup ? CMS.firms.exportFirmBackup(fid) : { memos: CMS.state.memos || {} };
+    // Explicitly strip any runtime/secret fields so OAuth tokens or local bindings never enter snapshots
+    delete base.driveToken;
+    delete base.pendingSync;
+    delete base.driveMeta;
     var useLive = (fid === activeFirmId());
     var ldg = (useLive && CMS.bearingSuite && CMS.bearingSuite.ledger) ? CMS.bearingSuite.ledger : null;
     var suite = {
@@ -252,11 +383,19 @@
       salesReturns: acctApi ? acctApi.getSalesReturns() : readFirmModJson(fid, 'sales_returns_v1', []),
       payments: acctApi ? acctApi.getPayments() : readFirmModJson(fid, 'payment_receipts_v1', [])
     };
+    var modTombs = readModuleTombstones(fid);
     var pkg = Object.assign({}, base, {
-      schemaVersion: 4,
-      appVersion: (CMS && CMS.BUILD_VERSION) || 'v38.2',
+      schemaVersion: SUPPORTED_MAX_SCHEMA,
+      appVersion: (CMS && CMS.BUILD_VERSION) || 'v38.2.13',
       firmId: fid,
       excludedCategories: [],
+      excludedRuntimeModules: ['driveToken', 'pendingSync', 'driveMeta'],
+      brandingMeta: {
+        hasLogo: Boolean(base.logo),
+        hasSignature: Boolean(base.signature),
+        hasCustomQr: Boolean(base.customQr),
+        hasModeBranding: isPlainObject(base.modeBranding)
+      },
       deletedTombstones: useLive && isPlainObject(CMS.state.deletedTombstones)
         ? deepSanitize(CMS.state.deletedTombstones)
         : readFirmModJson(fid, 'deletedTombstones', {}),
@@ -266,12 +405,19 @@
       partyTombstones: useLive && isPlainObject(CMS.state.partyTombstones)
         ? deepSanitize(CMS.state.partyTombstones)
         : readFirmModJson(fid, 'partyTombstones', {}),
+      moduleTombstones: modTombs,
       bearingSuite: suite,
       accounting: acct
     });
-    var canonical = JSON.stringify(pkg);
-    return sha256Simple(canonical).then(function (hash) {
-      pkg.integritySha256 = hash;
+    // Guarantee secret/runtime exclusion even if upstream returned them
+    delete pkg.driveToken;
+    delete pkg.pendingSync;
+    delete pkg.driveMeta;
+    var legacyCanonical = JSON.stringify(pkg);
+    var sortedCanonical = canonicalStringify(pkg);
+    return Promise.all([sha256Simple(legacyCanonical), sha256Simple(sortedCanonical)]).then(function (hashes) {
+      pkg.integritySha256 = hashes[0];
+      pkg.canonicalSha256 = hashes[1];
       return pkg;
     });
   }
@@ -569,20 +715,62 @@
     return isNaN(t) ? 0 : t;
   }
 
-  function mergeArrayById(existingArr, incomingArr) {
-    var out = Array.isArray(existingArr) ? deepSanitize(existingArr) : [];
-    var seen = {};
-    out.forEach(function (x) {
-      var k = (x && (x.id || x.txId)) || '';
-      if (k) seen[k] = true;
-    });
-    (Array.isArray(incomingArr) ? incomingArr : []).forEach(function (x) {
-      if (!isPlainObject(x)) return;
-      var k = x.id || x.txId || '';
-      if (k && seen[k]) return;
-      if (k) seen[k] = true;
-      out.push(deepSanitize(x));
-    });
+  function mergeMapByUpdatedAt(existingObj, incomingObj, tombsForMod, replaceAll) {
+    var out = replaceAll ? {} : (isPlainObject(existingObj) ? deepSanitize(existingObj) : {});
+    if (isPlainObject(incomingObj)) {
+      Object.keys(incomingObj).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        var incVal = deepSanitize(incomingObj[k]);
+        if (isTombstoned(tombsForMod, k, incVal)) return;
+        if (!replaceAll && Object.prototype.hasOwnProperty.call(out, k)) {
+          var curVal = out[k];
+          var incTs = parseRecordTs(incVal);
+          var curTs = parseRecordTs(curVal);
+          if (curTs > 0 && incTs > 0 && curTs > incTs) return;
+        }
+        out[k] = incVal;
+      });
+    }
+    if (!replaceAll && isPlainObject(tombsForMod)) {
+      Object.keys(out).forEach(function (k) {
+        if (isTombstoned(tombsForMod, k, out[k])) delete out[k];
+      });
+    }
+    return out;
+  }
+
+  function mergeArrayById(existingArr, incomingArr, tombsForMod, replaceAll) {
+    var out = [];
+    var idxById = {};
+
+    function ingest(arr, isIncoming) {
+      (Array.isArray(arr) ? arr : []).forEach(function (raw) {
+        if (!isPlainObject(raw)) return;
+        var item = deepSanitize(raw);
+        var k = item.id != null ? String(item.id).trim() : (item.txId != null ? String(item.txId).trim() : '');
+        if (k && isTombstoned(tombsForMod, k, item)) return;
+        if (!k) {
+          out.push(item);
+          return;
+        }
+        if (!Object.prototype.hasOwnProperty.call(idxById, k)) {
+          idxById[k] = out.length;
+          out.push(item);
+        } else if (isIncoming) {
+          var pos = idxById[k];
+          var cur = out[pos];
+          var incTs = parseRecordTs(item);
+          var curTs = parseRecordTs(cur);
+          // Fix H1: allow newer edited record to overwrite older existing record
+          if (replaceAll || (incTs > 0 && (curTs === 0 || incTs > curTs))) {
+            out[pos] = item;
+          }
+        }
+      });
+    }
+
+    if (!replaceAll) ingest(existingArr, false);
+    ingest(incomingArr, true);
     return out;
   }
 
@@ -633,20 +821,57 @@
   }
 
   function verifyIntegrity(parsed) {
-    if (!parsed || typeof parsed !== 'object' || !parsed.integritySha256) {
-      return Promise.resolve({ checked: false, ok: true });
+    if (!parsed || typeof parsed !== 'object') {
+      return Promise.resolve({ checked: false, ok: false, error: 'Malformed backup object.' });
+    }
+    var hasCanonical = Boolean(parsed.canonicalSha256);
+    var hasLegacy = Boolean(parsed.integritySha256);
+    if (!hasCanonical && !hasLegacy) {
+      return Promise.resolve({ checked: false, ok: true, mode: 'legacy_no_hash' });
     }
     var clone = Object.assign({}, parsed);
-    var expected = String(clone.integritySha256);
+    var expectedCanonical = hasCanonical ? String(clone.canonicalSha256) : '';
+    var expectedLegacy = hasLegacy ? String(clone.integritySha256) : '';
+    delete clone.canonicalSha256;
     delete clone.integritySha256;
+
+    if (hasCanonical) {
+      return sha256Simple(canonicalStringify(clone)).then(function (actual) {
+        if (!actual) return { checked: false, ok: true, mode: 'no_subtle' };
+        return {
+          checked: true,
+          ok: actual === expectedCanonical,
+          mode: 'canonical_sha256',
+          expected: expectedCanonical,
+          actual: actual
+        };
+      });
+    }
+    // Permanent legacy v4 verification fallback
     return sha256Simple(JSON.stringify(clone)).then(function (actual) {
-      if (!actual) return { checked: false, ok: true };
-      return { checked: true, ok: actual === expected, expected: expected, actual: actual };
+      if (!actual) return { checked: false, ok: true, mode: 'no_subtle' };
+      return {
+        checked: true,
+        ok: actual === expectedLegacy,
+        mode: 'legacy_sha256',
+        expected: expectedLegacy,
+        actual: actual
+      };
     });
   }
 
   function verifyAndPreviewBackup(parsed) {
     if (!isPlainObject(parsed)) return { valid: false, error: 'Malformed backup JSON.' };
+    var sv = Number(parsed.schemaVersion || 1);
+    if (!isFinite(sv) || sv < 1) return { valid: false, error: 'Invalid backup schemaVersion.' };
+    if (sv > SUPPORTED_MAX_SCHEMA) {
+      return {
+        valid: false,
+        unsupportedFutureSchema: true,
+        schemaVersion: sv,
+        error: 'Unsupported future backup schema v' + sv + ' (this app supports up to v' + SUPPORTED_MAX_SCHEMA + '). Please update Cash Memo Studio before restoring.'
+      };
+    }
     var bs = isPlainObject(parsed.bearingSuite) ? parsed.bearingSuite : {};
     var ac = isPlainObject(parsed.accounting) ? parsed.accounting : {};
     var memos = isPlainObject(parsed.memos) ? Object.keys(parsed.memos).length : 0;
@@ -655,17 +880,28 @@
     var purchases = Array.isArray(bs.purchases) ? bs.purchases.length : 0;
     var expenses = Array.isArray(bs.expenses) ? bs.expenses.length : 0;
     var stockHistory = Array.isArray(bs.stockHistory) ? bs.stockHistory.length : 0;
-    var appliedTxCount = isPlainObject(bs.appliedTxIds) ? Object.keys(bs.appliedTxIds).length : 0;
-    var saleAllocCount = isPlainObject(bs.saleAllocations) ? Object.keys(bs.saleAllocations).length : 0;
+    var hasAppliedTx = isPlainObject(bs.appliedTxIds);
+    var hasSaleAlloc = isPlainObject(bs.saleAllocations);
+    var appliedTxCount = hasAppliedTx ? Object.keys(bs.appliedTxIds).length : 0;
+    var saleAllocCount = hasSaleAlloc ? Object.keys(bs.saleAllocations).length : 0;
     var journal = Array.isArray(ac.journal) ? ac.journal.length : 0;
     var salesReturns = Array.isArray(ac.salesReturns) ? ac.salesReturns.length : 0;
     var payments = Array.isArray(ac.payments) ? ac.payments.length : 0;
     var tombCount = (isPlainObject(parsed.deletedTombstones) ? Object.keys(parsed.deletedTombstones).length : 0) +
       (isPlainObject(parsed.catalogTombstones) ? Object.keys(parsed.catalogTombstones).length : 0) +
       (isPlainObject(parsed.partyTombstones) ? Object.keys(parsed.partyTombstones).length : 0);
+    var hasLogo = Boolean(parsed.logo);
+    var hasSignature = Boolean(parsed.signature);
+    var hasCustomQr = Boolean(parsed.customQr);
+    var missingBranding = [];
+    if (!hasLogo) missingBranding.push('Logo');
+    if (!hasSignature) missingBranding.push('Signature');
+    if (!hasCustomQr) missingBranding.push('Custom QR');
+    var hasInventoryActivity = (bearings > 0 || purchases > 0 || stockHistory > 0);
+    var missingFifoKeys = Boolean((sv < 4 || hasInventoryActivity) && (!hasAppliedTx || !hasSaleAlloc));
     return {
       valid: true,
-      schemaVersion: Number(parsed.schemaVersion || 1),
+      schemaVersion: sv,
       firmId: parsed.firmId || '',
       firmName: parsed.firmName || (parsed.profile && parsed.profile.shopName) || 'Backup',
       exportedAt: parsed.exportedAt || '',
@@ -681,11 +917,24 @@
       salesReturnCount: salesReturns,
       paymentCount: payments,
       tombstoneCount: tombCount,
-      hasHash: Boolean(parsed.integritySha256)
+      hasLogo: hasLogo,
+      hasSignature: hasSignature,
+      hasCustomQr: hasCustomQr,
+      missingBranding: missingBranding,
+      missingFifoKeys: missingFifoKeys,
+      hasHash: Boolean(parsed.canonicalSha256 || parsed.integritySha256),
+      hashType: parsed.canonicalSha256 ? 'canonical_sha256' : (parsed.integritySha256 ? 'legacy_sha256' : 'none')
     };
   }
 
   function buildPreviewHtml(prev, chkLabel) {
+    var warnings = '';
+    if (prev.missingFifoKeys) {
+      warnings += '<div style="margin-top:8px;padding:7px 9px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);font-size:11.5px;"><strong>Warning:</strong> FIFO idempotency/allocation keys are missing from this legacy backup. Verify stock valuations after restore.</div>';
+    }
+    if (prev.missingBranding && prev.missingBranding.length) {
+      warnings += '<div style="margin-top:6px;padding:7px 9px;border-radius:6px;background:rgba(100,116,139,0.1);border:1px solid rgba(100,116,139,0.3);font-size:11.5px;"><strong>Branding absent in snapshot:</strong> ' + CMS.esc(prev.missingBranding.join(', ')) + '</div>';
+    }
     return '<p style="margin-bottom:8px">Verified backup for <strong>' + CMS.esc(prev.firmName) + '</strong> (schema v' + prev.schemaVersion + ')</p>' +
       '<div class="totals-summary-box">' +
         '<div class="totals-row"><span>Bills / Memos</span><strong>' + prev.memoCount + '</strong></div>' +
@@ -694,8 +943,9 @@
         '<div class="totals-row"><span>FIFO Tx / Allocations</span><strong>' + prev.appliedTxCount + ' / ' + prev.saleAllocCount + '</strong></div>' +
         '<div class="totals-row"><span>Journal / Returns / Payments</span><strong>' + prev.journalCount + ' / ' + prev.salesReturnCount + ' / ' + prev.paymentCount + '</strong></div>' +
         '<div class="totals-row"><span>Tombstones</span><strong>' + prev.tombstoneCount + '</strong></div>' +
+        '<div class="totals-row"><span>Branding (Logo/Sig/QR)</span><strong>' + (prev.hasLogo ? 'Y' : '—') + ' / ' + (prev.hasSignature ? 'Y' : '—') + ' / ' + (prev.hasCustomQr ? 'Y' : '—') + '</strong></div>' +
         '<div class="totals-row"><span>Checksum</span><strong>' + CMS.esc(chkLabel) + '</strong></div>' +
-      '</div>';
+      '</div>' + warnings;
   }
 
   function clearRestoreLock() {
@@ -738,12 +988,20 @@
       }
 
       var rawBackup = captureRawFirmLocalStorage(fid);
+      var modTombKey = MODULE_TOMBSTONE_KEY_PREFIX + fid;
+      rawBackup[modTombKey] = localStorage.getItem(modTombKey);
+      var replaceAll = Boolean(o.replaceExisting);
       try {
         var sanitizedParsed = deepSanitize(parsed);
+        var mergedModTombs = mergeModuleTombstones(
+          replaceAll ? {} : readModuleTombstones(fid),
+          sanitizedParsed.moduleTombstones
+        );
         if (CMS.firms && CMS.firms.importFirmBackup) {
           CMS.firms.importFirmBackup(sanitizedParsed, {
             targetFirmId: fid,
-            replaceExisting: false,
+            replaceExisting: replaceAll,
+            replaceBranding: Boolean(replaceAll && o.replaceBranding !== false),
             switchToTarget: false,
             skipSwitch: true,
             allowDuringRestore: true
@@ -756,30 +1014,30 @@
 
           if (isPlainObject(bs.bearings)) {
             var curBearings = ldg ? ldg.getBearings() : readFirmModJson(fid, 'bearing_items_v1', {});
-            writeFirmModOrThrow(fid, 'bearing_items_v1', safeAssignMap(curBearings, bs.bearings));
+            writeFirmModOrThrow(fid, 'bearing_items_v1', mergeMapByUpdatedAt(curBearings, bs.bearings, mergedModTombs.bearing_items_v1, replaceAll));
           }
           if (isPlainObject(bs.suppliers)) {
             var curSuppliers = ldg ? ldg.getSuppliers() : readFirmModJson(fid, 'suppliers_v1', {});
-            writeFirmModOrThrow(fid, 'suppliers_v1', safeAssignMap(curSuppliers, bs.suppliers));
+            writeFirmModOrThrow(fid, 'suppliers_v1', mergeMapByUpdatedAt(curSuppliers, bs.suppliers, mergedModTombs.suppliers_v1, replaceAll));
           }
           if (Array.isArray(bs.purchases)) {
             var curPurchases = ldg ? ldg.getPurchases() : readFirmModJson(fid, 'purchases_v1', []);
-            writeFirmModOrThrow(fid, 'purchases_v1', mergeArrayById(curPurchases, bs.purchases));
+            writeFirmModOrThrow(fid, 'purchases_v1', mergeArrayById(curPurchases, bs.purchases, mergedModTombs.purchases_v1, replaceAll));
           }
           if (Array.isArray(bs.expenses)) {
             var curExpenses = ldg ? ldg.getExpenses() : readFirmModJson(fid, 'expenses_v1', []);
-            writeFirmModOrThrow(fid, 'expenses_v1', mergeArrayById(curExpenses, bs.expenses));
+            writeFirmModOrThrow(fid, 'expenses_v1', mergeArrayById(curExpenses, bs.expenses, mergedModTombs.expenses_v1, replaceAll));
           }
           if (Array.isArray(bs.stockHistory)) {
-            var curHist = ldg ? ldg.getStockHistory() : readFirmModJson(fid, 'stock_history_v1', []);
+            var curHist = replaceAll ? [] : (ldg ? ldg.getStockHistory() : readFirmModJson(fid, 'stock_history_v1', []));
             writeFirmModOrThrow(fid, 'stock_history_v1', mergeStockHistory(curHist, bs.stockHistory, 500));
           }
           if (isPlainObject(bs.appliedTxIds)) {
-            var curTx = (ldg && ldg.getTxLogIds) ? ldg.getTxLogIds() : readFirmModJson(fid, 'applied_tx_ids_v1', {});
+            var curTx = replaceAll ? {} : ((ldg && ldg.getTxLogIds) ? ldg.getTxLogIds() : readFirmModJson(fid, 'applied_tx_ids_v1', {}));
             writeFirmModOrThrow(fid, 'applied_tx_ids_v1', safeAssignMap(curTx, bs.appliedTxIds));
           }
           if (isPlainObject(bs.saleAllocations)) {
-            var curAlloc = (ldg && ldg.getSaleAllocations) ? ldg.getSaleAllocations() : readFirmModJson(fid, 'sale_allocations_v1', {});
+            var curAlloc = replaceAll ? {} : ((ldg && ldg.getSaleAllocations) ? ldg.getSaleAllocations() : readFirmModJson(fid, 'sale_allocations_v1', {}));
             writeFirmModOrThrow(fid, 'sale_allocations_v1', safeAssignMap(curAlloc, bs.saleAllocations));
           }
         }
@@ -790,14 +1048,18 @@
             if (!Array.isArray(ac[field])) return;
             var mod = ACCT_ARR_MODULES[field];
             var cur = readFirmModJson(fid, mod, []);
-            writeFirmModOrThrow(fid, mod, mergeArrayById(cur, ac[field]));
+            writeFirmModOrThrow(fid, mod, mergeArrayById(cur, ac[field], mergedModTombs[mod], replaceAll));
           });
+        }
+
+        if (Object.keys(mergedModTombs).length || replaceAll) {
+          writeModuleTombstones(fid, mergedModTombs);
         }
 
         if (CMS.firms && CMS.firms.switchFirm) {
           CMS.firms.switchFirm(fid, { skipFlush: true, allowDuringRestore: true });
         }
-        recordBackupHistory({ type: 'RESTORE_VERIFIED', memos: prev.memoCount, hash: (parsed.integritySha256 || '').slice(0, 12) });
+        recordBackupHistory({ type: 'RESTORE_VERIFIED', memos: prev.memoCount, hash: (parsed.canonicalSha256 || parsed.integritySha256 || '').slice(0, 12) });
         return Object.assign({}, prev, { preRestoreSnapshotId: snapResult.snapshot.id });
       } catch (err) {
         rollbackRawFirmLocalStorage(rawBackup);
@@ -973,6 +1235,8 @@
   });
 
   CMS.securitySuite = {
+    SUPPORTED_MAX_SCHEMA: SUPPORTED_MAX_SCHEMA,
+    canonicalStringify: canonicalStringify,
     encryptPayload: encryptPayload,
     decryptPayload: decryptPayload,
     buildFullBackupPackage: buildFullBackupPackage,
@@ -980,7 +1244,11 @@
     verifyIntegrity: verifyIntegrity,
     restoreVerifiedBackup: restoreVerifiedBackup,
     openRestoreConfirmModal: openRestoreConfirmModal,
+    mergeArrayById: mergeArrayById,
+    mergeMapByUpdatedAt: mergeMapByUpdatedAt,
     mergeStockHistory: mergeStockHistory,
+    recordModuleTombstone: recordModuleTombstone,
+    readModuleTombstones: readModuleTombstones,
     runAutoLocalBackup: runAutoLocalBackup,
     listIdbSnapshots: listIdbSnapshots,
     deleteIdbSnapshotsForFirm: deleteIdbSnapshotsForFirm,
