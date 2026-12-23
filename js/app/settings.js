@@ -714,14 +714,28 @@
         $('wipeExecuteBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
       });
       $('wipeExecuteBtn').addEventListener('click', function () {
+        if (CMS.state && CMS.state.__restoreInProgress) {
+          CMS.showToast('Cannot wipe data while a backup restore is in progress.', 'error');
+          return;
+        }
         var btn = $('wipeExecuteBtn');
         btn.disabled = true;
         CMS.drive.deleteSpreadsheetIfPossible().finally(function () {
+          if (CMS.state && CMS.state.__restoreInProgress) {
+            btn.disabled = false;
+            CMS.showToast('Global wipe aborted because a restore is in progress.', 'error');
+            return;
+          }
           CMS.drive.signOut();
           var idbClear = (CMS.securitySuite && CMS.securitySuite.deleteAllIdbSnapshots)
             ? Promise.resolve(CMS.securitySuite.deleteAllIdbSnapshots()).catch(function () {})
             : Promise.resolve();
           idbClear.finally(function () {
+            if (CMS.state && CMS.state.__restoreInProgress) {
+              btn.disabled = false;
+              CMS.showToast('Global wipe aborted because a restore is in progress.', 'error');
+              return;
+            }
             CMS.firms.wipeAllFirmsData({ skipIdbClear: true });
             sessionStorage.clear();
             window.location.reload();

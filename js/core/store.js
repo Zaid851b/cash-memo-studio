@@ -1520,6 +1520,9 @@
       },
       wipeAllFirmsData: function (opts) {
         var o = opts || {};
+        if (!o.allowDuringRestore && window.CMS.state && window.CMS.state.__restoreInProgress) {
+          throw new Error('Cannot wipe data while a backup restore is in progress.');
+        }
         registry.firms.forEach(function (f) {
           FIRM_MODULES.forEach(function (mod) { safeRemoveItem(firmKey(f.firmId, mod)); });
           safeRemoveItem('cms_backup_history_v37_' + f.firmId);

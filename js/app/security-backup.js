@@ -185,17 +185,40 @@
     }
   }
 
+  var ARRAY_MODULES = {
+    purchases_v1: 1,
+    expenses_v1: 1,
+    stock_history_v1: 1,
+    acct_journal_v1: 1,
+    sales_returns_v1: 1,
+    payment_receipts_v1: 1
+  };
+  var STRING_MODULES = {
+    pendingSync: 1,
+    docMode: 1,
+    logo: 1,
+    signature: 1,
+    customQr: 1,
+    theme: 1,
+    termsNote: 1,
+    qrLockDefault: 1
+  };
+
   function readRawCorruptModules(fid) {
     var mods = (CMS && Array.isArray(CMS.FIRM_MODULES)) ? CMS.FIRM_MODULES : FALLBACK_FIRM_MODULES;
-    var stringMods = { pendingSync: 1, docMode: 1, logo: 1, signature: 1, customQr: 1, theme: 1, termsNote: 1, qrLockDefault: 1 };
     var corrupt = {};
     mods.forEach(function (mod) {
-      if (stringMods[mod]) return;
+      if (STRING_MODULES[mod]) return;
       var k = CMS.firmKey(fid, mod);
       var raw = localStorage.getItem(k);
       if (!raw) return;
       try {
-        JSON.parse(raw);
+        var parsed = JSON.parse(raw);
+        if (ARRAY_MODULES[mod]) {
+          if (!Array.isArray(parsed)) corrupt[mod] = raw;
+        } else {
+          if (!isPlainObject(parsed)) corrupt[mod] = raw;
+        }
       } catch (e) {
         corrupt[mod] = raw;
       }
@@ -390,6 +413,22 @@
     }
   }
 
+  function pickMoreRecoverableSnapshot(a, b) {
+    var tsA = Date.parse(String((a && a.savedAt) || '')) || 0;
+    var tsB = Date.parse(String((b && b.savedAt) || '')) || 0;
+    if (tsB > tsA) return b;
+    if (tsA > tsB) return a;
+    var hashA = Boolean(a && a.integritySha256);
+    var hashB = Boolean(b && b.integritySha256);
+    if (hashB && !hashA) return b;
+    if (hashA && !hashB) return a;
+    var countA = Number((a && a.memoCount) || 0);
+    var countB = Number((b && b.memoCount) || 0);
+    if (countB > countA) return b;
+    if (countA > countB) return a;
+    return (b && b.type === 'AUTO_DAILY' && (!a || a.type !== 'AUTO_DAILY')) ? b : a;
+  }
+
   function listIdbSnapshots(firmId) {
     var fid = firmId || activeFirmId();
     return withSnapshotTx('readonly', function (store, setResult) {
@@ -399,10 +438,26 @@
         setResult(all);
       };
     }).catch(function () { return []; }).then(function (list) {
-      var combined = Array.isArray(list) ? list.slice() : [];
+      var byLogicalId = {};
+      var combined = [];
+      (Array.isArray(list) ? list.slice() : []).forEach(function (item) {
+        if (!item || !item.id) return;
+        byLogicalId[item.id] = item;
+        combined.push(item);
+      });
       var fallback = readAutoLocalFallbackSnapshot(fid);
-      if (fallback && !combined.some(function (x) { return x && x.id === fallback.id && x.type === 'AUTO_LOCAL'; })) {
-        combined.push(fallback);
+      if (fallback && fallback.id) {
+        // Deduplicate same logical AUTO_DAILY / AUTO_LOCAL backup in UI without deleting underlying data
+        if (byLogicalId[fallback.id]) {
+          var winner = pickMoreRecoverableSnapshot(byLogicalId[fallback.id], fallback);
+          if (winner === fallback) {
+            var idx = combined.indexOf(byLogicalId[fallback.id]);
+            if (idx !== -1) combined[idx] = fallback;
+            byLogicalId[fallback.id] = fallback;
+          }
+        } else {
+          combined.push(fallback);
+        }
       }
       combined.sort(function (a, b) { return String(b.savedAt || '').localeCompare(String(a.savedAt || '')); });
       return combined.slice(0, 20);
@@ -533,16 +588,48 @@
 
   function mergeStockHistory(existingArr, incomingArr, limit) {
     var max = Number(limit) > 0 ? Number(limit) : 500;
-    var merged = mergeArrayById(existingArr, incomingArr);
-    // Preserve newest entries first using timestamp semantics; stable tie-breaker keeps existing order
-    var tagged = merged.map(function (item, idx) {
-      return { item: item, ts: parseHistoryTs(item), idx: idx };
-    });
-    tagged.sort(function (a, b) {
+    var byId = {};
+    var out = [];
+    var order = 0;
+
+    function ingest(arr) {
+      (Array.isArray(arr) ? arr : []).forEach(function (raw) {
+        if (!isPlainObject(raw)) return;
+        var item = deepSanitize(raw);
+        var ts = parseHistoryTs(item);
+        var rawId = item.txId != null ? String(item.txId).trim() : (item.id != null ? String(item.id).trim() : '');
+        if (!rawId) {
+          // Never merge unrelated empty-ID entries together
+          out.push({ item: item, ts: ts, idx: order++ });
+          return;
+        }
+        if (!Object.prototype.hasOwnProperty.call(byId, rawId)) {
+          var rec = { item: item, ts: ts, idx: order++ };
+          byId[rawId] = rec;
+          out.push(rec);
+        } else {
+          // Prefer record with newer valid timestamp; ties keep existing deterministically
+          var cur = byId[rawId];
+          if (ts > 0 && (cur.ts === 0 || ts > cur.ts)) {
+            cur.item = item;
+            cur.ts = ts;
+          }
+        }
+      });
+    }
+
+    ingest(existingArr);
+    ingest(incomingArr);
+
+    out.sort(function (a, b) {
+      var aValid = a.ts > 0;
+      var bValid = b.ts > 0;
+      if (aValid && !bValid) return -1;
+      if (!aValid && bValid) return 1;
       if (b.ts !== a.ts) return b.ts - a.ts;
       return a.idx - b.idx;
     });
-    return tagged.slice(0, max).map(function (t) { return t.item; });
+    return out.slice(0, max).map(function (t) { return t.item; });
   }
 
   function verifyIntegrity(parsed) {
@@ -728,33 +815,42 @@
     });
   }
 
-  function openRestoreConfirmModal(parsed, sourceLabel) {
-    var prev = verifyAndPreviewBackup(parsed);
-    if (!prev.valid) {
-      CMS.showToast(prev.error || 'Invalid backup snapshot', 'error');
-      return;
-    }
-    verifyIntegrity(parsed).then(function (chk) {
-      if (!chk.ok) throw new Error('Backup integrity checksum mismatch! Restore aborted.');
-      var chkLabel = chk.checked ? 'Verified ✓' : 'Legacy (No Hash)';
-      var body = buildPreviewHtml(prev, chkLabel);
-      var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
-        '<button type="button" class="btn btn-primary" id="restoreConfirmExecBtn">Restore into Active Firm</button>';
-      CMS.openGenericModal(sourceLabel || 'Confirm Backup Restore', body, foot, 'modal-sm');
-      $('restoreConfirmExecBtn').addEventListener('click', function () {
-        var btn = $('restoreConfirmExecBtn');
-        btn.disabled = true;
-        restoreVerifiedBackup(parsed, { expectedFirmId: activeFirmId() }).then(function () {
-          CMS.closeModal('genericModal');
-          CMS.showToast('Restored backup (' + prev.memoCount + ' bills)');
-        }).catch(function (err) {
-          btn.disabled = false;
-          CMS.showToast((err && err.message) || 'Restore aborted', 'error');
+  function openRestoreConfirmModal(parsed, sourceLabel, onFailure) {
+    var recover = typeof onFailure === 'function' ? onFailure : function () {};
+    try {
+      var prev = verifyAndPreviewBackup(parsed);
+      if (!prev.valid) {
+        CMS.showToast(prev.error || 'Invalid backup snapshot', 'error');
+        recover();
+        return;
+      }
+      verifyIntegrity(parsed).then(function (chk) {
+        if (!chk.ok) throw new Error('Backup integrity checksum mismatch! Restore aborted.');
+        var chkLabel = chk.checked ? 'Verified ✓' : 'Legacy (No Hash)';
+        var body = buildPreviewHtml(prev, chkLabel);
+        var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+          '<button type="button" class="btn btn-primary" id="restoreConfirmExecBtn">Restore into Active Firm</button>';
+        CMS.openGenericModal(sourceLabel || 'Confirm Backup Restore', body, foot, 'modal-sm');
+        $('restoreConfirmExecBtn').addEventListener('click', function () {
+          var btn = $('restoreConfirmExecBtn');
+          btn.disabled = true;
+          restoreVerifiedBackup(parsed, { expectedFirmId: activeFirmId() }).then(function () {
+            CMS.closeModal('genericModal');
+            CMS.showToast('Restored backup (' + prev.memoCount + ' bills)');
+          }).catch(function (err) {
+            btn.disabled = false;
+            recover();
+            CMS.showToast((err && err.message) || 'Restore aborted', 'error');
+          });
         });
+      }).catch(function (err) {
+        recover();
+        CMS.showToast((err && err.message) || 'Backup verification failed', 'error');
       });
-    }).catch(function (err) {
-      CMS.showToast((err && err.message) || 'Backup verification failed', 'error');
-    });
+    } catch (syncErr) {
+      recover();
+      CMS.showToast((syncErr && syncErr.message) || 'Backup preview failed', 'error');
+    }
   }
 
   function renderCloudBackupExtras() {
@@ -821,8 +917,11 @@
             btn.addEventListener('click', function () {
               var snap = list[Number(btn.dataset.i)];
               if (!snap || !snap.package) return;
-              document.querySelectorAll('.idb-rest-btn').forEach(function (b) { b.disabled = true; });
-              openRestoreConfirmModal(snap.package, 'Restore Local Snapshot');
+              var allBtns = document.querySelectorAll('.idb-rest-btn');
+              allBtns.forEach(function (b) { b.disabled = true; });
+              openRestoreConfirmModal(snap.package, 'Restore Local Snapshot', function () {
+                allBtns.forEach(function (b) { b.disabled = false; });
+              });
             });
           });
         }).catch(function (err) {
@@ -880,6 +979,7 @@
     verifyAndPreviewBackup: verifyAndPreviewBackup,
     verifyIntegrity: verifyIntegrity,
     restoreVerifiedBackup: restoreVerifiedBackup,
+    openRestoreConfirmModal: openRestoreConfirmModal,
     mergeStockHistory: mergeStockHistory,
     runAutoLocalBackup: runAutoLocalBackup,
     listIdbSnapshots: listIdbSnapshots,
