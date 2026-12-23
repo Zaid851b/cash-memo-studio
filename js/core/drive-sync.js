@@ -983,9 +983,43 @@
   function onFirmSwitch() {
     accessToken = getCachedToken() || '';
     updateSyncBadge('idle');
+    if (CMS.driveSnapshot && CMS.driveSnapshot.refreshSnapshotStatusUI) {
+      CMS.driveSnapshot.refreshSnapshotStatusUI();
+    }
     if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.onFirmSwitch) {
       CMS.driveAutoReconnect.onFirmSwitch();
     }
+  }
+
+  function ensureConnectedToken(opts) {
+    var o = opts || {};
+    var cached = getCachedToken();
+    if (cached && !o.forcePicker) {
+      accessToken = cached;
+      return Promise.resolve(true);
+    }
+    return requestToken(o.forcePicker ? 'select_account' : '', !o.forcePicker, Boolean(o.silentOnly))
+      .then(function () { return Boolean(accessToken); });
+  }
+
+  function hasConnectedToken() {
+    var cached = getCachedToken();
+    if (cached) { accessToken = cached; return true; }
+    return Boolean(accessToken);
+  }
+
+  function authorizedFetch(url, options) {
+    if (!hasConnectedToken()) {
+      return ensureConnectedToken({ silentOnly: true }).then(function (ok) {
+        if (!ok) {
+          var err = new Error('Google session expired. Tap Sync to reconnect.');
+          err.code = 'AUTH_EXPIRED';
+          throw err;
+        }
+        return apiFetch(url, options);
+      });
+    }
+    return apiFetch(url, options);
   }
 
   CMS.drive = {
@@ -995,6 +1029,9 @@
     silentReconnect: silentReconnect,
     getTokenInfo: getTokenInfo,
     requestAuthForPin: requestAuthForPin,
+    ensureConnectedToken: ensureConnectedToken,
+    hasConnectedToken: hasConnectedToken,
+    authorizedFetch: authorizedFetch,
     signOut: signOut,
     deleteSpreadsheetIfPossible: deleteSpreadsheetIfPossible,
     onFirmSwitch: onFirmSwitch,

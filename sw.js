@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.12';
+var CACHE_NAME = 'cms-studio-v38.2.13';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -22,9 +22,10 @@ var STATIC_ASSETS = [
   './css/invoice-sheets.css?v=38.2.6',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
-  './js/core/store.js?v=38.2.12',
+  './js/core/store.js?v=38.2.13',
   './js/core/license.js?v=38.2.7',
-  './js/core/drive-sync.js?v=38.2.12',
+  './js/core/drive-sync.js?v=38.2.13',
+  './js/core/drive-snapshot.js?v=38.2.13',
   './js/core/drive-auto-reconnect.js?v=38.2.12',
   './js/core/config.js?v=38.2',
   './js/core/pin-lock.js?v=38.2.12',
@@ -39,7 +40,7 @@ var STATIC_ASSETS = [
   './js/app/saas-shell.js?v=38.2.7',
   './js/business/bearing-inventory.js?v=38.2.9',
   './js/business/accounting.js?v=38.2.9',
-  './js/app/security-backup.js?v=38.2.10'
+  './js/app/security-backup.js?v=38.2.13'
 ];
 
 // External auth, PIN lock, OAuth, and Drive/Sheets endpoints must never be cached
