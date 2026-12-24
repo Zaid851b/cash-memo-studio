@@ -108,13 +108,18 @@ async function readJson(request) {
 
 async function callUpstream(env, fetchFn, path, { method = 'GET', body } = {}) {
   const base = normalizeUpstreamUrl(env.LICENSING_API_URL);
+  const fullUrl = base + path;
   const headers = { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const r = await fetchFn(base + path, {
+  const init = {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined
-  });
+  };
+  // Prefer same-account Service Binding to avoid Cloudflare Error 1042 on *.workers.dev -> *.workers.dev
+  const r = (!fetchFn && env.LICENSING_SERVICE && typeof env.LICENSING_SERVICE.fetch === 'function')
+    ? await env.LICENSING_SERVICE.fetch(new Request(fullUrl, init))
+    : await (fetchFn || fetch)(fullUrl, init);
   const text = await r.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch {}
@@ -123,7 +128,10 @@ async function callUpstream(env, fetchFn, path, { method = 'GET', body } = {}) {
 
 function sanitizeUpstreamResponse(up) {
   if (!up.data || typeof up.data !== 'object') {
-    return json({ error: up.status >= 500 ? 'Upstream licensing service error' : 'Request rejected' }, up.status >= 400 ? up.status : 502);
+    const msg = up.status >= 500
+      ? 'Upstream licensing service error'
+      : `Upstream licensing request rejected (HTTP ${up.status})`;
+    return json({ error: msg }, up.status >= 400 ? up.status : 502);
   }
   // Never echo back anything resembling upstream secrets even if misconfigured
   return json(up.data, up.status);
@@ -133,7 +141,7 @@ export async function handleAdminRequest(request, env, options = {}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
-  const fetchFn = options.upstreamFetch || fetch;
+  const fetchFn = options.upstreamFetch || null;
 
   // Fail closed if BFF config or upstream token is missing
   if (!normalizeUpstreamUrl(env.LICENSING_API_URL) || !isConfiguredAdminToken(env.ADMIN_API_TOKEN)) {

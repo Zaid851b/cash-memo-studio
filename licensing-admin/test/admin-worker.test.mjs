@@ -321,3 +321,43 @@ test('BFF-7. end-to-end owner workflow: stats, issue, spoofed approvedBy ignored
   assert.equal(stats2.json.active, 1);
   assert.equal(stats2.json.revoked, 1);
 });
+
+test('BFF-8. prefers env.LICENSING_SERVICE Service Binding (avoids CF Error 1042) and sanitizes non-JSON 403', async () => {
+  const h = makeHarness([key1]);
+  const tok = await validJwt();
+  let calledViaBinding = 0;
+
+  const bindingEnv = {
+    ...h.bffEnv,
+    LICENSING_SERVICE: {
+      async fetch(req) {
+        calledViaBinding += 1;
+        assert.equal(req.headers.get('Authorization'), `Bearer ${ADMIN_TOKEN}`);
+        assert.ok(req.url.startsWith(UPSTREAM_URL + '/api/v1/admin/licenses'));
+        return licensingWorker.fetch(req, h.upstreamEnv);
+      }
+    }
+  };
+  const rOk = await h.req('/api/stats', {
+    jwt: tok,
+    envOverride: bindingEnv,
+    optsOverride: { fetchJwks: h.opts.fetchJwks }
+  });
+  assert.equal(rOk.status, 200);
+  assert.equal(calledViaBinding, 1);
+  assert.equal(rOk.json.total, 0);
+  assert.ok(!rOk.text.includes(ADMIN_TOKEN));
+
+  // Non-JSON plain-text 403 (e.g. Cloudflare error 1042) returns sanitized status message without leaking body
+  const r403 = await h.req('/api/stats', {
+    jwt: tok,
+    envOverride: h.bffEnv,
+    optsOverride: {
+      fetchJwks: h.opts.fetchJwks,
+      upstreamFetch: async () => new Response('error code: 1042 secret-ish detail', { status: 403, headers: { 'Content-Type': 'text/plain' } })
+    }
+  });
+  assert.equal(r403.status, 403);
+  assert.equal(r403.json.error, 'Upstream licensing request rejected (HTTP 403)');
+  assert.ok(!r403.text.includes('secret-ish'));
+});
