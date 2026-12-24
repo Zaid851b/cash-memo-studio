@@ -131,8 +131,12 @@ test('P7B-2. verifyServerCode fails closed when URL unconfigured or network offl
 });
 
 test('P7B-3. verifyServerCode maps valid, revoked, buyer_mismatch, not_found, rate_limited cleanly', async () => {
+  const validId = '11111111-1111-4111-8111-111111111111';
   const cases = [
-    [200, { valid: true, licenseId: 'id-1', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, true, null],
+    [200, { valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-ABC234', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, true, null],
+    [200, { valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-WRONG1', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, false, 'invalid_response'],
+    [200, { valid: true, status: 'revoked', licenseId: validId, buyerId: 'CMS-ABC234', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, false, 'invalid_response'],
+    [200, { valid: true }, false, 'invalid_response'],
     [403, { valid: false, reason: 'revoked' }, false, 'revoked'],
     [403, { valid: false, reason: 'buyer_mismatch' }, false, 'buyer_mismatch'],
     [404, { valid: false, reason: 'not_found' }, false, 'not_found'],
@@ -179,9 +183,21 @@ test('P7B-4. evaluate() distinguishes legacy, server, revoked, unverified, trial
   assert.equal(srvInfo.status, 'activated');
   assert.equal(srvInfo.licenseType, 'server');
 
-  // Server unverified (missing licenseVerifiedAt)
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD', licenseType: 'server', licenseStatus: 'pending', licenseVerifiedAt: '' };
-  assert.equal(CMS.license.evaluate().status, 'unverified');
+  // Server unverified (missing licenseVerifiedAt) MUST NOT bypass expired trial lock
+  CMS.state.profile = {
+    buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseType: 'server', licenseStatus: 'pending', licenseVerifiedAt: '',
+    trialStartedAt: new Date(Date.now() - 8 * 86400000).toISOString(), maxSeenClockMs: Date.now()
+  };
+  const unvExp = CMS.license.evaluate();
+  assert.equal(unvExp.status, 'unverified');
+  assert.equal(unvExp.expired, true);
+
+  // Server unverified while trial is still active keeps remaining trial days
+  CMS.state.profile.trialStartedAt = now;
+  const unvTrial = CMS.license.evaluate();
+  assert.equal(unvTrial.status, 'unverified');
+  assert.equal(unvTrial.expired, false);
 
   // Server revoked
   CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: false, activatedCode: '', licenseType: 'server', licenseStatus: 'revoked' };
@@ -314,4 +330,71 @@ test('P7B-7. customer invoice UPI QR and seller config remain intact', () => {
   assert.ok(!CONFIG_JS.includes('ADMIN_API_TOKEN'));
   assert.ok(!CONFIG_JS.includes('LICENSE_SECRET'));
   assert.ok(!LICENSE_JS.includes('ADMIN_API_TOKEN'));
+});
+
+test('P7D-1. reverifyActiveServerLicense handles ok, offline preserve, not_found, and revoked safely', async () => {
+  const validId = '22222222-2222-4222-8222-222222222222';
+  let mode = 'offline';
+  const app = createMockApp({
+    licenseBackendUrl: 'https://cms-licensing.example.workers.dev',
+    fetchImpl: async () => {
+      if (mode === 'offline') throw new Error('offline');
+      if (mode === 'revoked') return { ok: false, status: 403, json: async () => ({ valid: false, reason: 'revoked' }) };
+      if (mode === 'not_found') return { ok: false, status: 404, json: async () => ({ valid: false, reason: 'not_found' }) };
+      return { ok: true, status: 200, json: async () => ({ valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-RVY123', codeMasked: 'CMSL-****-DDDD' }) };
+    }
+  });
+  app.CMS.state.profile = {
+    buyerDeviceId: 'CMS-RVY123', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseType: 'server', licenseStatus: 'active', licenseId: validId,
+    licenseCodeMasked: 'CMSL-****-DDDD', licenseVerifiedAt: '2026-12-20T00:00:00Z',
+    trialStartedAt: new Date(Date.now() - 10 * 86400000).toISOString(), maxSeenClockMs: Date.now()
+  };
+
+  // Offline outage MUST preserve already-verified license
+  const rOff = await app.CMS.license.reverifyActiveServerLicense(true);
+  assert.equal(rOff.reason, 'network_unavailable');
+  assert.equal(app.CMS.state.profile.licenseActivated, true);
+  assert.equal(app.CMS.state.profile.licenseStatus, 'active');
+
+  // Server OK refreshes timestamp
+  mode = 'ok';
+  const rOk = await app.CMS.license.reverifyActiveServerLicense(true);
+  assert.equal(rOk.ok, true);
+  assert.notEqual(app.CMS.state.profile.licenseVerifiedAt, '2026-12-20T00:00:00Z');
+
+  // not_found clears activation to unverified
+  mode = 'not_found';
+  const rNf = await app.CMS.license.reverifyActiveServerLicense(true);
+  assert.equal(rNf.reason, 'not_found');
+  assert.equal(app.CMS.state.profile.licenseActivated, false);
+  assert.equal(app.CMS.state.profile.licenseStatus, 'unverified');
+
+  // Restore active state, then revoked locks permanently
+  app.CMS.state.profile.licenseActivated = true;
+  app.CMS.state.profile.activatedCode = 'CMSL-AAAA-BBBB-CCCC-DDDD';
+  app.CMS.state.profile.licenseStatus = 'active';
+  app.CMS.state.profile.licenseVerifiedAt = new Date().toISOString();
+  mode = 'revoked';
+  const rRev = await app.CMS.license.reverifyActiveServerLicense(true);
+  assert.equal(rRev.reason, 'revoked');
+  assert.equal(app.CMS.state.profile.licenseActivated, false);
+  assert.equal(app.CMS.state.profile.licenseStatus, 'revoked');
+  assert.equal(app.CMS.license.evaluate().expired, true);
+});
+
+test('P7D-2. index.html accepts CMSL placeholders and repo config.js keeps production fail-closed', () => {
+  const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX"'));
+  assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: ''"));
+  assert.ok(!CONFIG_JS.includes('cms-licensing.zdbastawala.workers.dev'));
+});
+
+test('P7D-3. license.js never validates fake CMSL codes or Master Code bypasses wrongly', () => {
+  const { CMS } = createMockApp();
+  CMS.state.profile = { buyerDeviceId: 'CMS-TST123', trialStartedAt: new Date().toISOString(), maxSeenClockMs: Date.now() };
+  assert.equal(CMS.license.isValidCode('CMSL-0000-0000-0000-0000'), false);
+  assert.equal(CMS.license.isValidCode('PRO-0000-0000'), false);
+  // Valid buyer-bound legacy PRO code still passes during transition
+  assert.equal(CMS.license.isValidCode(CMS.license.expectedBuyerCode('CMS-TST123')), true);
 });

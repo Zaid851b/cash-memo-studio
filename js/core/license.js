@@ -81,6 +81,8 @@
   }
 
   var SERVER_CODE_RE = /^CMSL-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var _lastReverifyAtMs = 0;
 
   function isServerCodeFormat(code) {
     return SERVER_CODE_RE.test(normalizeCode(code));
@@ -120,18 +122,32 @@
     }
     var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 10000) : null;
+    var expectedBuyer = normalizeCode(buyerId || getOrCreateBuyerId());
     return fetch(backend + '/api/v1/licenses/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         licenseCode: normalizeCode(code),
-        buyerId: normalizeCode(buyerId || getOrCreateBuyerId())
+        buyerId: expectedBuyer
       }),
       signal: ctrl ? ctrl.signal : undefined
     }).then(function (res) {
       if (timer) clearTimeout(timer);
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data && data.valid === true) {
+          var validShape = (
+            data.status === 'active' &&
+            typeof data.licenseId === 'string' && UUID_RE.test(data.licenseId) &&
+            normalizeCode(data.buyerId) === expectedBuyer &&
+            typeof data.codeMasked === 'string' && data.codeMasked.indexOf('CMSL-') === 0
+          );
+          if (!validShape) {
+            return {
+              ok: false,
+              reason: 'invalid_response',
+              message: 'Unexpected response from licensing server. Please try again or contact support.'
+            };
+          }
           return { ok: true, data: data };
         }
         var reason = (data && data.reason) || ('http_' + res.status);
@@ -181,13 +197,13 @@
     if (p.licenseStatus === 'revoked') {
       return { status: 'revoked', licenseType: p.licenseType || 'server', expired: true, daysLeft: 0 };
     }
-    if (p.licenseActivated && p.licenseType === 'server' && isServerCodeFormat(p.activatedCode)) {
-      if (p.licenseStatus === 'active' && p.licenseVerifiedAt) {
+    var pendingServerVerify = false;
+    if (p.licenseType === 'server' && isServerCodeFormat(p.activatedCode)) {
+      if (p.licenseActivated && p.licenseStatus === 'active' && p.licenseVerifiedAt && !isNaN(Date.parse(p.licenseVerifiedAt))) {
         return { status: 'activated', licenseType: 'server', expired: false, daysLeft: 9999 };
       }
-      return { status: 'unverified', licenseType: 'server', expired: false, daysLeft: 9999 };
-    }
-    if (p.licenseActivated && isValidCode(p.activatedCode)) {
+      pendingServerVerify = true;
+    } else if (p.licenseActivated && isValidCode(p.activatedCode)) {
       return { status: 'activated', licenseType: 'legacy', expired: false, daysLeft: 9999 };
     }
     if (!p.trialStartedAt) p.trialStartedAt = new Date().toISOString();
@@ -200,6 +216,9 @@
     var remaining = TRIAL_MS - Math.max(0, effectiveNow - startMs);
     var expired = remaining <= 0;
     var daysLeft = expired ? 0 : Math.max(1, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
+    if (pendingServerVerify) {
+      return { status: 'unverified', licenseType: 'server', expired: expired, daysLeft: daysLeft };
+    }
     return { status: expired ? 'expired' : 'trial', licenseType: '', expired: expired, daysLeft: daysLeft };
   }
 
@@ -284,11 +303,11 @@
 
   function openLicenseModal(allowDismiss) {
     renderSellerQrAndLinks();
-    $('closeLicenseModalBtn').hidden = !allowDismiss;
-    $('licenseCodeInput').value = '';
-    $('licenseErrorMsg').textContent = '';
+    if ($('closeLicenseModalBtn')) $('closeLicenseModalBtn').hidden = !allowDismiss;
+    if ($('licenseCodeInput')) $('licenseCodeInput').value = '';
+    if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
     var wasHidden = Boolean($('licenseModal') && $('licenseModal').hidden);
-    $('licenseModal').hidden = false;
+    if ($('licenseModal')) $('licenseModal').hidden = false;
     if (allowDismiss && wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('licenseModal');
   }
 
@@ -354,6 +373,9 @@
         CMS.state.profile.activatedCode = code;
         CMS.state.profile.licenseType = 'legacy';
         CMS.state.profile.licenseStatus = 'active';
+        CMS.state.profile.licenseId = '';
+        CMS.state.profile.licenseCodeMasked = '';
+        CMS.state.profile.licenseVerifiedAt = '';
         CMS.saveProfile();
         refreshUI();
         $('licenseModal').hidden = true;
@@ -397,6 +419,9 @@
         CMS.state.profile.activatedCode = code;
         CMS.state.profile.licenseType = 'legacy';
         CMS.state.profile.licenseStatus = 'active';
+        CMS.state.profile.licenseId = '';
+        CMS.state.profile.licenseCodeMasked = '';
+        CMS.state.profile.licenseVerifiedAt = '';
       }
       var prevShop = String(curProfile.shopName || '').trim();
       var isPlaceholder = !prevShop || prevShop === 'YOUR SHOP NAME' || prevShop === 'My Business';
@@ -462,24 +487,39 @@
       var info = evaluate();
       if (info.expired) openLicenseModal(false);
     }
+
+    // Re-verify active server-issued CMSL-* licenses in background when online
+    if (window.addEventListener) {
+      window.addEventListener('online', function () {
+        reverifyActiveServerLicense();
+      });
+    }
+    setTimeout(function () {
+      reverifyActiveServerLicense();
+    }, 1500);
   }
 
-  function reverifyActiveServerLicense() {
+  function reverifyActiveServerLicense(force) {
     var p = (CMS.state && CMS.state.profile) || {};
     if (!p.licenseActivated || p.licenseType !== 'server' || !isServerCodeFormat(p.activatedCode)) {
       return Promise.resolve({ skipped: true });
     }
     if (!getLicenseBackendUrl()) return Promise.resolve({ skipped: true });
+    var nowMs = Date.now();
+    if (!force && _lastReverifyAtMs && (nowMs - _lastReverifyAtMs) < 60000) {
+      return Promise.resolve({ skipped: true, throttled: true });
+    }
+    _lastReverifyAtMs = nowMs;
     return verifyServerCode(p.activatedCode, getOrCreateBuyerId()).then(function (res) {
       if (res.ok) {
         applyServerActivation(p.activatedCode, res.data);
         refreshUI();
         return res;
       }
-      if (res.reason === 'revoked' || res.reason === 'buyer_mismatch' || res.reason === 'invalid_signature' || res.reason === 'key_retired') {
+      if (res.reason === 'revoked' || res.reason === 'buyer_mismatch' || res.reason === 'invalid_signature' || res.reason === 'key_retired' || res.reason === 'not_found') {
         applyServerRevocation(res.reason === 'revoked' ? 'revoked' : 'unverified');
         refreshUI();
-        openLicenseModal(false);
+        if (evaluate().expired) openLicenseModal(false);
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = res.message;
       }
       return res;
