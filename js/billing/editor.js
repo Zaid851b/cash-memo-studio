@@ -615,6 +615,7 @@
       for (var f = 0; f < Math.max(0, targetRows - pg.slotsUsed); f++) {
         rowsHtml += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td>' + emptyCells + '<td></td><td></td><td></td></tr>';
       }
+      rowsHtml += '<tr class="gst-filler-row gst-filler-spacer"><td></td><td></td>' + emptyCells + '<td></td><td></td><td></td></tr>';
 
       var bankRows = [
         g.bankName ? '<div class="gst-kv-row"><span>Bank</span><span>' + CMS.esc(g.bankName) + '</span></div>' : '',
@@ -818,6 +819,9 @@
         return '<tr class="gst-item-row"><td style="text-align:center">' + runningSr + '</td><td><strong>' + CMS.esc(it.description) + '</strong></td><td style="text-align:right">' + CMS.money(q, 2) + '</td><td style="text-align:right">₹ ' + CMS.money(r) + '</td><td style="text-align:right">₹ ' + CMS.money(q * r) + '</td></tr>';
       }).join('');
       runningSub = CMS.round2(runningSub + pageSub);
+      var qTarget = pg.capacity || (isLast ? qLastCap : qMidCap);
+      for (var f = 0; f < Math.max(0, qTarget - pg.slotsUsed); f++) rows += '<tr class="gst-filler-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
+      rows += '<tr class="gst-filler-row gst-filler-spacer"><td></td><td></td><td></td><td></td><td></td></tr>';
       var qBf = (totalPages > 1 && pNum > 1)
         ? '<tr class="gst-bf-row"><td colspan="4" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
         : '';
@@ -825,9 +829,9 @@
       var summaryRows = '';
       if (isLast) {
         if (calc.freightVal > 0 || calc.appliedDiscount > 0) {
-          summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Subtotal</td><td style="text-align:right">₹ ' + CMS.money(calc.itemsSubtotal) + '</td></tr>';
-          if (calc.freightVal > 0) summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Freight &amp; Packing (+)</td><td style="text-align:right">₹ ' + CMS.money(calc.freightVal) + '</td></tr>';
-          if (calc.appliedDiscount > 0) summaryRows += '<tr class="gst-item-row"><td colspan="4" style="text-align:right">Discount (-)</td><td style="text-align:right">- ₹ ' + CMS.money(calc.appliedDiscount) + '</td></tr>';
+          summaryRows += '<tr class="gst-summary-row"><td colspan="4" style="text-align:right">Subtotal</td><td style="text-align:right">₹ ' + CMS.money(calc.itemsSubtotal) + '</td></tr>';
+          if (calc.freightVal > 0) summaryRows += '<tr class="gst-summary-row"><td colspan="4" style="text-align:right">Freight &amp; Packing (+)</td><td style="text-align:right">₹ ' + CMS.money(calc.freightVal) + '</td></tr>';
+          if (calc.appliedDiscount > 0) summaryRows += '<tr class="gst-summary-row"><td colspan="4" style="text-align:right">Discount (-)</td><td style="text-align:right">- ₹ ' + CMS.money(calc.appliedDiscount) + '</td></tr>';
         }
         summaryRows += '<tr class="gst-total-bar"><td colspan="4" style="text-align:right">Estimated Total</td><td style="text-align:right">₹ ' + CMS.money(calc.netTotal) + '</td></tr>';
       } else {
