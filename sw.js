@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.14';
+var CACHE_NAME = 'cms-studio-v38.2.15';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -24,7 +24,7 @@ var STATIC_ASSETS = [
   './lib/html2canvas.min.js?v=38.2',
   './js/core/store.js?v=38.2.13',
   './js/core/license.js?v=38.2.7',
-  './js/core/config.js?v=38.2.14',
+  './js/core/config.js?v=38.2.15',
   './js/core/drive-sync.js?v=38.2.14',
   './js/core/drive-snapshot.js?v=38.2.13',
   './js/core/drive-auto-reconnect.js?v=38.2.12',
@@ -65,16 +65,74 @@ function isNetworkFirstRequest(req, url) {
   return (
     req.mode === 'navigate' ||
     url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('/privacy') ||
+    url.pathname.endsWith('/terms') ||
     url.pathname.endsWith('/manifest.json')
   );
 }
 
+// Unwrap redirected 200 responses (e.g. Cloudflare Pages 308 clean-URL redirects)
+// so Cache Storage and navigation responses never carry redirected === true.
+function normalizeResponse(res) {
+  if (!res || !res.redirected) return Promise.resolve(res);
+  return res.blob().then(function (body) {
+    return new Response(body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: new Headers(res.headers)
+    });
+  });
+}
+
 function cacheIfOk(req, res) {
   if (!res || !res.ok || res.type !== 'basic') return;
-  var copy = res.clone();
-  caches.open(CACHE_NAME).then(function (cache) {
-    return cache.put(req, copy);
+  normalizeResponse(res.clone()).then(function (clean) {
+    return caches.open(CACHE_NAME).then(function (cache) {
+      return cache.put(req, clean);
+    });
   }).catch(function () {});
+}
+
+function offlineMessageResponse(text) {
+  return new Response(text, {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+}
+
+function offlineFallbackFor(req, url) {
+  var p = url.pathname || '';
+  if (p.endsWith('/manifest.json')) {
+    return caches.match(req).then(function (c) {
+      return c || caches.match('./manifest.json');
+    }).then(function (hit) {
+      return hit ? normalizeResponse(hit) : offlineMessageResponse('Manifest unavailable offline.');
+    });
+  }
+  if (p.endsWith('/privacy.html') || p.endsWith('/privacy')) {
+    return caches.match(req).then(function (c) {
+      return c || caches.match('./privacy.html');
+    }).then(function (hit) {
+      return hit ? normalizeResponse(hit) : offlineMessageResponse('Privacy Policy unavailable offline.');
+    });
+  }
+  if (p.endsWith('/terms.html') || p.endsWith('/terms')) {
+    return caches.match(req).then(function (c) {
+      return c || caches.match('./terms.html');
+    }).then(function (hit) {
+      return hit ? normalizeResponse(hit) : offlineMessageResponse('Terms & Conditions unavailable offline.');
+    });
+  }
+  return caches.match(req).then(function (c) {
+    return c || caches.match('./');
+  }).then(function (c2) {
+    return c2 || caches.match('./index.html');
+  }).then(function (c3) {
+    return c3 || caches.match('./index.html', { ignoreSearch: true });
+  }).then(function (hit) {
+    return hit ? normalizeResponse(hit) : offlineMessageResponse('App unavailable offline.');
+  });
 }
 
 function notifyClients(payload) {
@@ -86,9 +144,28 @@ function notifyClients(payload) {
 }
 
 self.addEventListener('install', function (event) {
+  // Two-phase atomic install: fetch & normalize all assets before opening CACHE_NAME.
+  // A failed fetch never opens/touches Cache Storage; a write error cleans up only CACHE_NAME.
   event.waitUntil(
-    caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(STATIC_ASSETS);
+    Promise.all(STATIC_ASSETS.map(function (asset) {
+      return fetch(asset, { redirect: 'follow', cache: 'reload' }).then(function (res) {
+        if (!res || !res.ok || res.type !== 'basic') {
+          throw new Error('Failed to precache ' + asset + ' (status ' + (res ? res.status : 'none') + ')');
+        }
+        return normalizeResponse(res).then(function (cleanRes) {
+          return { asset: asset, res: cleanRes };
+        });
+      });
+    })).then(function (entries) {
+      return caches.open(CACHE_NAME).then(function (cache) {
+        return Promise.all(entries.map(function (entry) {
+          return cache.put(entry.asset, entry.res);
+        }));
+      }).catch(function (writeErr) {
+        return caches.delete(CACHE_NAME).catch(function () {}).then(function () {
+          throw writeErr;
+        });
+      });
     })
   );
 });
@@ -117,17 +194,12 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(
       fetch(req).then(function (res) {
         cacheIfOk(req, res);
+        if (req.mode === 'navigate' && res && res.redirected) {
+          return normalizeResponse(res);
+        }
         return res;
       }).catch(function () {
-        return caches.match(req).then(function (cached) {
-          if (cached) return cached;
-          if (url.pathname.endsWith('/manifest.json')) {
-            return caches.match('./manifest.json');
-          }
-          return caches.match('./index.html').then(function (shell) {
-            return shell || caches.match('./index.html', { ignoreSearch: true });
-          });
-        });
+        return offlineFallbackFor(req, url);
       })
     );
     return;
