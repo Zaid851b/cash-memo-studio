@@ -326,6 +326,7 @@ export default {
             const amountInr = Number(body.paymentAmountInr ?? 500);
             const customerLabel = String(body.customerLabel || '').trim().slice(0, 120);
             const approvedBy = String(body.approvedBy || 'owner').trim().slice(0, 80);
+            const isLegacyMigration = body.isLegacyMigration === true ? 1 : 0;
 
             if (!BUYER_ID_RE.test(buyerId)) {
               return jsonResponse({ error: 'Invalid Buyer ID format (expected CMS-XXXXXX)' }, 400, headers);
@@ -352,17 +353,17 @@ export default {
                   'INSERT INTO licenses (id, code_hash, code_masked, key_id, buyer_id, issued_buyer_id, payment_ref, ' +
                   'payment_amount_inr, payment_approved_by, payment_approved_at, customer_label, status, ' +
                   'recovery_code_hash, migration_count, is_legacy_migration, created_at, updated_at) ' +
-                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, 0, 0, ?, ?)"
+                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, 0, ?, ?, ?)"
                 ).bind(
                   licenseId, codeHash, maskCode(licenseCode), keyId, buyerId, buyerId, paymentRef,
-                  amountInr, approvedBy, now, customerLabel, recoveryHash, now, now
+                  amountInr, approvedBy, now, customerLabel, recoveryHash, isLegacyMigration, now, now
                 ),
                 buildAuditStmt(env.DB, {
                   licenseId,
-                  eventType: 'issued',
+                  eventType: isLegacyMigration ? 'legacy_imported' : 'issued',
                   actor: approvedBy,
                   newBuyerId: buyerId,
-                  detail: `ref=${paymentRef};amt=${amountInr};kid=${keyId}`,
+                  detail: `ref=${paymentRef};amt=${amountInr};kid=${keyId};legacy=${isLegacyMigration}`,
                   ipHash
                 })
               ]);
@@ -514,6 +515,39 @@ export default {
           const updated = await env.DB.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first();
           return jsonResponse({
             license: sanitizeLicenseRow(updated),
+            oneTimeRecoveryCode: newRecovery
+          }, 200, headers);
+        }
+
+        // Admin-assisted recovery code rotation (atomic CAS + audit log)
+        const rotMatch = /^\/api\/v1\/admin\/licenses\/([^/]+)\/rotate-recovery$/.exec(path);
+        if (rotMatch) {
+          if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+          const id = rotMatch[1];
+          if (!UUID_RE.test(id)) return jsonResponse({ error: 'Invalid license ID' }, 400, headers);
+          const body = await readJsonBody(request);
+          const reason = String(body.reason || 'Owner-approved recovery code rotation').trim().slice(0, 200);
+          const row = await env.DB.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first();
+          if (!row) return jsonResponse({ error: 'License not found' }, 404, headers);
+          if (row.status !== 'active') return jsonResponse({ error: 'Cannot rotate recovery code for a revoked license' }, 409, headers);
+
+          const newRecovery = generateRecoveryCode();
+          const newRecoveryHash = await sha256Hex(newRecovery);
+          const now = new Date().toISOString();
+          const [updRes] = await env.DB.batch([
+            env.DB.prepare(
+              "UPDATE licenses SET recovery_code_hash = ?, updated_at = ? WHERE id = ? AND status = 'active' AND recovery_code_hash = ?"
+            ).bind(newRecoveryHash, now, id, row.recovery_code_hash),
+            env.DB.prepare(
+              'INSERT INTO license_audit_log (id, license_id, event_type, actor, old_buyer_id, new_buyer_id, detail, ip_hash, created_at) ' +
+              "SELECT ?, ?, 'admin_migrated', 'admin', ?, ?, ?, ?, ? WHERE changes() = 1"
+            ).bind(crypto.randomUUID(), id, row.buyer_id, row.buyer_id, `recovery_rotated: ${reason}`.slice(0, 240), ipHash, now)
+          ]);
+          if (!updRes || !updRes.meta || updRes.meta.changes !== 1) {
+            return jsonResponse({ error: 'Concurrent modification detected; please retry' }, 409, headers);
+          }
+          return jsonResponse({
+            license: sanitizeLicenseRow(await env.DB.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first()),
             oneTimeRecoveryCode: newRecovery
           }, 200, headers);
         }
