@@ -1,0 +1,147 @@
+name: Encrypted D1 Licensing Backup
+
+on:
+  workflow_dispatch:
+  # Scheduled execution intentionally DISABLED until explicit owner approval.
+  # schedule:
+  #   - cron: '0 2 * * 0' # Weekly Sunday 02:00 UTC (disabled)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    name: export-encrypt-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Validate required secrets (fail-closed, names only)
+        shell: bash
+        env:
+          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_DB_NAME: ${{ secrets.D1_DATABASE_NAME != '' }}
+          HAS_BACKUP_KEY: ${{ secrets.D1_BACKUP_PASSPHRASE != '' }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ "$HAS_CF_TOKEN" = "true" ] || missing+=("CLOUDFLARE_API_TOKEN")
+          [ "$HAS_CF_ACCOUNT" = "true" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
+          [ "$HAS_DB_NAME" = "true" ] || missing+=("D1_DATABASE_NAME")
+          [ "$HAS_BACKUP_KEY" = "true" ] || missing+=("D1_BACKUP_PASSPHRASE")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required backup secret(s): ${missing[*]}"
+            exit 1
+          fi
+          echo "All required backup secrets are present."
+
+      - name: Prepare restricted workspace and backup filename
+        id: prep
+        shell: bash
+        env:
+          DB_NAME: ${{ secrets.D1_DATABASE_NAME }}
+        run: |
+          set -euo pipefail
+          umask 077
+          WORK_DIR="$RUNNER_TEMP/cms-d1-backup-work"
+          OUT_DIR="$RUNNER_TEMP/cms-d1-backup-out"
+          rm -rf "$WORK_DIR" "$OUT_DIR"
+          mkdir -p "$WORK_DIR" "$OUT_DIR"
+          chmod 700 "$WORK_DIR" "$OUT_DIR"
+          BACKUP_FILE="$(node licensing-worker/scripts/backup-crypto.mjs filename "$DB_NAME")"
+          echo "work_dir=$WORK_DIR" >> "$GITHUB_OUTPUT"
+          echo "out_dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
+          echo "backup_file=$BACKUP_FILE" >> "$GITHUB_OUTPUT"
+          echo "Prepared backup target: $BACKUP_FILE"
+
+      - name: Export D1 database SQL (plaintext stays in RUNNER_TEMP)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DB_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          PLAIN_SQL="${{ steps.prep.outputs.work_dir }}/export.sql"
+          npx --yes wrangler@4.177.0 d1 export "$DB_NAME" --remote --yes --output="$PLAIN_SQL" >/dev/null
+          test -s "$PLAIN_SQL"
+          chmod 600 "$PLAIN_SQL"
+          echo "D1 SQL export completed (contents never logged)."
+
+      - name: Encrypt backup (AES-256-GCM + scrypt)
+        shell: bash
+        env:
+          D1_BACKUP_PASSPHRASE: ${{ secrets.D1_BACKUP_PASSPHRASE }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          PLAIN_SQL="${{ steps.prep.outputs.work_dir }}/export.sql"
+          ENC_PATH="${{ steps.prep.outputs.out_dir }}/${{ steps.prep.outputs.backup_file }}"
+          node licensing-worker/scripts/backup-crypto.mjs encrypt "$PLAIN_SQL" "$ENC_PATH"
+
+      - name: Verify encrypted backup integrity (in-memory decrypt check)
+        shell: bash
+        env:
+          D1_BACKUP_PASSPHRASE: ${{ secrets.D1_BACKUP_PASSPHRASE }}
+        run: |
+          set +x
+          set -euo pipefail
+          ENC_PATH="${{ steps.prep.outputs.out_dir }}/${{ steps.prep.outputs.backup_file }}"
+          node licensing-worker/scripts/backup-crypto.mjs verify "$ENC_PATH"
+          if find "${{ steps.prep.outputs.out_dir }}" -name '*.sql' | grep -q .; then
+            echo "::error::Plaintext SQL file detected in output directory — aborting upload."
+            exit 1
+          fi
+
+      - name: Securely remove plaintext SQL temp files
+        if: always()
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          WORK_DIR="${{ steps.prep.outputs.work_dir }}"
+          if [ -n "$WORK_DIR" ] && [ -f "$WORK_DIR/export.sql" ]; then
+            node licensing-worker/scripts/backup-crypto.mjs shred "$WORK_DIR/export.sql"
+          fi
+          rm -rf "$WORK_DIR"
+          echo "Plaintext temporary directory cleaned."
+
+      - name: Upload encrypted backup artifact ONLY
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cms-licensing-d1-encrypted-backup
+          path: |
+            ${{ steps.prep.outputs.out_dir }}/*.sql.cmsbak
+            ${{ steps.prep.outputs.out_dir }}/*.sql.cmsbak.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove encrypted staging files from runner
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "${{ steps.prep.outputs.out_dir }}"
+
+      - name: Sanitized failure notice
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::Encrypted D1 backup workflow failed. Check step status without logging secrets or SQL payloads."
