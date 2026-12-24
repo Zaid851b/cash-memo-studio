@@ -1,0 +1,29 @@
+# Cloudflare Worker configuration template for Cash Memo Studio Private Admin Dashboard (BFF)
+# Copy to wrangler.toml locally (ignored by .gitignore). NEVER commit real AUDs, emails, or secrets.
+# Deploy ONLY after Cloudflare Access is enabled and configured to protect this hostname.
+
+name = "cms-licensing-admin"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+
+# Do NOT expose via workers.dev without Cloudflare Access protecting it.
+# After enabling Cloudflare Access, attach this Worker to a dedicated Access-protected hostname.
+workers_dev = true
+
+[vars]
+# Exact Cloudflare Zero Trust team domain, e.g. "https://your-team.cloudflareaccess.com"
+CF_ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM_DOMAIN"
+# Exact Cloudflare Access Application Audience (AUD) tag for this admin dashboard
+CF_ACCESS_AUD = "REPLACE_WITH_ACCESS_AUD"
+# Comma-separated exact authorized owner email(s) (NEVER use "*" or blank)
+OWNER_EMAIL_ALLOWLIST = "REPLACE_WITH_OWNER_EMAIL"
+# Upstream isolated licensing Worker URL (no trailing slash)
+LICENSING_API_URL = "https://cms-licensing.zdbastawala.workers.dev"
+
+# Same-account Service Binding (required on *.workers.dev to avoid Cloudflare Error 1042)
+[[services]]
+binding = "LICENSING_SERVICE"
+service = "cms-licensing"
+
+# REQUIRED WORKER SECRET (set via `wrangler secret put ADMIN_API_TOKEN`, NEVER in this file):
+# - ADMIN_API_TOKEN  (must match cms-licensing's ADMIN_API_TOKEN; server-side only, never sent to browser)
