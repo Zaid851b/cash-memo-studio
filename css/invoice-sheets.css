@@ -930,6 +930,28 @@ table.gst-items-table tr.gst-total-bar td {
 .invoice-sheet.memo-density-compact .items tbody td { height: 32px; padding: 2px 8px; }
 .invoice-sheet.memo-density-spacious .items tbody td { height: 43px; padding: 6px 10px; }
 
+/* Quotation-only: keep table and item rows compact & content-driven */
+.gst-sheet-box.quote-sheet table.gst-items-table {
+  height: auto;
+}
+.gst-sheet-box.quote-sheet table.gst-items-table td {
+  vertical-align: middle;
+}
+.gst-sheet-box.quote-sheet table.gst-items-table tr.gst-item-row td {
+  height: auto;
+  padding: 5px 6px;
+  line-height: 1.3;
+}
+.gst-sheet-box.quote-sheet.memo-density-compact table.gst-items-table tr.gst-item-row td {
+  padding: 3.5px 5px;
+}
+.gst-sheet-box.quote-sheet.memo-density-spacious table.gst-items-table tr.gst-item-row td {
+  padding: 8px 7px;
+}
+.gst-sheet-box.quote-sheet table.gst-items-table tr.gst-total-bar td {
+  border-bottom: 1px solid #cbd5e1;
+}
+
 .gst-sheet-box.memo-border-medium,
 .gst-sheet-box.memo-border-medium .gst-party-meta-grid,
 .gst-sheet-box.memo-border-medium .gst-table-wrap,
@@ -1037,6 +1059,10 @@ table.gst-items-table tr.gst-total-bar td {
   .gst-sheet-box table.gst-items-table { font-size: 10.5px !important; }
   .gst-sheet-box table.gst-items-table th { font-size: 9.6px !important; padding: 8px 7px !important; }
   .gst-sheet-box table.gst-items-table tr.gst-item-row td { padding: 6px 7px !important; line-height: 1.34 !important; }
+  .gst-sheet-box.quote-sheet table.gst-items-table { height: auto !important; }
+  .gst-sheet-box.quote-sheet table.gst-items-table tr.gst-item-row td { height: auto !important; padding: 5px 6px !important; line-height: 1.3 !important; }
+  .gst-sheet-box.quote-sheet.memo-density-compact table.gst-items-table tr.gst-item-row td { padding: 3.5px 5px !important; }
+  .gst-sheet-box.quote-sheet.memo-density-spacious table.gst-items-table tr.gst-item-row td { padding: 8px 7px !important; }
   .gst-sheet-box .gst-sub-block { padding: 8px 11px !important; font-size: 9.9px !important; line-height: 1.42 !important; }
   .gst-sheet-box .gst-tax-row { padding: 5.5px 11px !important; font-size: 10.3px !important; }
   .gst-sheet-box .gst-bill-final-row { padding: 9.5px 12px !important; font-size: 13px !important; }
