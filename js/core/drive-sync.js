@@ -6,7 +6,13 @@
   'use strict';
   var CMS = window.CMS;
   var $ = CMS.$;
-  var CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com';
+  var DEFAULT_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com';
+  function getClientId() {
+    var configured = window.CMS_CONFIG && window.CMS_CONFIG.GOOGLE_CLIENT_ID;
+    return (typeof configured === 'string' && configured.trim())
+      ? configured.trim()
+      : DEFAULT_CLIENT_ID;
+  }
   var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
   var LAST_EMAIL_KEY = 'cashMemoStudio_LastDriveEmail_v1';
   var accessToken = '';
@@ -212,7 +218,7 @@
       }, 9000) : null;
 
       var cfg = {
-        client_id: CLIENT_ID,
+        client_id: getClientId(),
         scope: SCOPES,
         callback: function (resp) {
           if (settled) return;

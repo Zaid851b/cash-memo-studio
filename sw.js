@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.13';
+var CACHE_NAME = 'cms-studio-v38.2.14';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -24,10 +24,10 @@ var STATIC_ASSETS = [
   './lib/html2canvas.min.js?v=38.2',
   './js/core/store.js?v=38.2.13',
   './js/core/license.js?v=38.2.7',
-  './js/core/drive-sync.js?v=38.2.13',
+  './js/core/config.js?v=38.2.14',
+  './js/core/drive-sync.js?v=38.2.14',
   './js/core/drive-snapshot.js?v=38.2.13',
   './js/core/drive-auto-reconnect.js?v=38.2.12',
-  './js/core/config.js?v=38.2',
   './js/core/pin-lock.js?v=38.2.12',
   './js/billing/designer.js?v=38.2.7',
   './js/billing/thermal.js?v=38.2',
