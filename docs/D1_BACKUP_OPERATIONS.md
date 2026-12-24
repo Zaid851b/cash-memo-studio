@@ -48,8 +48,11 @@ Any 1-bit change in magic, salt, IV, tag, or ciphertext causes decryption to fai
    2. Export remote D1 SQL to `$RUNNER_TEMP` (`chmod 700`).
    3. Encrypt to `<db>_<UTC>.sql.cmsbak` + `.sha256`.
    4. Verify SHA-256 checksum and decrypt strictly **in memory** (SQL syntax check; plaintext never written).
-   5. Zero-overwrite + unlink plaintext `export.sql` (`if: always()` — runs on success AND failure).
-   6. Upload **only** `.sql.cmsbak` and `.sql.cmsbak.sha256` (30-day artifact retention).
+   5. Best-effort overwrite + unlink plaintext `export.sql` (`if: always()` — runs on success AND failure).
+      - *Important caveat:* Single-pass zero-overwrite + `fsync` + `unlink` cannot guarantee forensic erasure on SSDs, NVMe, wear-leveling flash, or copy-on-write filesystems. On GitHub Actions, ephemeral runner VM teardown provides post-job isolation; for local restores, use encrypted disk storage or a RAM-backed filesystem (e.g., `tmpfs`).
+   6. Upload **only** `.sql.cmsbak` and `.sql.cmsbak.sha256` (30-day GitHub Actions artifact retention).
+      - *Storage note:* GitHub Actions artifacts are accessible to collaborators with repository Read access (encrypted with `D1_BACKUP_PASSPHRASE`). For isolated long-term storage, approve and configure a private encrypted destination (such as a dedicated Cloudflare R2 bucket or offline owner storage).
+      - *Token scope note:* Cloudflare API tokens currently scope `D1: Read` at the **account** level rather than per individual database name. Use a dedicated account-scoped `D1: Read` token solely for backup exports.
 3. Download the encrypted artifact to offline owner storage if long-term retention is desired.
 
 ---

@@ -383,11 +383,12 @@ test('P7D-1. reverifyActiveServerLicense handles ok, offline preserve, not_found
   assert.equal(app.CMS.license.evaluate().expired, true);
 });
 
-test('P7D-2. index.html accepts CMSL placeholders and repo config.js keeps production fail-closed', () => {
+test('P7D-2. index.html accepts CMSL placeholders and config.js points only to approved licensing Worker', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX"'));
-  assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: ''"));
-  assert.ok(!CONFIG_JS.includes('cms-licensing.zdbastawala.workers.dev'));
+  assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
+  assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));
+  assert.ok(!CONFIG_JS.includes('http://'));
 });
 
 test('P7D-3. license.js never validates fake CMSL codes or Master Code bypasses wrongly', () => {
