@@ -1,25 +1,62 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — Cash Memo Studio</title>
 <link rel="stylesheet" href="./css/design-system.css?v=38.2">
 </head>
-<body style="padding:32px 16px;">
-<div class="card" style="max-width:740px;margin:0 auto;padding:28px;">
+<body style="padding:28px 14px;">
+<div class="card" style="max-width:760px;margin:0 auto;padding:24px;">
   <h1 style="font-size:22px;margin:0 0 6px;">Privacy Policy — Cash Memo Studio</h1>
-  <p class="muted" style="margin-bottom:20px;">Effective Date: December 2026</p>
-  <p style="line-height:1.65;margin-bottom:16px;">Cash Memo Studio is a client-side billing, GST invoicing, and khata management web application. Your business and customer data remain strictly under your own ownership and control.</p>
-  <h2 style="font-size:16px;margin:20px 0 8px;">1. Google Drive Access (App-Created Files Only)</h2>
-  <p style="line-height:1.65;margin-bottom:14px;">When you connect your Google account, Cash Memo Studio requests only <code>https://www.googleapis.com/auth/drive.file</code> (plus basic OpenID email identification) to create, read, and update your own database spreadsheets (<code>Cash_Memo_Studio_Database</code> for the primary firm, and <code>Cash_Memo_Studio_Firm_*</code> for additional firms) inside your personal Google Drive. The app cannot view or modify any other files in your Drive.</p>
-  <h2 style="font-size:16px;margin:20px 0 8px;">2. Local-First Billing &amp; Optional PIN Lock Backend</h2>
-  <p style="line-height:1.65;margin-bottom:14px;">Your invoices, client lists, inventory, UPI IDs, and financial records are stored locally in your browser and optionally synced to your own Google Drive. We do not store your business records on any external server. Only if you opt into <strong>App PIN Lock</strong> does the app contact our Cloudflare Worker PIN service to verify your Google identity token, validate your hashed PIN / session, and send password-reset OTP emails.</p>
-  <h2 style="font-size:16px;margin:20px 0 8px;">3. Local Storage &amp; Offline Sync</h2>
-  <p style="line-height:1.65;margin-bottom:14px;">Your business profile, signature, QR preferences, catalog, and billing records are cached locally using browser <code>localStorage</code> so you can work offline and sync when online.</p>
-  <h2 style="font-size:16px;margin:20px 0 8px;">4. Contact &amp; Support</h2>
-  <p style="line-height:1.65;margin-bottom:22px;">For questions or support, contact: <strong>zaid851b@gmail.com</strong></p>
-  <a href="./index.html" class="btn btn-primary" style="display:inline-flex;width:auto;">← Back to Cash Memo Studio</a>
+  <p class="muted" style="margin-bottom:18px;">Effective Date: December 2026</p>
+  <p style="line-height:1.65;margin-bottom:16px;">Cash Memo Studio is a local-first billing, GST invoicing, inventory, and khata workspace for businesses. Your business records stay under your own ownership and control.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">1. Local Device Storage &amp; Offline Operation</h2>
+  <p style="line-height:1.65;margin-bottom:14px;">Invoices, quotations, customer/party details, party-wise pricing, catalog items, bearing inventory, accounting records, logos, signatures, and settings are stored locally inside your browser/device using <code>localStorage</code> and local <code>IndexedDB</code> backup snapshots so the app can work offline. Cash Memo Studio may request persistent browser storage to reduce the chance of automatic eviction, though browser storage can still be cleared by you or the operating system.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">2. Exported Backup Files (.json &amp; .cmsenc)</h2>
+  <p style="line-height:1.65;margin-bottom:14px;">When you export a backup from Settings → Cloud &amp; Backup, the file is saved directly to your device:</p>
+  <ul style="line-height:1.65;margin:0 0 14px 18px;padding:0;">
+    <li><strong>Full JSON Backup (.json):</strong> Unencrypted backup (schema v2) of the active firm's bills, quotations, parties, catalog, party-wise pricing, branding, and settings. <em>It does not include bearing inventory, FIFO allocations, suppliers, purchases, expenses, stock history, or accounting records.</em></li>
+    <li><strong>Encrypted Backup (.cmsenc):</strong> Passphrase-encrypted (AES-GCM-256) full backup (schema v4) of the active firm, including bearing inventory, FIFO allocation/idempotency records (<code>applied_tx_ids_v1</code>, <code>sale_allocations_v1</code>), suppliers, purchases, expenses, stock history, and accounting records (journal, sales returns, and payment receipts). Keep your passphrase safe — without it, an encrypted backup cannot be restored.</li>
+  </ul>
+  <p style="line-height:1.65;margin-bottom:14px;">You are responsible for storing, protecting, or deleting your downloaded backup files from your device or personal cloud storage.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">3. Optional Google Drive Synchronization</h2>
+  <p style="line-height:1.65;margin-bottom:14px;">If you choose to connect your Google account, Cash Memo Studio requests only <code>https://www.googleapis.com/auth/drive.file</code> (plus basic OpenID email identification) to create, read, and update app-created spreadsheets (<code>Cash_Memo_Studio_Database</code> for your primary firm, and <code>Cash_Memo_Studio_Firm_*</code> for additional firms) inside your own Google Drive. The app cannot read or modify unrelated files in your Drive. OAuth access tokens are used in your browser to communicate with Google APIs and, when the PIN service backend is configured and you are signed in with Google Drive, to check PIN lock status and perform optional PIN lock actions.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">4. Optional App PIN Lock</h2>
+  <p style="line-height:1.65;margin-bottom:14px;">Cash Memo Studio does not require creating a separate app account. Whenever you sign in with Google Drive and the PIN backend is configured, the app automatically performs a PIN status check with that backend using your Google access token — even if App PIN Lock is currently disabled. If you enable <strong>App PIN Lock</strong>, the backend verifies your hashed PIN and active session and sends OTP reset emails when requested. Business invoices and customer ledgers are not stored on that service.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">5. Third-Party Infrastructure</h2>
+  <p style="line-height:1.65;margin-bottom:14px;">The app relies on the following third-party services:</p>
+  <ul style="line-height:1.65;margin:0 0 14px 18px;padding:0;">
+    <li><strong>GitHub Pages:</strong> Hosts the static web application files.</li>
+    <li><strong>Google Identity Services, Drive API &amp; Sheets API:</strong> Optional sign-in and spreadsheet sync inside your Google account.</li>
+    <li><strong>Cloudflare Workers:</strong> Hosts the optional App PIN Lock verification service.</li>
+    <li><strong>Google Fonts:</strong> Optional font delivery when online.</li>
+  </ul>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">6. Managing, Disconnecting &amp; Deleting Your Data</h2>
+  <p style="line-height:1.65;margin-bottom:10px;">You can control your data directly at any time:</p>
+  <ul style="line-height:1.65;margin:0 0 14px 18px;padding:0;">
+    <li><strong>Reset Bills &amp; Catalog (Keep Shop &amp; Drive):</strong> Available in Settings → Security. Clears only local <code>memos</code>, <code>catalog</code>, <code>parties</code>, and <code>deletedTombstones</code> for the active firm. It preserves <code>partyPricing</code>, bearing inventory/purchases/expenses (<code>bearingSuite</code>), accounting records, business profile, and Google Drive data.</li>
+    <li><strong>Sign Out Google Drive:</strong> Available in Settings → Security. Disconnects Google Drive sync for the active firm on this device. <em>Disconnecting does not delete your spreadsheets in Google Drive or local bills.</em></li>
+    <li><strong>Sign Out &amp; Wipe All Data:</strong> Available in Settings → Security (requires typing <code>DELETE</code>). Clears local firm data, backup history keys, app <code>localStorage</code> keys, and <code>sessionStorage</code>, and attempts to clear local IndexedDB backup snapshots (<code>cms_backups_idb_v1</code>). It also <em>attempts to delete the active firm's Google Drive spreadsheet only when a valid Google access token is available</em>. It does <strong>not</strong> delete other inactive firms' Google Drive spreadsheets, does <strong>not</strong> clear PIN lock preferences, and does <strong>not</strong> delete previously exported backup files.</li>
+    <li><strong>Cloud Spreadsheets &amp; Google Access:</strong> To remove inactive firms' or remaining cloud-synced spreadsheets, delete them directly inside your Google Drive. To revoke app permission, visit your Google Account security settings (<code>myaccount.google.com/permissions</code>).</li>
+    <li><strong>Backup Files:</strong> Delete exported <code>.json</code> and <code>.cmsenc</code> files directly from your phone Downloads or cloud folder whenever you no longer need them.</li>
+    <li><strong>PIN Lock:</strong> You can disable or change your optional PIN from Settings → Security while signed in and verified.</li>
+  </ul>
+  <p style="line-height:1.65;margin-bottom:14px;"><strong>Important:</strong> Deleting local records without a verified backup or synced Google Drive spreadsheet can permanently erase your bills, inventory, and khata history on this device. Always export fresh backups before clearing data.</p>
+
+  <h2 style="font-size:16px;margin:20px 0 8px;">7. Contact &amp; Support</h2>
+  <p style="line-height:1.65;margin-bottom:22px;">For privacy questions, data-management help, or support, contact: <strong>zaid851b@gmail.com</strong></p>
+
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+    <a href="./index.html" class="btn btn-primary" style="display:inline-flex;width:auto;">← Back to Cash Memo Studio</a>
+    <a href="./terms.html" style="color:var(--primary);font-weight:600;font-size:14px;">Terms &amp; Conditions</a>
+  </div>
 </div>
 </body>
 </html>

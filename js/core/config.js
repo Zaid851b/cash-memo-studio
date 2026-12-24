@@ -10,6 +10,7 @@
    - It is 100% SAFE to put your Worker URL here on GitHub Pages.
    - NEVER put BREVO_API_KEY or SERVER_PEPPER in this file!
    ========================================================================== */
-window.CMS_CONFIG = {
-  PIN_BACKEND_URL: 'https://cms-pin-lock.zdbastawala.workers.dev'
-};
+window.CMS_CONFIG = Object.assign({
+  PIN_BACKEND_URL: 'https://cms-pin-lock.zdbastawala.workers.dev',
+  GOOGLE_CLIENT_ID: '' // Optional override for isolated staging; empty uses production default
+}, window.CMS_CONFIG || {});

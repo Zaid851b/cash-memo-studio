@@ -150,13 +150,26 @@
       $('delFirmExecBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
     });
     $('delFirmExecBtn').addEventListener('click', function () {
+      var btn = $('delFirmExecBtn');
+      btn.disabled = true;
       try {
-        CMS.firms.deleteFirm(firmId);
-        CMS.closeModal('genericModal');
-        renderFirmsList();
-        if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
-        CMS.showToast('Deleted firm: ' + f.name);
+        CMS.firms.deleteFirm(firmId, { skipIdbClear: true });
+        var cleanup = (CMS.securitySuite && CMS.securitySuite.deleteIdbSnapshotsForFirm)
+          ? Promise.resolve(CMS.securitySuite.deleteIdbSnapshotsForFirm(firmId))
+          : Promise.resolve(0);
+        cleanup.then(function () {
+          CMS.closeModal('genericModal');
+          renderFirmsList();
+          if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
+          CMS.showToast('Deleted firm: ' + f.name);
+        }).catch(function (err) {
+          CMS.closeModal('genericModal');
+          renderFirmsList();
+          if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
+          CMS.showToast('Deleted firm, but failed to clear old IndexedDB snapshots: ' + ((err && err.message) || 'IDB error'), 'error');
+        });
       } catch (err) {
+        btn.disabled = false;
         CMS.showToast(err.message || 'Could not delete firm', 'error');
       }
     });
@@ -172,7 +185,7 @@
     a.download = 'CashMemo_' + safeName + '_Backup_' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-    CMS.showToast('Exported backup for ' + payload.firmName + ' (' + payload.recordCounts.memos + ' bills)');
+    CMS.showToast('Exported JSON backup for ' + payload.firmName + ' (' + payload.recordCounts.memos + ' bills). Use .cmsenc for inventory & accounting.');
   }
 
   function updateSeriesLivePreview() {
@@ -701,11 +714,32 @@
         $('wipeExecuteBtn').disabled = this.value.trim().toUpperCase() !== 'DELETE';
       });
       $('wipeExecuteBtn').addEventListener('click', function () {
-        CMS.drive.deleteSpreadsheetIfPossible().finally(function () {
+        if (CMS.state && CMS.state.__restoreInProgress) {
+          CMS.showToast('Cannot wipe data while a backup restore is in progress.', 'error');
+          return;
+        }
+        var btn = $('wipeExecuteBtn');
+        btn.disabled = true;
+        CMS.drive.deleteSpreadsheetIfPossible({ confirmed: true }).finally(function () {
+          if (CMS.state && CMS.state.__restoreInProgress) {
+            btn.disabled = false;
+            CMS.showToast('Global wipe aborted because a restore is in progress.', 'error');
+            return;
+          }
           CMS.drive.signOut();
-          CMS.firms.wipeAllFirmsData();
-          sessionStorage.clear();
-          window.location.reload();
+          var idbClear = (CMS.securitySuite && CMS.securitySuite.deleteAllIdbSnapshots)
+            ? Promise.resolve(CMS.securitySuite.deleteAllIdbSnapshots()).catch(function () {})
+            : Promise.resolve();
+          idbClear.finally(function () {
+            if (CMS.state && CMS.state.__restoreInProgress) {
+              btn.disabled = false;
+              CMS.showToast('Global wipe aborted because a restore is in progress.', 'error');
+              return;
+            }
+            CMS.firms.wipeAllFirmsData({ skipIdbClear: true });
+            sessionStorage.clear();
+            window.location.reload();
+          });
         });
       });
     });

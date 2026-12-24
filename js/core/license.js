@@ -170,7 +170,9 @@
     $('closeLicenseModalBtn').hidden = !allowDismiss;
     $('licenseCodeInput').value = '';
     $('licenseErrorMsg').textContent = '';
+    var wasHidden = Boolean($('licenseModal') && $('licenseModal').hidden);
     $('licenseModal').hidden = false;
+    if (allowDismiss && wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('licenseModal');
   }
 
   function init() {
@@ -190,7 +192,11 @@
       });
     }
     if ($('closeLicenseModalBtn')) {
-      $('closeLicenseModalBtn').addEventListener('click', function () { $('licenseModal').hidden = true; });
+      $('closeLicenseModalBtn').addEventListener('click', function () {
+        var wasOpen = Boolean($('licenseModal') && !$('licenseModal').hidden);
+        $('licenseModal').hidden = true;
+        if (wasOpen && CMS.consumeModalHistory) CMS.consumeModalHistory('licenseModal');
+      });
     }
     if ($('licenseCodeInput')) { $('licenseCodeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter' && $('verifyLicenseBtn')) $('verifyLicenseBtn').click(); }); }
     if ($('verifyLicenseBtn')) {

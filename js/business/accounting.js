@@ -247,6 +247,10 @@
     },
     computeCustomerStatement: computeCustomerStatement,
     computeProfitAndLoss: computeProfitAndLoss,
-    exportReportCsv: exportReportCsv
+    exportReportCsv: exportReportCsv,
+    refreshReports: function () {
+      if (typeof document === 'undefined') return;
+      try { renderReportsDashboard(); } catch (e) {}
+    }
   };
 })();

@@ -6,14 +6,54 @@
   'use strict';
   var CMS = window.CMS;
   var $ = CMS.$;
-  var CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com';
+  var DEFAULT_CLIENT_ID = '547837493123-6u4l077jke41a94hhsc72uqokdietn3u.apps.googleusercontent.com';
+  function getClientId() {
+    var configured = window.CMS_CONFIG && window.CMS_CONFIG.GOOGLE_CLIENT_ID;
+    return (typeof configured === 'string' && configured.trim())
+      ? configured.trim()
+      : DEFAULT_CLIENT_ID;
+  }
   var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
   var LAST_EMAIL_KEY = 'cashMemoStudio_LastDriveEmail_v1';
   var accessToken = '';
+  var tokenCacheByFirm = {};
   var syncInFlight = null;
   var queuedAutoSync = false;
   var cloudRowCountByFirm = {};
   var lastSyncError = '';
+
+  function isRestoreInProgress() {
+    return Boolean(CMS && CMS.state && CMS.state.__restoreInProgress);
+  }
+
+  function isPlainObject(v) {
+    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  }
+
+  function safeDeep(val) {
+    if (CMS && typeof CMS.sanitizeDeep === 'function') return CMS.sanitizeDeep(val);
+    if (Array.isArray(val)) return val.map(safeDeep);
+    if (isPlainObject(val)) {
+      var out = {};
+      Object.keys(val).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        out[k] = safeDeep(val[k]);
+      });
+      return out;
+    }
+    return val;
+  }
+
+  function safeMap(val) {
+    if (CMS && typeof CMS.sanitizePlainMap === 'function') return CMS.sanitizePlainMap(val);
+    var out = {};
+    if (!isPlainObject(val)) return out;
+    Object.keys(val).forEach(function (k) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      out[k] = safeDeep(val[k]);
+    });
+    return out;
+  }
 
   function parseTs(iso) {
     var t = Date.parse(String(iso || ''));
@@ -24,25 +64,30 @@
     return CMS.firmKey(firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01', 'driveToken');
   }
 
+  function scrubLegacyTokenStorage(fid) {
+    try { sessionStorage.removeItem('cashMemoStudio_DriveSession_' + fid); } catch (e) {}
+    try { sessionStorage.removeItem('cashMemoStudio_DriveSession_v1'); } catch (e) {}
+    if (CMS.safeRemoveItem) {
+      CMS.safeRemoveItem(tokenStorageKey(fid));
+      CMS.safeRemoveItem(CMS.KEYS.DRIVE_TOKEN);
+    }
+  }
+
   function getTokenInfo(firmId) {
     try {
       var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
-      var raw = localStorage.getItem(tokenStorageKey(fid)) ||
-        sessionStorage.getItem('cashMemoStudio_DriveSession_' + fid) ||
-        (fid === 'firm_default_01' ? localStorage.getItem(CMS.KEYS.DRIVE_TOKEN) : '');
-      if (raw) {
-        var obj = JSON.parse(raw);
-        if (obj && obj.token) {
-          var dm = CMS.state && CMS.state.driveMeta;
-          // Prevent cross-firm token reuse if token is bound to another firm or email
-          if (obj.firmId && obj.firmId !== fid) return null;
-          if (obj.email && dm && dm.connectedEmail && obj.email.toLowerCase() !== dm.connectedEmail.toLowerCase()) {
-            return null;
-          }
-          if (!obj.exp || Date.now() < obj.exp - 45000) {
-            return obj;
-          }
+      var obj = tokenCacheByFirm[fid];
+      if (obj && obj.token) {
+        var dm = CMS.state && CMS.state.driveMeta;
+        // Prevent cross-firm token reuse if token is bound to another firm or email
+        if (obj.firmId && obj.firmId !== fid) return null;
+        if (obj.email && dm && dm.connectedEmail && obj.email.toLowerCase() !== dm.connectedEmail.toLowerCase()) {
+          return null;
         }
+        if (!obj.exp || Date.now() < obj.exp - 45000) {
+          return obj;
+        }
+        delete tokenCacheByFirm[fid];
       }
     } catch (e) {}
     return null;
@@ -57,10 +102,9 @@
     var fid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
     var exp = Date.now() + ((Number(expiresInSec) || 3500) * 1000);
     var recEmail = (email || (CMS.state && CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').toLowerCase();
-    var payload = JSON.stringify({ token: token, exp: exp, email: recEmail, firmId: fid });
-    try { sessionStorage.setItem('cashMemoStudio_DriveSession_' + fid, payload); } catch (e) {}
-    CMS.safeSetItem(tokenStorageKey(fid), payload);
-    if (fid === 'firm_default_01') CMS.safeSetItem(CMS.KEYS.DRIVE_TOKEN, payload);
+    // In-memory only: never persist short-lived OAuth access tokens in localStorage or sessionStorage
+    tokenCacheByFirm[fid] = { token: token, exp: exp, email: recEmail, firmId: fid };
+    scrubLegacyTokenStorage(fid);
     if (recEmail) CMS.safeSetItem(LAST_EMAIL_KEY, recEmail);
     if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.scheduleRefresh) {
       CMS.driveAutoReconnect.scheduleRefresh(exp);
@@ -71,11 +115,8 @@
   function clearCachedToken(firmId) {
     var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
     accessToken = '';
-    try { sessionStorage.removeItem('cashMemoStudio_DriveSession_' + fid); } catch (e) {}
-    try { sessionStorage.removeItem('cashMemoStudio_DriveSession_v1'); } catch (e) {}
-    CMS.safeRemoveItem(tokenStorageKey(fid));
-    // Also remove legacy global token cache so expired/revoked tokens never cause an infinite 401 loop
-    CMS.safeRemoveItem(CMS.KEYS.DRIVE_TOKEN);
+    delete tokenCacheByFirm[fid];
+    scrubLegacyTokenStorage(fid);
   }
 
   function getActiveSheetName() {
@@ -177,7 +218,7 @@
       }, 9000) : null;
 
       var cfg = {
-        client_id: CLIENT_ID,
+        client_id: getClientId(),
         scope: SCOPES,
         callback: function (resp) {
           if (settled) return;
@@ -303,7 +344,6 @@
   function findOrCreateSheet() {
     var dm = CMS.state.driveMeta;
     var sheetTitle = getActiveSheetName();
-    dm.spreadsheetName = sheetTitle;
     var safeQueryTitle = sheetTitle.replace(/'/g, "\\'");
     var q = encodeURIComponent("name = '" + safeQueryTitle + "' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
     var check = dm.spreadsheetId
@@ -315,13 +355,12 @@
           })
       : Promise.resolve(false);
 
+    // Defer persisting any new spreadsheetId until pullData validation & Option-3 confirmation succeed
     return check.then(function (ok) {
-      if (ok) return dm.spreadsheetId;
+      if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
-          dm.spreadsheetId = d.files[0].id;
-          CMS.saveProfile();
-          return dm.spreadsheetId;
+          return { spreadsheetId: d.files[0].id, spreadsheetName: sheetTitle };
         }
         return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
           method: 'POST',
@@ -331,9 +370,7 @@
           })
         }).then(function (c) {
           if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-          dm.spreadsheetId = c.spreadsheetId;
-          CMS.saveProfile();
-          return dm.spreadsheetId;
+          return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
         });
       });
     });
@@ -360,9 +397,39 @@
   }
 
   function mergeRemoteData(rows, remoteProfile, expectedFirmId) {
+    if (isRestoreInProgress()) return false;
     var activeFid = expectedFirmId || CMS.state.activeFirmId;
     var changed = false;
     var seenKeys = {};
+    var remoteBundle = arguments.length >= 4 ? arguments[3] : null;
+    if (remoteBundle != null && !isPlainObject(remoteBundle)) {
+      throw new Error('Malformed remote FirmBundleJSON payload rejected.');
+    }
+    if (remoteProfile != null && !isPlainObject(remoteProfile)) {
+      throw new Error('Malformed remote ProfileJSON payload rejected.');
+    }
+    var safeRemoteBundle = isPlainObject(remoteBundle) ? safeDeep(remoteBundle) : null;
+    var safeRemoteProfile = isPlainObject(remoteProfile) ? safeDeep(remoteProfile) : null;
+
+    // Merge deletedTombstones BEFORE merging memos so deleted bills cannot resurrect
+    if (safeRemoteBundle && isPlainObject(safeRemoteBundle.deletedTombstones) && (!safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid)) {
+      var safeDelTombs = safeMap(safeRemoteBundle.deletedTombstones);
+      Object.keys(safeDelTombs).forEach(function (tk) {
+        var rIso = safeDelTombs[tk];
+        var rTs = parseTs(rIso);
+        var lIso = CMS.state.deletedTombstones[tk];
+        var lTs = parseTs(lIso);
+        if (!lIso || rTs > lTs) {
+          CMS.state.deletedTombstones[tk] = String(rIso || new Date().toISOString());
+          changed = true;
+        }
+        var curLocal = CMS.state.memos[tk];
+        if (curLocal && parseTs(CMS.state.deletedTombstones[tk]) >= parseTs(curLocal.updatedAt)) {
+          delete CMS.state.memos[tk];
+          changed = true;
+        }
+      });
+    }
 
     (rows || []).forEach(function (r) {
       var key = String((r && r[0]) || '').trim();
@@ -371,7 +438,8 @@
 
       var rec;
       try { rec = JSON.parse(payload); } catch (e) { return; }
-      if (!rec || typeof rec !== 'object') return;
+      if (!isPlainObject(rec)) return;
+      rec = safeDeep(rec);
       if (rec.firmId && rec.firmId !== activeFid) return;
       rec.firmId = activeFid;
       rec.memoNo = String(rec.memoNo || key).trim();
@@ -403,37 +471,37 @@
 
     if (changed) CMS.saveMemos();
 
-    if (remoteProfile && typeof remoteProfile === 'object') {
-      if (!remoteProfile.firmId || remoteProfile.firmId === activeFid) {
+    if (safeRemoteProfile) {
+      if (!safeRemoteProfile.firmId || safeRemoteProfile.firmId === activeFid) {
         var lp = CMS.state.profile;
         var localTsP = parseTs(lp.updatedAt);
-        var remoteTsP = parseTs(remoteProfile.updatedAt);
+        var remoteTsP = parseTs(safeRemoteProfile.updatedAt);
         // Detect if this is a brand-new/unconfigured device so fresh local timestamp NEVER overwrites existing cloud profile
         var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
-        var isRemoteConfigured = Boolean(remoteProfile.shopName && remoteProfile.shopName !== 'YOUR SHOP NAME');
+        var isRemoteConfigured = Boolean(safeRemoteProfile.shopName && safeRemoteProfile.shopName !== 'YOUR SHOP NAME');
         var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
         var merged = preferRemote
-          ? mergeNonEmptyFields(lp, remoteProfile, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true })
-          : mergeNonEmptyFields(remoteProfile, lp, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true });
-        if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(remoteProfile.shopName)) {
-          merged.shopName = remoteProfile.shopName;
+          ? mergeNonEmptyFields(lp, safeRemoteProfile, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true })
+          : mergeNonEmptyFields(safeRemoteProfile, lp, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true });
+        if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(safeRemoteProfile.shopName)) {
+          merged.shopName = safeRemoteProfile.shopName;
         }
         if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(lp.shopName)) {
           merged.shopName = lp.shopName;
         }
 
-        if (lp.licenseActivated || remoteProfile.licenseActivated) {
+        if (lp.licenseActivated || safeRemoteProfile.licenseActivated) {
           merged.licenseActivated = true;
-          merged.activatedCode = lp.activatedCode || remoteProfile.activatedCode || '';
+          merged.activatedCode = lp.activatedCode || safeRemoteProfile.activatedCode || '';
         }
-        merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(remoteProfile.maxSeenClockMs || 0));
+        merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(safeRemoteProfile.maxSeenClockMs || 0));
         // Anti-trial-reset: always keep the EARLIEST valid trialStartedAt between local & cloud
         var ltStart = parseTs(lp.trialStartedAt);
-        var rtStart = parseTs(remoteProfile.trialStartedAt);
+        var rtStart = parseTs(safeRemoteProfile.trialStartedAt);
         if (ltStart && rtStart) {
-          merged.trialStartedAt = ltStart <= rtStart ? lp.trialStartedAt : remoteProfile.trialStartedAt;
+          merged.trialStartedAt = ltStart <= rtStart ? lp.trialStartedAt : safeRemoteProfile.trialStartedAt;
         } else if (rtStart) {
-          merged.trialStartedAt = remoteProfile.trialStartedAt;
+          merged.trialStartedAt = safeRemoteProfile.trialStartedAt;
         } else if (ltStart) {
           merged.trialStartedAt = lp.trialStartedAt;
         }
@@ -454,66 +522,65 @@
       }
     }
 
-    // Restore full Firm Bundle (GST details, Bank details, Design, Catalog, Parties, Terms, DocMode)
-    var remoteBundle = arguments.length >= 4 ? arguments[3] : null;
-    if (remoteBundle && typeof remoteBundle === 'object') {
-      if (!remoteBundle.firmId || remoteBundle.firmId === activeFid) {
-        if (remoteBundle.gstCfg && typeof remoteBundle.gstCfg === 'object') {
+    // Restore full Firm Bundle (GST details, Bank details, Design, Catalog, Parties, Tombstones, Terms, DocMode)
+    if (safeRemoteBundle) {
+      if (!safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid) {
+        if (isPlainObject(safeRemoteBundle.gstCfg)) {
           var lg = CMS.state.gstCfg || {};
           var isLocalGstEmpty = !lg.supplierGstin && !lg.supplierName && !lg.bankAcNo;
           CMS.state.gstCfg = isLocalGstEmpty
-            ? mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, lg), remoteBundle.gstCfg)
-            : mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, remoteBundle.gstCfg), lg);
+            ? mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, lg), safeMap(safeRemoteBundle.gstCfg))
+            : mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, safeMap(safeRemoteBundle.gstCfg)), lg);
           CMS.saveGstCfg();
         }
-        if (remoteBundle.modeDesigns && typeof remoteBundle.modeDesigns === 'object' && !Array.isArray(remoteBundle.modeDesigns)) {
+        if (isPlainObject(safeRemoteBundle.modeDesigns)) {
           if (!CMS.state.modeDesigns || typeof CMS.state.modeDesigns !== 'object') {
             CMS.state.modeDesigns = CMS.normalizeModeDesigns
               ? CMS.normalizeModeDesigns(null, CMS.state.designCfg)
               : { cash_memo: Object.assign({}, CMS.DEFAULT_DESIGN), gst: Object.assign({}, CMS.DEFAULT_DESIGN), quotation: Object.assign({}, CMS.DEFAULT_DESIGN) };
           }
           ['cash_memo', 'gst', 'quotation'].forEach(function (dm) {
-            var remD = remoteBundle.modeDesigns[dm];
-            if (!remD || typeof remD !== 'object' || Array.isArray(remD)) return;
+            var remD = safeRemoteBundle.modeDesigns[dm];
+            if (!isPlainObject(remD)) return;
             var locD = CMS.state.modeDesigns[dm] || {};
             var remTs = parseTs(remD.updatedAt);
             var locTs = parseTs(locD.updatedAt);
             if (!locD.updatedAt || (remTs && remTs > locTs)) {
-              CMS.state.modeDesigns[dm] = Object.assign({}, CMS.DEFAULT_DESIGN, locD, remD);
+              CMS.state.modeDesigns[dm] = Object.assign({}, CMS.DEFAULT_DESIGN, locD, safeMap(remD));
             }
           });
           if (CMS.saveModeDesigns) CMS.saveModeDesigns();
           else CMS.saveDesign();
-        } else if (remoteBundle.designCfg && typeof remoteBundle.designCfg === 'object') {
-          CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN, CMS.state.designCfg, remoteBundle.designCfg);
+        } else if (isPlainObject(safeRemoteBundle.designCfg)) {
+          CMS.state.designCfg = Object.assign({}, CMS.DEFAULT_DESIGN, CMS.state.designCfg, safeMap(safeRemoteBundle.designCfg));
           CMS.saveDesign();
         }
-        if (remoteBundle.catalogTombstones && typeof remoteBundle.catalogTombstones === 'object') {
-          CMS.state.catalogTombstones = Object.assign({}, CMS.state.catalogTombstones || {}, remoteBundle.catalogTombstones);
+        if (isPlainObject(safeRemoteBundle.catalogTombstones)) {
+          CMS.state.catalogTombstones = Object.assign({}, CMS.state.catalogTombstones || {}, safeMap(safeRemoteBundle.catalogTombstones));
         }
-        if (remoteBundle.partyTombstones && typeof remoteBundle.partyTombstones === 'object') {
-          CMS.state.partyTombstones = Object.assign({}, CMS.state.partyTombstones || {}, remoteBundle.partyTombstones);
+        if (isPlainObject(safeRemoteBundle.partyTombstones)) {
+          CMS.state.partyTombstones = Object.assign({}, CMS.state.partyTombstones || {}, safeMap(safeRemoteBundle.partyTombstones));
         }
-        if (remoteBundle.catalog && typeof remoteBundle.catalog === 'object' && !Array.isArray(remoteBundle.catalog)) {
+        if (isPlainObject(safeRemoteBundle.catalog)) {
           var cTombs = CMS.state.catalogTombstones || {};
-          var mergedCat = Object.assign({}, remoteBundle.catalog, CMS.state.catalog);
+          var mergedCat = Object.assign({}, safeMap(safeRemoteBundle.catalog), CMS.state.catalog);
           Object.keys(cTombs).forEach(function (tk) { delete mergedCat[tk]; });
           CMS.state.catalog = mergedCat;
           CMS.saveCatalog();
         }
-        if (remoteBundle.parties && typeof remoteBundle.parties === 'object' && !Array.isArray(remoteBundle.parties)) {
+        if (isPlainObject(safeRemoteBundle.parties)) {
           var pTombs = CMS.state.partyTombstones || {};
-          var mergedParties = Object.assign({}, remoteBundle.parties, CMS.state.parties);
+          var mergedParties = Object.assign({}, safeMap(safeRemoteBundle.parties), CMS.state.parties);
           Object.keys(pTombs).forEach(function (tk) { delete mergedParties[tk]; });
           CMS.state.parties = mergedParties;
           CMS.saveParties();
         }
-        if (remoteBundle.partyPricing && typeof remoteBundle.partyPricing === 'object' && !Array.isArray(remoteBundle.partyPricing)) {
+        if (isPlainObject(safeRemoteBundle.partyPricing)) {
+          var safePP = safeMap(safeRemoteBundle.partyPricing);
           var mergedPP = Object.assign({}, CMS.state.partyPricing || {});
-          Object.keys(remoteBundle.partyPricing).forEach(function (pk) {
-            if (pk === '__proto__' || pk === 'constructor' || pk === 'prototype') return;
-            var rem = remoteBundle.partyPricing[pk];
-            if (!rem || typeof rem !== 'object') return;
+          Object.keys(safePP).forEach(function (pk) {
+            var rem = safePP[pk];
+            if (!isPlainObject(rem)) return;
             var loc = mergedPP[pk];
             if (!loc || parseTs(rem.updatedAt) > parseTs(loc.updatedAt)) {
               mergedPP[pk] = rem;
@@ -522,18 +589,18 @@
           CMS.state.partyPricing = mergedPP;
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
-        if ((remoteBundle.theme === 'dark' || remoteBundle.theme === 'light') && !CMS.state.theme) {
-          if (CMS.saveTheme) CMS.saveTheme(remoteBundle.theme);
+        if ((safeRemoteBundle.theme === 'dark' || safeRemoteBundle.theme === 'light') && !CMS.state.theme) {
+          if (CMS.saveTheme) CMS.saveTheme(safeRemoteBundle.theme);
         }
-        if (remoteBundle.pinLockMeta && CMS.pinLock && CMS.pinLock.applyCloudMeta) {
-          CMS.pinLock.applyCloudMeta(remoteBundle.pinLockMeta);
+        if (safeRemoteBundle.pinLockMeta && CMS.pinLock && CMS.pinLock.applyCloudMeta) {
+          CMS.pinLock.applyCloudMeta(safeRemoteBundle.pinLockMeta);
         }
-        if (typeof remoteBundle.termsNote === 'string' && !CMS.state.termsNote && remoteBundle.termsNote) {
-          CMS.state.termsNote = remoteBundle.termsNote;
-          CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), remoteBundle.termsNote);
+        if (typeof safeRemoteBundle.termsNote === 'string' && !CMS.state.termsNote && safeRemoteBundle.termsNote) {
+          CMS.state.termsNote = safeRemoteBundle.termsNote;
+          CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), safeRemoteBundle.termsNote);
         }
-        if (remoteBundle.quoteMeta && typeof remoteBundle.quoteMeta === 'object') {
-          CMS.state.quoteMeta = Object.assign({}, CMS.state.quoteMeta, remoteBundle.quoteMeta);
+        if (isPlainObject(safeRemoteBundle.quoteMeta)) {
+          CMS.state.quoteMeta = Object.assign({}, CMS.state.quoteMeta, safeMap(safeRemoteBundle.quoteMeta));
           CMS.saveGstCfg();
         }
       }
@@ -562,23 +629,25 @@
       });
   }
 
-  function pullData(expectedFirmId) {
+  function pullData(expectedFirmId, spreadsheetIdOverride) {
+    if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
-    var sid = CMS.state.driveMeta.spreadsheetId;
+    var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
     var encSid = encodeURIComponent(sid);
     return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2')
       .catch(function (err) {
-        // Self-heal missing tabs or narrow legacy Settings sheet (HTTP 400 / 404)
+        // Self-heal missing tabs while ALWAYS preserving Settings!A2:C2 (never drop partyPricing!)
         if (err && (err.status === 400 || err.status === 404 || err.code === 'SHEET_MISSING')) {
           return ensureRequiredTabs(sid).then(function () {
-            return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:B2');
+            return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values:batchGet?ranges=CashMemos!A2:I&ranges=Settings!A2:C2');
           });
         }
         throw err;
       })
       .then(function (res) {
+        if (isRestoreInProgress()) throw new Error('Drive sync aborted because a backup restore started.');
         if (fid !== CMS.state.activeFirmId) return false;
         if (!res || !Array.isArray(res.valueRanges)) return false;
         var rows = (res.valueRanges[0] && res.valueRanges[0].values) || [];
@@ -588,22 +657,34 @@
         var remoteBundle = null;
         var remotePartyPricing = null;
         if (setRows.length && setRows[0][0]) {
-          try { remoteProfile = JSON.parse(setRows[0][0]); } catch (e) {}
+          try { remoteProfile = JSON.parse(setRows[0][0]); } catch (e) { throw new Error('Corrupt remote ProfileJSON in Settings!A2.'); }
         }
         if (setRows.length && setRows[0][1]) {
-          try { remoteBundle = JSON.parse(setRows[0][1]); } catch (e) {}
+          try { remoteBundle = JSON.parse(setRows[0][1]); } catch (e) { throw new Error('Corrupt remote FirmBundleJSON in Settings!B2.'); }
         }
         if (setRows.length && setRows[0][2]) {
-          try { remotePartyPricing = JSON.parse(setRows[0][2]); } catch (e) {}
+          try { remotePartyPricing = JSON.parse(setRows[0][2]); } catch (e) { throw new Error('Corrupt remote PartyPricingJSON in Settings!C2.'); }
         }
-        if (remotePartyPricing && typeof remotePartyPricing === 'object' && !Array.isArray(remotePartyPricing)) {
+        if (remoteProfile != null && !isPlainObject(remoteProfile)) {
+          throw new Error('Malformed remote ProfileJSON in Settings!A2.');
+        }
+        if (remoteBundle != null && !isPlainObject(remoteBundle)) {
+          throw new Error('Malformed remote FirmBundleJSON in Settings!B2.');
+        }
+        if (remotePartyPricing != null && !isPlainObject(remotePartyPricing)) {
+          throw new Error('Malformed remote PartyPricingJSON in Settings!C2.');
+        }
+        if (remoteBundle && remoteBundle.partyPricing != null && !isPlainObject(remoteBundle.partyPricing)) {
+          throw new Error('Malformed remote partyPricing inside Settings!B2.');
+        }
+        if (remotePartyPricing) {
           remoteBundle = Object.assign({}, remoteBundle || {}, {
             partyPricing: Object.assign({}, (remoteBundle && remoteBundle.partyPricing) || {}, remotePartyPricing)
           });
         }
         // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
-        // preserve BOTH! Save local offline data as a separate Profile (adding "(1)" if same name),
-        // then cleanly restore the existing cloud Profile into the active slot.
+        // require explicit confirmation, clone ALL 33 firm modules into a separate offline Profile,
+        // and completely clear active business modules so ZERO offline data leaks into the cloud firm.
         if (!wasLinkedBeforeSync && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
           var lpCheck = CMS.state.profile || {};
           var localShop = String(lpCheck.shopName || '').trim();
@@ -614,23 +695,24 @@
           var remoteHasData = (rows && rows.length > 0) || remoteConfigured;
 
           if ((localHasBills || localConfigured) && remoteHasData) {
+            if (isRestoreInProgress()) throw new Error('Cannot clone firm while a backup restore is in progress.');
             var desiredLocalName = localConfigured ? localShop : 'Offline Profile';
             if (remoteConfigured && desiredLocalName.toLowerCase() === remoteShop.toLowerCase()) {
               desiredLocalName = desiredLocalName + ' (1)';
             }
+            var confirmMsg = 'Existing Google Drive data was found for "' + (remoteShop || 'Cloud Firm') + '".\n\n' +
+              'To keep both separate, your current offline firm (including inventory, FIFO & accounting) will be cloned as "' + desiredLocalName + '", and the cloud firm will be restored into this slot.\n\nProceed?';
+            if (typeof confirm !== 'function') {
+              throw new Error('Browser confirmation dialog is unavailable. Sync aborted to protect offline firm data.');
+            }
+            if (!confirm(confirmMsg)) {
+              throw new Error('Sync cancelled to keep offline firm data unchanged.');
+            }
             var savedOfflineMeta = CMS.firms.cloneActiveAsNewFirm(desiredLocalName);
-            CMS.state.memos = {};
-            CMS.state.deletedTombstones = {};
-            CMS.state.catalog = {};
-            CMS.state.parties = {};
-            CMS.state.profile = Object.assign({}, CMS.DEFAULT_PROFILE, {
-              trialStartedAt: lpCheck.trialStartedAt || '',
-              maxSeenClockMs: lpCheck.maxSeenClockMs || 0,
-              buyerDeviceId: lpCheck.buyerDeviceId || '',
-              licenseActivated: Boolean(lpCheck.licenseActivated),
-              activatedCode: lpCheck.activatedCode || ''
-            });
-            CMS.state.gstCfg = Object.assign({}, CMS.DEFAULT_GST);
+            if (!savedOfflineMeta || !savedOfflineMeta.firmId || !CMS.firms.clearActiveFirmBusinessModules) {
+              throw new Error('Offline firm isolation could not be guaranteed. Sync aborted.');
+            }
+            CMS.firms.clearActiveFirmBusinessModules(lpCheck);
             CMS.showToast('Old cloud profile restored! Offline data saved separately as "' + savedOfflineMeta.name + '"');
           }
         }
@@ -666,10 +748,11 @@
     return rows;
   }
 
-  function pushData(expectedFirmId) {
+  function pushData(expectedFirmId, spreadsheetIdOverride) {
+    if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
-    var sid = CMS.state.driveMeta.spreadsheetId;
+    var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
     var rows = buildValidatedRows(fid);
     var profilePayload = Object.assign({}, CMS.state.profile, { firmId: fid });
@@ -678,12 +761,42 @@
       return Promise.reject(new Error('Prepared sync payload failed validation.'));
     }
 
+    // Validate ALL cell sizes BEFORE writing CashMemos or Settings so partial/silent overwrites never happen
+    if (profileJson.length > 48000) {
+      return Promise.reject(new Error('Profile data exceeds Google Sheets 48KB cell limit. Local and cloud data preserved.'));
+    }
+    var ppJson = JSON.stringify(CMS.state.partyPricing || {});
+    if (ppJson.length > 48000) {
+      return Promise.reject(new Error('Party-wise pricing exceeds Google Sheets 48KB cell limit (' + ppJson.length + ' chars). Sync aborted to prevent data loss; use Encrypted Backup (.cmsenc).'));
+    }
+    var firmBundle = {
+      firmId: fid,
+      gstCfg: CMS.state.gstCfg || {},
+      designCfg: CMS.state.designCfg || {},
+      modeDesigns: CMS.state.modeDesigns || null,
+      catalog: CMS.state.catalog || {},
+      parties: CMS.state.parties || {},
+      deletedTombstones: CMS.state.deletedTombstones || {},
+      catalogTombstones: CMS.state.catalogTombstones || {},
+      partyTombstones: CMS.state.partyTombstones || {},
+      theme: CMS.state.theme || 'light',
+      termsNote: CMS.state.termsNote || '',
+      quoteMeta: CMS.state.quoteMeta || {},
+      pinLockMeta: (CMS.pinLock && CMS.pinLock.getCloudMeta) ? CMS.pinLock.getCloudMeta() : null,
+      updatedAt: new Date().toISOString()
+    };
+    var bundleJson = JSON.stringify(firmBundle);
+    if (bundleJson.length > 48000) {
+      return Promise.reject(new Error('Firm settings bundle exceeds Google Sheets 48KB cell limit (' + bundleJson.length + ' chars). Sync aborted; use Encrypted Backup (.cmsenc).'));
+    }
+
     var encSid = encodeURIComponent(sid);
     var prevCount = cloudRowCountByFirm[fid] || 0;
     return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/CashMemos!A1?valueInputOption=RAW', {
       method: 'PUT',
       body: JSON.stringify({ values: rows })
     }).then(function () {
+      if (isRestoreInProgress()) throw new Error('Drive sync aborted because a backup restore started.');
       if (prevCount > rows.length) {
         var clearRange = 'CashMemos!A' + (rows.length + 1) + ':I' + prevCount;
         return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/' + encodeURIComponent(clearRange) + ':clear', {
@@ -693,46 +806,27 @@
       }
       return true;
     }).then(function () {
-      var ppJson = JSON.stringify(CMS.state.partyPricing || {});
-      if (ppJson.length > 48000) ppJson = '{}';
-      var firmBundle = {
-        firmId: fid,
-        gstCfg: CMS.state.gstCfg || {},
-        designCfg: CMS.state.designCfg || {},
-        modeDesigns: CMS.state.modeDesigns || null,
-        catalog: CMS.state.catalog || {},
-        parties: CMS.state.parties || {},
-        catalogTombstones: CMS.state.catalogTombstones || {},
-        partyTombstones: CMS.state.partyTombstones || {},
-        theme: CMS.state.theme || 'light',
-        termsNote: CMS.state.termsNote || '',
-        quoteMeta: CMS.state.quoteMeta || {},
-        pinLockMeta: (CMS.pinLock && CMS.pinLock.getCloudMeta) ? CMS.pinLock.getCloudMeta() : null,
-        updatedAt: new Date().toISOString()
-      };
-      var bundleJson = JSON.stringify(firmBundle);
-      // Google Sheets caps a single cell at 50,000 characters; partyPricing has its own dedicated Settings!C2 cell
-      if (bundleJson.length > 48000) {
-        CMS.showToast('Firm settings bundle too large for Google Sheet cell (use JSON Backup).', 'error');
-        return Promise.resolve(false);
-      }
       return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
         method: 'PUT',
         body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON', 'PartyPricingJSON'], [profileJson, bundleJson, ppJson]] })
       }).catch(function (err) {
-        // Fallback for older 2-column Settings sheet layout if 3rd column write is rejected
+        // Fallback for older 2-column Settings sheet layout ONLY if combined payload fits safely <= 48KB
         if (err && err.status === 400) {
           var fallbackBundle = JSON.stringify(Object.assign({}, firmBundle, { partyPricing: CMS.state.partyPricing || {} }));
-          if (fallbackBundle.length <= 48000) {
-            return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
-              method: 'PUT',
-              body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, fallbackBundle]] })
-            });
+          if (fallbackBundle.length > 48000) {
+            throw new Error('Legacy 2-column Settings cell limit exceeded (' + fallbackBundle.length + ' chars). Sync aborted to prevent data loss.');
           }
+          return apiFetch('https://sheets.googleapis.com/v4/spreadsheets/' + encSid + '/values/Settings!A1?valueInputOption=RAW', {
+            method: 'PUT',
+            body: JSON.stringify({ values: [['ProfileJSON', 'FirmBundleJSON'], [profileJson, fallbackBundle]] })
+          });
         }
         throw err;
       });
-    }).then(function () {
+    }).then(function (settingsRes) {
+      if (settingsRes === false) {
+        throw new Error('Settings sheet write did not complete. Pending sync preserved.');
+      }
       cloudRowCountByFirm[fid] = rows.length;
       if (fid === CMS.state.activeFirmId) {
         CMS.state.driveMeta.lastSyncedAt = new Date().toISOString();
@@ -748,6 +842,9 @@
 
   var wasLinkedBeforeSync = false;
   function runSerializedSync(forceAccountPicker) {
+    if (isRestoreInProgress()) {
+      return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
+    }
     var syncFirmId = CMS.state.activeFirmId;
     if (syncInFlight) {
       if (!forceAccountPicker) queuedAutoSync = true;
@@ -757,17 +854,38 @@
     updateSyncBadge('busy');
     var promptMode = forceAccountPicker ? 'select_account' : '';
     var allowCache = !forceAccountPicker;
+    var pendingSheet = null;
     syncInFlight = requestToken(promptMode, allowCache, false)
       .then(findOrCreateSheet)
-      .then(function () { return pullData(syncFirmId); })
-      .then(function () { return pushData(syncFirmId); })
-      .then(function () {
+      .then(function (sheetInfo) {
+        pendingSheet = (sheetInfo && typeof sheetInfo === 'object') ? sheetInfo : { spreadsheetId: sheetInfo, spreadsheetName: getActiveSheetName() };
+        if (!pendingSheet.spreadsheetId) throw new Error('Failed to resolve Drive spreadsheet.');
+        return pullData(syncFirmId, pendingSheet.spreadsheetId);
+      })
+      .then(function (pulled) {
+        if (pulled !== true) {
+          throw new Error('Drive pull did not complete. Binding not updated.');
+        }
+        // Commit binding ONLY after pull validation, Option-3 confirmation/clone & merge succeed for this firm
+        if (syncFirmId === CMS.state.activeFirmId && pendingSheet && pendingSheet.spreadsheetId) {
+          CMS.state.driveMeta.spreadsheetId = pendingSheet.spreadsheetId;
+          if (pendingSheet.spreadsheetName) {
+            CMS.state.driveMeta.spreadsheetName = pendingSheet.spreadsheetName;
+          }
+          CMS.saveProfile();
+        }
+        return pushData(syncFirmId, pendingSheet.spreadsheetId);
+      })
+      .then(function (pushed) {
+        if (pushed !== true) {
+          throw new Error('Drive sync did not complete. Pending sync preserved.');
+        }
         if (syncFirmId === CMS.state.activeFirmId) {
           updateSyncBadge('idle');
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
-        if (CMS.license && CMS.license.refreshUI) CMS.license.refreshUI();
+          if (CMS.license && CMS.license.refreshUI) CMS.license.refreshUI();
         }
         return true;
       })
@@ -786,7 +904,7 @@
         syncInFlight = null;
         if (queuedAutoSync) {
           queuedAutoSync = false;
-          pushIfConnected();
+          if (!isRestoreInProgress()) pushIfConnected();
         }
       });
     return syncInFlight;
@@ -797,6 +915,10 @@
   }
 
   function pushIfConnected() {
+    if (isRestoreInProgress()) {
+      updateSyncBadge('idle');
+      return;
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       updateSyncBadge('idle');
       return;
@@ -845,21 +967,65 @@
     return requestToken('', false, false);
   }
 
-  function deleteSpreadsheetIfPossible() {
+  function deleteSpreadsheetIfPossible(opts) {
+    var o = opts || {};
+    // Require explicit strict boolean confirmation before moving any Drive spreadsheet to trash
+    if (!o || o.confirmed !== true) {
+      return Promise.resolve(false);
+    }
     var sid = CMS.state.driveMeta.spreadsheetId;
     var tok = accessToken || getCachedToken();
     if (!sid || !tok) return Promise.resolve(false);
     return fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sid), {
-      method: 'DELETE', headers: { Authorization: 'Bearer ' + tok }
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer ' + tok,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ trashed: true })
     }).then(function (r) { return r.ok || r.status === 404; }).catch(function () { return false; });
   }
 
   function onFirmSwitch() {
     accessToken = getCachedToken() || '';
     updateSyncBadge('idle');
+    if (CMS.driveSnapshot && CMS.driveSnapshot.refreshSnapshotStatusUI) {
+      CMS.driveSnapshot.refreshSnapshotStatusUI();
+    }
     if (CMS.driveAutoReconnect && CMS.driveAutoReconnect.onFirmSwitch) {
       CMS.driveAutoReconnect.onFirmSwitch();
     }
+  }
+
+  function ensureConnectedToken(opts) {
+    var o = opts || {};
+    var cached = getCachedToken();
+    if (cached && !o.forcePicker) {
+      accessToken = cached;
+      return Promise.resolve(true);
+    }
+    return requestToken(o.forcePicker ? 'select_account' : '', !o.forcePicker, Boolean(o.silentOnly))
+      .then(function () { return Boolean(accessToken); });
+  }
+
+  function hasConnectedToken() {
+    var cached = getCachedToken();
+    if (cached) { accessToken = cached; return true; }
+    return Boolean(accessToken);
+  }
+
+  function authorizedFetch(url, options) {
+    if (!hasConnectedToken()) {
+      return ensureConnectedToken({ silentOnly: true }).then(function (ok) {
+        if (!ok) {
+          var err = new Error('Google session expired. Tap Sync to reconnect.');
+          err.code = 'AUTH_EXPIRED';
+          throw err;
+        }
+        return apiFetch(url, options);
+      });
+    }
+    return apiFetch(url, options);
   }
 
   CMS.drive = {
@@ -869,11 +1035,16 @@
     silentReconnect: silentReconnect,
     getTokenInfo: getTokenInfo,
     requestAuthForPin: requestAuthForPin,
+    ensureConnectedToken: ensureConnectedToken,
+    hasConnectedToken: hasConnectedToken,
+    authorizedFetch: authorizedFetch,
     signOut: signOut,
     deleteSpreadsheetIfPossible: deleteSpreadsheetIfPossible,
     onFirmSwitch: onFirmSwitch,
     getActiveSheetName: getActiveSheetName,
     _mergeRemoteData: mergeRemoteData,
-    _buildValidatedRows: buildValidatedRows
+    _buildValidatedRows: buildValidatedRows,
+    _pushData: pushData,
+    _pullData: pullData
   };
 })();

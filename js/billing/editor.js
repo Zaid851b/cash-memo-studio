@@ -1472,7 +1472,12 @@
     if ($('discardBillBtn')) $('discardBillBtn').addEventListener('click', function () { discardDraft(); });
 
     // Bulk Paste
-    $('openBulkModalBtn').addEventListener('click', function () { $('bulkModal').hidden = false; $('bulkPasteInput').focus(); });
+    $('openBulkModalBtn').addEventListener('click', function () {
+      var wasHidden = Boolean($('bulkModal') && $('bulkModal').hidden);
+      $('bulkModal').hidden = false;
+      if (wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('bulkModal');
+      $('bulkPasteInput').focus();
+    });
     function parseBulk() {
       return $('bulkPasteInput').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (line) {
         var parts = line.replace(/[₹@]/g, ' ').replace(/\s+[xX*×]\s+/g, ' ').split(/[\t,|]+|\s+/).filter(Boolean);

@@ -10,6 +10,9 @@
   var swRegistration = null;
   var swUpdateReloadRequested = false;
   var swReloading = false;
+  var storagePersistRequested = false;
+  var handlingPopState = false;
+  var ignoringSyntheticPop = false;
   var pendingShortcutHash = '';
   var pinUnlockObserver = null;
   var SHORTCUT_HASHES = {
@@ -271,9 +274,11 @@
   // Single Unified Command Palette (Ctrl+K)
   function openCmdPalette() {
     if (CMS.pinLock && CMS.pinLock.isLocked()) return;
+    var wasHidden = Boolean($('cmdPaletteModal') && $('cmdPaletteModal').hidden);
     $('cmdPaletteModal').hidden = false;
     $('cmdSearchInput').value = '';
     renderCmdResults();
+    if (wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('cmdPaletteModal');
     setTimeout(function () { $('cmdSearchInput').focus(); }, 30);
   }
 
@@ -342,9 +347,88 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && CMS.editor) CMS.editor.flushSave();
   });
-  CMS.pushModalHistory = function () {
-    try { history.pushState({ cmsModal: true }, ''); } catch (e) {}
+  function requestPersistentStorageOnce() {
+    if (storagePersistRequested) return;
+    storagePersistRequested = true;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cms_storage_persist_asked_v1') === '1') return;
+    } catch (e) {}
+    if (typeof navigator === 'undefined' || !navigator.storage || typeof navigator.storage.persist !== 'function') return;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('cms_storage_persist_asked_v1', '1');
+    } catch (e) {}
+    var checkAlready = typeof navigator.storage.persisted === 'function'
+      ? navigator.storage.persisted().catch(function () { return false; })
+      : Promise.resolve(false);
+    checkAlready.then(function (already) {
+      if (already) return false;
+      return navigator.storage.persist();
+    }).catch(function () {});
+  }
+
+  function isOverlayVisible(id) {
+    var el = $(id);
+    return Boolean(el && !el.hidden);
+  }
+
+  function isLicenseModalDismissible() {
+    if (!isOverlayVisible('licenseModal')) return false;
+    var closeBtn = $('closeLicenseModalBtn');
+    return Boolean(closeBtn && !closeBtn.hidden);
+  }
+
+  function closeTopmostOverlay() {
+    if (CMS.pinLock && CMS.pinLock.isLocked()) return false;
+    if (isOverlayVisible('mobileNavDrawer')) {
+      var d = $('mobileNavDrawer');
+      var b = $('mobileNavBackdrop');
+      if (d) d.hidden = true;
+      if (b) b.hidden = true;
+      if (CMS.consumeModalHistory) CMS.consumeModalHistory('mobileNavDrawer');
+      return true;
+    }
+    if (isOverlayVisible('designerDrawer')) {
+      if (CMS.designer && CMS.designer.close) CMS.designer.close();
+      return true;
+    }
+    if (isOverlayVisible('cmdPaletteModal')) { CMS.closeModal('cmdPaletteModal'); return true; }
+    if (isOverlayVisible('bulkModal')) { CMS.closeModal('bulkModal'); return true; }
+    if (isOverlayVisible('genericModal')) { CMS.closeModal('genericModal'); return true; }
+    if (isLicenseModalDismissible()) { CMS.closeModal('licenseModal'); return true; }
+    return false;
+  }
+
+  CMS.pushModalHistory = function (layerName) {
+    try {
+      if (!window.history || typeof history.pushState !== 'function') return;
+      var tag = String(layerName || 'modal');
+      if (history.state && history.state.cmsModal && history.state.cmsOverlay === tag) return;
+      history.pushState({ cmsModal: true, cmsOverlay: tag }, '');
+    } catch (e) {}
   };
+
+  CMS.consumeModalHistory = function (layerName) {
+    try {
+      if (handlingPopState) return;
+      if (!window.history || typeof history.back !== 'function') return;
+      if (!history.state || !history.state.cmsModal) return;
+      if (layerName && history.state.cmsOverlay !== layerName) return;
+      ignoringSyntheticPop = true;
+      setTimeout(function () { ignoringSyntheticPop = false; }, 150);
+      history.back();
+    } catch (e) {
+      ignoringSyntheticPop = false;
+    }
+  };
+
+  var _origCloseModal = CMS.closeModal;
+  if (typeof _origCloseModal === 'function') {
+    CMS.closeModal = function (id) {
+      var wasOpen = isOverlayVisible(id);
+      _origCloseModal(id);
+      if (wasOpen && id) CMS.consumeModalHistory(id);
+    };
+  }
 
   document.addEventListener('DOMContentLoaded', function () {
     if (CMS.pinLock) CMS.pinLock.init();
@@ -377,7 +461,7 @@
       btn.addEventListener('click', function () { CMS.closeModal(btn.dataset.closeModal); });
     });
     ['bulkModal', 'genericModal', 'cmdPaletteModal'].forEach(function (id) {
-      $(id).addEventListener('click', function (e) { if (e.target === $(id)) $(id).hidden = true; });
+      $(id).addEventListener('click', function (e) { if (e.target === $(id)) CMS.closeModal(id); });
     });
     $('closeDesignerBtn').addEventListener('click', CMS.designer.close);
     $('designerBackdrop').addEventListener('click', CMS.designer.close);
@@ -394,15 +478,22 @@
         }
       }
       else if (e.key === 'Escape') {
-        ['bulkModal', 'genericModal', 'cmdPaletteModal'].forEach(CMS.closeModal);
-        CMS.designer.close();
+        closeTopmostOverlay();
       }
     });
 
-    // Android Back Button closes open modals/drawers cleanly
+    // Android Back Button closes exactly ONE topmost safe overlay (never bypasses PIN or expired license)
     window.addEventListener('popstate', function () {
-      ['bulkModal', 'genericModal', 'cmdPaletteModal'].forEach(CMS.closeModal);
-      CMS.designer.close();
+      if (ignoringSyntheticPop) {
+        ignoringSyntheticPop = false;
+        return;
+      }
+      handlingPopState = true;
+      try {
+        closeTopmostOverlay();
+      } finally {
+        handlingPopState = false;
+      }
     });
 
     // Mobile keyboard-aware bottom dock hiding
@@ -438,6 +529,10 @@
     if (CMS.driveAutoReconnect) CMS.driveAutoReconnect.init();
     applyProfileToUI();
     refreshDashboard();
+    if ($('settingsBuildVersion') && CMS.BUILD_VERSION) {
+      $('settingsBuildVersion').textContent = 'Build: ' + CMS.BUILD_VERSION;
+    }
+    setTimeout(requestPersistentStorageOnce, 1500);
     if (CMS.state.corruptedKeys && CMS.state.corruptedKeys.length) {
       CMS.showToast('Recovered from corrupted browser storage. Export a backup in Settings.', 'error');
     }

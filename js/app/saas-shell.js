@@ -30,16 +30,20 @@
   function closeMobileDrawer() {
     var d = $('mobileNavDrawer');
     var b = $('mobileNavBackdrop');
+    var wasOpen = Boolean(d && !d.hidden);
     if (d) d.hidden = true;
     if (b) b.hidden = true;
+    if (wasOpen && CMS.consumeModalHistory) CMS.consumeModalHistory('mobileNavDrawer');
   }
 
   function openMobileDrawer() {
     if (CMS.pinLock && CMS.pinLock.isLocked()) return;
     var d = $('mobileNavDrawer');
     var b = $('mobileNavBackdrop');
+    var wasHidden = Boolean(d && d.hidden);
     if (d) d.hidden = false;
     if (b) b.hidden = false;
+    if (wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('mobileNavDrawer');
   }
 
   function renderQuotations() {
