@@ -404,3 +404,80 @@ test('16. existing customer invoice UPI QR remains untouched in editor.js', () =
   const editor = fs.readFileSync(new URL('../../js/billing/editor.js', import.meta.url), 'utf8');
   assert.ok(editor.includes("upi://pay?"));
 });
+
+test('17. legacy migration issuance marks is_legacy_migration=1, logs legacy_imported, and keeps uniqueness', async () => {
+  const env = makeEnv();
+  const r = await issueOne(env, 'CMS-LEG234', 'LEGACY-2026-0001', { isLegacyMigration: true, customerLabel: 'Migrated buyer' });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.license.isLegacyMigration, true);
+
+  const row = env.DB.sqlite.prepare('SELECT is_legacy_migration FROM licenses WHERE id = ?').get(r.json.license.id);
+  assert.equal(row.is_legacy_migration, 1);
+
+  const audit = env.DB.sqlite.prepare('SELECT event_type, detail FROM license_audit_log WHERE license_id = ?').get(r.json.license.id);
+  assert.equal(audit.event_type, 'legacy_imported');
+  assert.ok(audit.detail.includes('legacy=1'));
+
+  // Duplicate ref still rejected even for legacy migration
+  const dup = await issueOne(env, 'CMS-LEG235', 'LEGACY-2026-0001', { isLegacyMigration: true });
+  assert.equal(dup.status, 409);
+
+  // Duplicate active Buyer ID still rejected
+  const dupBuyer = await issueOne(env, 'CMS-LEG234', 'LEGACY-2026-0002', { isLegacyMigration: true });
+  assert.equal(dupBuyer.status, 409);
+});
+
+test('18. admin rotate-recovery requires auth, invalidates old recovery code, and rejects revoked license', async () => {
+  const env = makeEnv();
+  const issued = await issueOne(env, 'CMS-ROT234', 'UTR700000001');
+  const id = issued.json.license.id;
+  const { licenseCode, recoveryCode: oldRec } = issued.json.oneTimeCredentials;
+
+  // Missing auth rejected
+  const noAuth = await req(env, `/api/v1/admin/licenses/${id}/rotate-recovery`, { method: 'POST', body: { reason: 'Lost' } });
+  assert.equal(noAuth.status, 401);
+
+  // Rotate recovery code
+  const rot = await req(env, `/api/v1/admin/licenses/${id}/rotate-recovery`, {
+    method: 'POST',
+    token: env.ADMIN_API_TOKEN,
+    body: { reason: 'Customer lost recovery code' }
+  });
+  assert.equal(rot.status, 200);
+  const newRec = rot.json.oneTimeRecoveryCode;
+  assert.match(newRec, /^REC-[A-Z0-9]{6}-[A-Z0-9]{6}$/);
+  assert.notEqual(newRec, oldRec);
+
+  // Old recovery code is rejected
+  const oldAttempt = await req(env, '/api/v1/licenses/restore', {
+    method: 'POST',
+    ip: '198.51.100.30',
+    body: { licenseCode, oldBuyerId: 'CMS-ROT234', newBuyerId: 'CMS-ROT235', recoveryCode: oldRec }
+  });
+  assert.equal(oldAttempt.status, 403);
+
+  // New recovery code works
+  const newAttempt = await req(env, '/api/v1/licenses/restore', {
+    method: 'POST',
+    ip: '198.51.100.31',
+    body: { licenseCode, oldBuyerId: 'CMS-ROT234', newBuyerId: 'CMS-ROT235', recoveryCode: newRec }
+  });
+  assert.equal(newAttempt.status, 200);
+
+  // Revoke and verify rotate-recovery fails with 409
+  const rev = await req(env, `/api/v1/admin/licenses/${id}/revoke`, { method: 'POST', token: env.ADMIN_API_TOKEN, body: { reason: 'Chargeback' } });
+  assert.equal(rev.status, 200);
+  const afterRev = await req(env, `/api/v1/admin/licenses/${id}/rotate-recovery`, {
+    method: 'POST',
+    token: env.ADMIN_API_TOKEN,
+    body: { reason: 'Should fail' }
+  });
+  assert.equal(afterRev.status, 409);
+
+  // Admin panel UI includes new controls without innerHTML
+  const adminHtml = fs.readFileSync(new URL('../admin/index.html', import.meta.url), 'utf8');
+  assert.ok(adminHtml.includes('isLegacyMigration'));
+  assert.ok(adminHtml.includes('searchBuyerId'));
+  assert.ok(adminHtml.includes('/rotate-recovery'));
+  assert.ok(!adminHtml.includes('innerHTML'));
+});

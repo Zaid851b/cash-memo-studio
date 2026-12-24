@@ -57,6 +57,10 @@
       <div><label for="amountInr">Amount (INR)</label><input id="amountInr" type="number" min="1" value="500"></div>
       <div><label for="customerLabel">Customer Note (optional)</label><input id="customerLabel" placeholder="Shop / City"></div>
     </div>
+    <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+      <input id="isLegacyMigration" type="checkbox" style="width:auto;">
+      <label for="isLegacyMigration" style="margin:0;font-size:12.5px;">Legacy PRO-* migration (no original UTR — use explicit ref like LEGACY-2026-0001)</label>
+    </div>
     <div style="margin-top:10px;"><button type="button" id="issueBtn">Issue License</button></div>
     <div id="issueErr" class="err"></div>
     <div id="oneTimeBox" class="secret-once" hidden></div>
@@ -64,6 +68,10 @@
 
   <div class="card">
     <h2>Issued Licenses</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <input id="searchBuyerId" placeholder="Filter by Buyer ID (CMS-XXXXXX)" style="max-width:260px;">
+      <button type="button" class="secondary" id="searchBtn">Search</button>
+    </div>
     <div style="overflow-x:auto;">
       <table>
         <thead>
@@ -143,7 +151,9 @@
   async function loadLicenses() {
     $('authMsg').textContent = '';
     try {
-      const data = await api('/api/v1/admin/licenses');
+      const q = ($('searchBuyerId') ? $('searchBuyerId').value.trim() : '');
+      const qs = q ? ('?buyerId=' + encodeURIComponent(q)) : '';
+      const data = await api('/api/v1/admin/licenses' + qs);
       const rows = data.licenses || [];
       if (!rows.length) {
         showMessageRow('No licenses found.');
@@ -163,6 +173,7 @@
         actions.appendChild(el('button', 'Audit', { type: 'button', className: 'secondary', 'data-aud': r.id }));
         if (r.status === 'active') {
           actions.appendChild(el('button', 'Migrate', { type: 'button', className: 'secondary', 'data-mig': r.id }));
+          actions.appendChild(el('button', 'Rotate Rec', { type: 'button', className: 'secondary', 'data-rot': r.id }));
           actions.appendChild(el('button', 'Revoke', { type: 'button', className: 'danger', 'data-rev': r.id }));
         }
         tr.appendChild(actions);
@@ -174,6 +185,7 @@
   }
 
   $('loadBtn').addEventListener('click', loadLicenses);
+  if ($('searchBtn')) $('searchBtn').addEventListener('click', loadLicenses);
   $('clearTokenBtn').addEventListener('click', () => {
     $('adminToken').value = '';
     clearEl($('oneTimeBox'));
@@ -196,7 +208,8 @@
           buyerId: $('buyerId').value,
           paymentRef: $('paymentRef').value,
           paymentAmountInr: Number($('amountInr').value),
-          customerLabel: $('customerLabel').value
+          customerLabel: $('customerLabel').value,
+          isLegacyMigration: Boolean($('isLegacyMigration') && $('isLegacyMigration').checked)
         })
       });
       const c = data.oneTimeCredentials;
@@ -220,7 +233,8 @@
     const aud = target.getAttribute('data-aud');
     const rev = target.getAttribute('data-rev');
     const mig = target.getAttribute('data-mig');
-    const id = aud || rev || mig;
+    const rot = target.getAttribute('data-rot');
+    const id = aud || rev || mig || rot;
     if (!id) return;
     if (!UUID_RE.test(id)) {
       $('authMsg').textContent = 'Invalid license identifier.';
@@ -245,6 +259,12 @@
         const newBuyerId = prompt('New Buyer ID (CMS-XXXXXX):');
         if (!newBuyerId) return;
         const out = await api('/api/v1/admin/licenses/' + id + '/migrate', { method: 'POST', body: JSON.stringify({ newBuyerId, reason: 'Owner migration' }) });
+        showOneTime('NEW ONE-TIME RECOVERY CODE — SHARE SAFELY', [['Recovery Code', out.oneTimeRecoveryCode]]);
+        await loadLicenses();
+      } else if (rot) {
+        const reason = prompt('Reason for recovery code rotation:', 'Customer lost recovery code');
+        if (!reason) return;
+        const out = await api('/api/v1/admin/licenses/' + id + '/rotate-recovery', { method: 'POST', body: JSON.stringify({ reason }) });
         showOneTime('NEW ONE-TIME RECOVERY CODE — SHARE SAFELY', [['Recovery Code', out.oneTimeRecoveryCode]]);
         await loadLicenses();
       }

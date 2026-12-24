@@ -1,0 +1,13 @@
+# Local Cloudflare Worker config & secrets (never commit real IDs or secrets)
+licensing-worker/wrangler.toml
+licensing-worker/.dev.vars
+.dev.vars
+.env
+.env.*
+*.pem
+*.jks
+*.keystore
+*.p12
+*.key
+.wrangler/
+node_modules/

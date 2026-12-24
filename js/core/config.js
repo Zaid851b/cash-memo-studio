@@ -12,5 +12,6 @@
    ========================================================================== */
 window.CMS_CONFIG = Object.assign({
   PIN_BACKEND_URL: 'https://cms-pin-lock.zdbastawala.workers.dev',
+  LICENSE_BACKEND_URL: '', // Set to deployed cms-licensing Worker URL when live; empty keeps CMSL verification fail-closed
   GOOGLE_CLIENT_ID: '' // Optional override for isolated staging; empty uses production default
 }, window.CMS_CONFIG || {});
