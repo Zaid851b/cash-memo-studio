@@ -450,15 +450,43 @@ table.gst-items-table tr.gst-item-row td {
   color: #0f172a;
   padding: 4.5px 6px;
   line-height: 1.28;
+  vertical-align: middle;
 }
 table.gst-items-table tr.gst-item-row:nth-child(even) td {
   background: #f8fafc;
+}
+table.gst-items-table tr.gst-summary-row td {
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+  background: #f8fafc;
+  padding: 4.5px 6px;
+  line-height: 1.28;
+  font-weight: 600;
+  vertical-align: middle;
 }
 table.gst-items-table tr.gst-filler-row td {
   border-bottom: 1px solid #f1f5f9;
   color: transparent;
   padding: 0 6px;
   height: 20px;
+}
+table.gst-items-table tr.gst-filler-row.gst-filler-spacer {
+  height: 100%;
+}
+table.gst-items-table tr.gst-filler-row.gst-filler-spacer td {
+  height: 0;
+  padding: 0 6px;
+  font-size: 0;
+  line-height: 0;
+  border-bottom: 0;
+  background-color: #ffffff;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 19px,
+    #f1f5f9 19px,
+    #f1f5f9 20px
+  );
 }
 table.gst-items-table tr.gst-total-bar td {
   border-top: 1.5px solid var(--memo-primary, #081b33);
@@ -925,8 +953,30 @@ table.gst-items-table tr.gst-total-bar td {
 /* Row Density & Border Weight Designer Variants */
 .gst-sheet-box.memo-density-compact table.gst-items-table td { padding: 3.5px 5px; }
 .gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-filler-row td { height: 15px; }
+.gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-filler-row.gst-filler-spacer td {
+  height: 0;
+  padding: 0 5px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 14px,
+    #f1f5f9 14px,
+    #f1f5f9 15px
+  );
+}
 .gst-sheet-box.memo-density-spacious table.gst-items-table td { padding: 8px 7px; }
 .gst-sheet-box.memo-density-spacious table.gst-items-table tr.gst-filler-row td { height: 26px; }
+.gst-sheet-box.memo-density-spacious table.gst-items-table tr.gst-filler-row.gst-filler-spacer td {
+  height: 0;
+  padding: 0 7px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 25px,
+    #f1f5f9 25px,
+    #f1f5f9 26px
+  );
+}
 .invoice-sheet.memo-density-compact .items tbody td { height: 32px; padding: 2px 8px; }
 .invoice-sheet.memo-density-spacious .items tbody td { height: 43px; padding: 6px 10px; }
 
@@ -1036,7 +1086,11 @@ table.gst-items-table tr.gst-total-bar td {
   .gst-sheet-box .gst-table-wrap { margin-top: 10px !important; }
   .gst-sheet-box table.gst-items-table { font-size: 10.5px !important; }
   .gst-sheet-box table.gst-items-table th { font-size: 9.6px !important; padding: 8px 7px !important; }
-  .gst-sheet-box table.gst-items-table tr.gst-item-row td { padding: 6px 7px !important; line-height: 1.34 !important; }
+  .gst-sheet-box table.gst-items-table tr.gst-item-row td { padding: 5px 7px !important; line-height: 1.3 !important; }
+  .gst-sheet-box.memo-density-compact table.gst-items-table tr.gst-item-row td { padding: 3.5px 5px !important; }
+  .gst-sheet-box.memo-density-spacious table.gst-items-table tr.gst-item-row td { padding: 8px 7px !important; }
+  .gst-sheet-box table.gst-items-table tr.gst-summary-row td { padding: 5px 7px !important; line-height: 1.3 !important; }
+  .gst-sheet-box table.gst-items-table tr.gst-filler-row.gst-filler-spacer td { height: 0 !important; padding: 0 6px !important; }
   .gst-sheet-box .gst-sub-block { padding: 8px 11px !important; font-size: 9.9px !important; line-height: 1.42 !important; }
   .gst-sheet-box .gst-tax-row { padding: 5.5px 11px !important; font-size: 10.3px !important; }
   .gst-sheet-box .gst-bill-final-row { padding: 9.5px 12px !important; font-size: 13px !important; }
