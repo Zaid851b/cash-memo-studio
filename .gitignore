@@ -1,6 +1,8 @@
 # Local Cloudflare Worker config & secrets (never commit real IDs or secrets)
 licensing-worker/wrangler.toml
 licensing-worker/.dev.vars
+licensing-admin/wrangler.toml
+licensing-admin/.dev.vars
 .dev.vars
 .env
 .env.*
