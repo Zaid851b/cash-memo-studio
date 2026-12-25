@@ -423,3 +423,68 @@ test('P7D-4. mergeRemoteData restores cloud profile even when remote firmId diff
   assert.equal(CMS.state.profile.upiId, 'bastawala@kotakbank');
   assert.equal(CMS.state.profile.setupDone, true);
 });
+
+test('P7D-5. findOrCreateSheet discovers existing firm sheet by suffix when offline shopName differs', async () => {
+  let createdNew = false;
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('userinfo')) return { ok: true, status: 200, json: async () => ({ email: 'owner@example.com' }) };
+      if (u.includes('drive/v3/files') && u.includes('Cash_Memo_Studio_Firm_sc_ult_01')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [] }) };
+      }
+      if (u.includes('drive/v3/files') && u.includes('Cash_Memo_Studio_')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            files: [{ id: 'sheet-bastawala-123', name: 'Cash_Memo_Studio_Firm_Bastawala_Bearing_Stores_ult_01' }]
+          })
+        };
+      }
+      if (u.includes('values:batchGet')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ firmId: 'firm_default_01', shopName: 'Bastawala Bearing Stores', setupDone: true, updatedAt: '2026-12-25T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      if (u.includes('values/CashMemos') || u.includes('values/Settings')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+      }
+      if (u.endsWith('/spreadsheets')) createdNew = true;
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-123', expires_in: 3600 }) })
+      }
+    }
+  };
+  ctx.confirm = () => true;
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.profile = { shopName: 'sc', setupDone: true, updatedAt: '2026-12-25T11:00:00.000Z' };
+  CMS.state.driveMeta = { spreadsheetId: '' };
+  CMS.state.memos = {};
+  CMS.firms = Object.assign(CMS.firms || {}, {
+    cloneActiveAsNewFirm: () => ({ firmId: 'firm_offline_1', name: 'sc' }),
+    clearActiveFirmBusinessModules: () => {
+      CMS.state.profile = { shopName: 'YOUR SHOP NAME', setupDone: false, updatedAt: '' };
+      CMS.state.memos = {};
+    },
+    getById: () => null,
+    updateFirmMeta: () => {}
+  });
+
+  await CMS.drive.connectAndSync(false);
+  assert.equal(createdNew, false);
+  assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-bastawala-123');
+  assert.equal(CMS.state.profile.shopName, 'Bastawala Bearing Stores');
+});

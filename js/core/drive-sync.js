@@ -360,17 +360,34 @@
       if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
-          return { spreadsheetId: d.files[0].id, spreadsheetName: sheetTitle };
+          return { spreadsheetId: d.files[0].id, spreadsheetName: d.files[0].name || sheetTitle };
         }
-        return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
-          method: 'POST',
-          body: JSON.stringify({
-            properties: { title: sheetTitle },
-            sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
-          })
-        }).then(function (c) {
-          if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-          return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
+        // Fallback discovery: match any existing Cash_Memo_Studio_Firm_* sheet for this firm suffix (e.g. _ult_01)
+        // so renaming a firm offline (e.g. "sc" vs "Bastawala Bearing Stores") still finds the cloud sheet.
+        var fidSuffix = String((CMS.state && CMS.state.activeFirmId) || '').slice(-6);
+        var broadQ = encodeURIComponent("name contains 'Cash_Memo_Studio_' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+        return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + broadQ + '&orderBy=modifiedTime%20desc&fields=files(id,name)').then(function (bd) {
+          var files = (bd && bd.files) || [];
+          var suffixMatch = fidSuffix
+            ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
+            : null;
+          var legacyMatch = (!suffixMatch && CMS.state && CMS.state.activeFirmId === 'firm_default_01')
+            ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })
+            : null;
+          var found = suffixMatch || legacyMatch;
+          if (found && found.id) {
+            return { spreadsheetId: found.id, spreadsheetName: found.name || sheetTitle };
+          }
+          return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+            method: 'POST',
+            body: JSON.stringify({
+              properties: { title: sheetTitle },
+              sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
+            })
+          }).then(function (c) {
+            if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
+            return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
+          });
         });
       });
     });
@@ -1066,6 +1083,14 @@
       });
     }
     return apiFetch(url, options);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('online', function () {
+      if (CMS.state && CMS.state.pendingSync) {
+        pushIfConnected();
+      }
+    });
   }
 
   CMS.drive = {
