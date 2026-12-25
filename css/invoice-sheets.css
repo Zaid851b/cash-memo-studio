@@ -1137,3 +1137,73 @@ table.gst-items-table tr.gst-total-bar td {
   max-width: 160px;
   object-fit: contain;
 }
+
+/* Extended Pro Designer Styles (v38.2.23) */
+.invoice-sheet.memo-paper-ivory { background: #fffdf7 !important; }
+.invoice-sheet.memo-paper-cool-tint { background: #f8fafc !important; }
+.invoice-sheet.memo-paper-cream-ledger { background: #fefce8 !important; }
+
+.invoice-sheet.memo-frame-double {
+  border: 3px double var(--memo-primary, #081b33) !important;
+}
+.invoice-sheet.memo-frame-accent-top {
+  border-top: 6px solid var(--memo-accent, #c59b27) !important;
+}
+.invoice-sheet.memo-frame-bordered {
+  border: 2px solid var(--memo-primary, #081b33) !important;
+}
+
+.invoice-sheet.memo-font-clean-geometric {
+  font-family: 'Plus Jakarta Sans', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+}
+.invoice-sheet.memo-font-condensed-pro {
+  font-family: 'Roboto Condensed', 'Arial Narrow', 'Inter', sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.invoice-sheet.memo-header-nocaps .shop-title,
+.invoice-sheet.memo-header-nocaps .gst-seller-name {
+  text-transform: none !important;
+}
+
+.invoice-sheet.memo-style-split-accent .memo-header,
+.invoice-sheet.memo-style-split-accent .gst-header-bar {
+  border-left: 6px solid var(--memo-accent, #c59b27);
+  padding-left: 12px;
+  background: var(--memo-info-bg-1, rgba(8, 27, 51, 0.032));
+}
+
+.invoice-sheet.memo-style-dual-tone .memo-header,
+.invoice-sheet.memo-style-dual-tone .gst-header-bar {
+  background: linear-gradient(135deg, var(--memo-primary, #081b33) 0%, var(--memo-secondary, #102c52) 100%);
+  color: #ffffff;
+  padding: 14px 16px;
+  border-bottom: 3px solid var(--memo-accent, #c59b27);
+  border-radius: 6px 6px 0 0;
+}
+.invoice-sheet.memo-style-dual-tone .memo-header *,
+.invoice-sheet.memo-style-dual-tone .gst-header-bar * {
+  color: #ffffff !important;
+}
+
+.invoice-sheet.memo-tbl-bordered-accent table th {
+  background: var(--memo-primary, #081b33) !important;
+  color: #ffffff !important;
+  border-bottom: 2px solid var(--memo-accent, #c59b27) !important;
+}
+.invoice-sheet.memo-tbl-bordered-accent table td {
+  border: 1px solid var(--memo-accent-border, rgba(197, 155, 39, 0.45)) !important;
+}
+
+.invoice-sheet.memo-total-outline-accent .total-bar,
+.invoice-sheet.memo-total-outline-accent .gst-bill-final-row {
+  background: var(--memo-accent-soft, rgba(197, 155, 39, 0.13)) !important;
+  color: var(--memo-primary, #081b33) !important;
+  border: 2px solid var(--memo-accent, #c59b27) !important;
+}
+
+.invoice-sheet.hide-memo-stamp .memo-stamp,
+.invoice-sheet.hide-memo-stamp .status-stamp {
+  display: none !important;
+}
+
