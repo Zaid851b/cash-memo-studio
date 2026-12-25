@@ -34,7 +34,7 @@ jobs:
       - name: Validate required base staging secrets (fail-closed, names only)
         shell: bash
         env:
-          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CF_TOKEN: ${{ (secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN) != '' }}
           HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
           HAS_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN != '' }}
           HAS_LIC_SECRET: ${{ secrets.LICENSE_SECRET_CURRENT != '' }}
@@ -44,7 +44,7 @@ jobs:
           set +x
           set -euo pipefail
           missing=()
-          [ "$HAS_CF_TOKEN" = "true" ] || missing+=("CLOUDFLARE_API_TOKEN")
+          [ "$HAS_CF_TOKEN" = "true" ] || missing+=("CLOUDFLARE_STAGING_API_TOKEN (or CLOUDFLARE_API_TOKEN)")
           [ "$HAS_CF_ACCOUNT" = "true" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
           [ "$HAS_ADMIN_TOKEN" = "true" ] || missing+=("ADMIN_API_TOKEN")
           [ "$HAS_LIC_SECRET" = "true" ] || missing+=("LICENSE_SECRET_CURRENT")
@@ -67,7 +67,7 @@ jobs:
         id: d1
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRESET_DB_ID: ${{ secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID }}
         run: |
@@ -115,7 +115,7 @@ jobs:
         id: access
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRESET_DOMAIN: ${{ secrets.CF_ACCESS_TEAM_DOMAIN || vars.CF_ACCESS_TEAM_DOMAIN }}
           PRESET_AUD: ${{ secrets.CF_ACCESS_AUD || vars.CF_ACCESS_AUD }}
@@ -253,7 +253,7 @@ jobs:
       - name: Apply D1 migrations to cms-licensing-db-staging
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
@@ -266,7 +266,7 @@ jobs:
         id: deploy_worker
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           LICENSE_SECRET_CURRENT: ${{ secrets.LICENSE_SECRET_CURRENT }}
@@ -294,7 +294,7 @@ jobs:
         if: steps.access.outputs.access_ready == 'true'
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           WORKER_URL: ${{ steps.deploy_worker.outputs.worker_url }}
