@@ -276,10 +276,6 @@ jobs:
           set +x
           set -euo pipefail
           CFG="${{ steps.cfg.outputs.worker_cfg }}"
-          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
-          printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
-          printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
-
           DEPLOY_OUT="$(wrangler deploy --config "$CFG")"
           echo "$DEPLOY_OUT" | grep -E 'Deployed|Version ID|https://' || true
           WORKER_URL="$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
@@ -287,6 +283,10 @@ jobs:
             echo "::error::Could not parse cms-licensing-staging URL from wrangler deploy output."
             exit 1
           fi
+
+          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
+          printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
+          printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
 
       - name: Deploy cms-licensing-admin-staging Worker and secret
@@ -313,7 +313,6 @@ jobs:
             fs.writeFileSync(p, txt, { mode: 0o600 });
           ' "$CFG"
 
-          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
           DEPLOY_OUT="$(wrangler deploy --config "$CFG")"
           echo "$DEPLOY_OUT" | grep -E 'Deployed|Version ID|https://' || true
           ADMIN_URL="$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
@@ -321,6 +320,7 @@ jobs:
             echo "::error::Could not parse cms-licensing-admin-staging URL from wrangler deploy output."
             exit 1
           fi
+          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
           echo "admin_url=$ADMIN_URL" >> "$GITHUB_OUTPUT"
 
       - name: Run live staging E2E verification (no secrets logged)
