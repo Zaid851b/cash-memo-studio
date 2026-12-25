@@ -516,3 +516,23 @@ test('P7D-6. newer remote gstCfg, modeBranding, termsNote, and quoteMeta overwri
   assert.equal(CMS.state.termsNote, 'New Delivery Terms');
   assert.equal(CMS.state.quoteMeta.validityDays, '30 Days');
 });
+
+test('P7D-7. all extended Designer layout/style classes exist in invoice-sheets.css', () => {
+  const css = fs.readFileSync(new URL('../../css/invoice-sheets.css', import.meta.url), 'utf8');
+  const designerJs = fs.readFileSync(new URL('../../js/billing/designer.js', import.meta.url), 'utf8');
+  const requiredClasses = [
+    'memo-paper-ivory', 'memo-paper-cool-tint', 'memo-paper-cream-ledger',
+    'memo-frame-double', 'memo-frame-accent-top', 'memo-frame-bordered',
+    'memo-pad-tight', 'memo-pad-wide',
+    'memo-hdr-compact', 'memo-hdr-spacious',
+    'memo-style-split-accent', 'memo-style-dual-tone',
+    'memo-hdiv-accent', 'memo-hdiv-primary', 'memo-hdiv-none',
+    'memo-badge-square', 'memo-badge-pill', 'memo-badge-outline',
+    'memo-th-title', 'memo-tbl-bordered-accent', 'memo-total-outline-accent',
+    'memo-sig-dashed', 'memo-sig-none', 'hide-memo-stamp'
+  ];
+  for (const cls of requiredClasses) {
+    assert.ok(designerJs.includes(cls), `designer.js missing class ${cls}`);
+    assert.ok(css.includes('.' + cls), `invoice-sheets.css missing rule for .${cls}`);
+  }
+});
