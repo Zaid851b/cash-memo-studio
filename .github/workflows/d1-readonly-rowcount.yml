@@ -2,6 +2,22 @@ name: Read-Only D1 Row Count Comparison
 
 on:
   workflow_dispatch:
+    inputs:
+      expected_licenses:
+        description: 'Optional expected licenses row count (from verified backup)'
+        required: false
+        default: ''
+        type: string
+      expected_license_audit_log:
+        description: 'Optional expected license_audit_log row count (from verified backup)'
+        required: false
+        default: ''
+        type: string
+      expected_rate_limits:
+        description: 'Optional expected rate_limits row count (from verified backup)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -120,12 +136,34 @@ jobs:
           export TABLE=rate_limits
           TABLE_RATE_LIMITS=$(query_count "rate_limits")
 
+          EXP_LICENSES="${{ inputs.expected_licenses }}"
+          EXP_AUDIT="${{ inputs.expected_license_audit_log }}"
+          EXP_RATE="${{ inputs.expected_rate_limits }}"
+
+          format_row() {
+            local table="$1"
+            local live="$2"
+            local expected="$3"
+            if [ -z "$expected" ]; then
+              printf "%-24s | %-10s | %-10s | %s\n" "$table" "N/A" "$live" "REPORTED"
+            elif [ "$live" = "$expected" ]; then
+              printf "%-24s | %-10s | %-10s | %s\n" "$table" "$expected" "$live" "MATCH"
+            else
+              printf "%-24s | %-10s | %-10s | %s\n" "$table" "$expected" "$live" "MISMATCH"
+              return 1
+            fi
+          }
+
           echo "=== Read-Only Row Count Comparison ==="
-          echo "Table                    | Backup | Production | Result"
-          echo "-------------------------|--------|------------|--------"
-          echo "licenses                 | 0      | $(echo "$TABLE_LICENSES" | cut -d= -f2)    | $(if [ "$(echo "$TABLE_LICENSES" | cut -d= -f2)" = "0" ]; then echo "MATCH"; else echo "MISMATCH"; fi)"
-          echo "license_audit_log        | 0      | $(echo "$TABLE_LICENSE_AUDIT_LOG" | cut -d= -f2)   | $(if [ "$(echo "$TABLE_LICENSE_AUDIT_LOG" | cut -d= -f2)" = "0" ]; then echo "MATCH"; else echo "MISMATCH"; fi)"
-          echo "rate_limits              | 4      | $(echo "$TABLE_RATE_LIMITS" | cut -d= -f2)   | $(if [ "$(echo "$TABLE_RATE_LIMITS" | cut -d= -f2)" = "4" ]; then echo "MATCH"; else echo "MISMATCH"; fi)"
-          echo "=========================|========|============|========"
-          echo "Note: A zero-row match is a valid match; both databases may contain zero rows."
+          echo "Table                    | Expected   | Production | Result"
+          echo "-------------------------|------------|------------|---------"
+          mismatch=0
+          format_row "licenses" "$(echo "$TABLE_LICENSES" | cut -d= -f2)" "$EXP_LICENSES" || mismatch=1
+          format_row "license_audit_log" "$(echo "$TABLE_LICENSE_AUDIT_LOG" | cut -d= -f2)" "$EXP_AUDIT" || mismatch=1
+          format_row "rate_limits" "$(echo "$TABLE_RATE_LIMITS" | cut -d= -f2)" "$EXP_RATE" || mismatch=1
+          echo "=========================|============|============|========="
           echo "All queries executed read-only via Cloudflare REST API; no data was modified."
+          if [ "$mismatch" -ne 0 ]; then
+            echo "::error::Row count mismatch detected against supplied expected counts."
+            exit 1
+          fi
