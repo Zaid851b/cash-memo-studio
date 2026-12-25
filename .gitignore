@@ -1,0 +1,5 @@
+# Local Cloudflare Wrangler caches and untracked environment configs
+.wrangler/
+**/.wrangler/
+licensing-worker/wrangler.toml
+licensing-admin/wrangler.toml
