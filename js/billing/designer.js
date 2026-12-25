@@ -99,6 +99,12 @@
         'memo-border-subtle', 'memo-border-medium', 'memo-border-bold',
         'memo-paper-white', 'memo-paper-ivory', 'memo-paper-cool-tint', 'memo-paper-cream-ledger',
         'memo-frame-clean', 'memo-frame-double', 'memo-frame-accent-top', 'memo-frame-bordered',
+        'memo-pad-tight', 'memo-pad-normal', 'memo-pad-wide',
+        'memo-hdr-compact', 'memo-hdr-normal', 'memo-hdr-spacious',
+        'memo-hdiv-default', 'memo-hdiv-accent', 'memo-hdiv-primary', 'memo-hdiv-none',
+        'memo-badge-default', 'memo-badge-square', 'memo-badge-pill', 'memo-badge-outline',
+        'memo-th-upper', 'memo-th-title',
+        'memo-sig-solid', 'memo-sig-dashed', 'memo-sig-none',
         'memo-header-nocaps', 'hide-memo-qr', 'hide-memo-sig', 'hide-memo-sub', 'hide-memo-stamp'
       );
       sh.classList.add(
@@ -111,7 +117,13 @@
         'memo-density-' + (cfg.rowDensity || 'normal'),
         'memo-border-' + (cfg.borderStyle || 'subtle'),
         'memo-paper-' + (cfg.paperBg || 'white'),
-        'memo-frame-' + (cfg.pageFrame || 'clean')
+        'memo-frame-' + (cfg.pageFrame || 'clean'),
+        'memo-pad-' + (cfg.pagePadding || 'normal'),
+        'memo-hdr-' + (cfg.headerSize || 'normal'),
+        'memo-hdiv-' + (cfg.headerDivider || 'default'),
+        'memo-badge-' + (cfg.badgeStyle || 'default'),
+        'memo-th-' + (cfg.tableHeaderCase || 'upper'),
+        'memo-sig-' + (cfg.sigLineStyle || 'solid')
       );
       if (cfg.headerCaps === false) sh.classList.add('memo-header-nocaps');
       if (!cfg.showQr) sh.classList.add('hide-memo-qr');
@@ -220,6 +232,11 @@
           '<div class="field"><label>Alignment</label><select id="desHeaderAlign">' +
             '<option value="center">Centered</option><option value="left">Left Split</option></select></div>' +
         '</div>' +
+        '<div class="grid-3" style="margin-bottom:10px">' +
+          '<div class="field"><label>Header Height</label><select id="desHeaderSize"><option value="compact">Compact</option><option value="normal">Normal</option><option value="spacious">Spacious</option></select></div>' +
+          '<div class="field"><label>Header Divider</label><select id="desHeaderDivider"><option value="default">Default</option><option value="accent">Accent Line</option><option value="primary">Primary Line</option><option value="none">No Line</option></select></div>' +
+          '<div class="field"><label>Title Badge</label><select id="desBadgeStyle"><option value="default">Default</option><option value="pill">Pill</option><option value="square">Square</option><option value="outline">Outline</option></select></div>' +
+        '</div>' +
         gstTitleField +
       '</div>' +
       '<div class="des-section" style="border-bottom:0;margin-bottom:6px">' +
@@ -236,8 +253,14 @@
           '<div class="field"><label>Paper Tint</label><select id="desPaperBg"><option value="white">Pure White</option><option value="ivory">Warm Ivory</option><option value="cool-tint">Cool Ice</option><option value="cream-ledger">Classic Ledger</option></select></div>' +
           '<div class="field"><label>Page Frame</label><select id="desPageFrame"><option value="clean">Clean Card</option><option value="double">Double Classic Frame</option><option value="accent-top">Top Accent Bar</option><option value="bordered">Full Crisp Border</option></select></div>' +
         '</div>' +
-        '<div class="field"><label>Badge &amp; Card Corners</label><select id="desCorner">' +
-          '<option value="sharp">Sharp (2px)</option><option value="soft">Soft (8px)</option><option value="pill">Pill / Rounded</option></select></div>' +
+        '<div class="grid-2" style="margin-bottom:10px">' +
+          '<div class="field"><label>Page Margins</label><select id="desPagePadding"><option value="tight">Tight</option><option value="normal">Normal</option><option value="wide">Wide</option></select></div>' +
+          '<div class="field"><label>Table Header Case</label><select id="desThCase"><option value="upper">UPPERCASE</option><option value="title">Title Case</option></select></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label>Badge &amp; Card Corners</label><select id="desCorner"><option value="sharp">Sharp (2px)</option><option value="soft">Soft (8px)</option><option value="pill">Pill / Rounded</option></select></div>' +
+          '<div class="field"><label>Signature Line</label><select id="desSigLine"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="none">Hidden</option></select></div>' +
+        '</div>' +
       '</div>';
 
     var gstSectionsBlock = designerMode === 'gst'
@@ -317,9 +340,21 @@
       $('desBorder').value = cfg.borderStyle || 'subtle';
       if ($('desPaperBg')) $('desPaperBg').value = cfg.paperBg || 'white';
       if ($('desPageFrame')) $('desPageFrame').value = cfg.pageFrame || 'clean';
+      if ($('desHeaderSize')) $('desHeaderSize').value = cfg.headerSize || 'normal';
+      if ($('desHeaderDivider')) $('desHeaderDivider').value = cfg.headerDivider || 'default';
+      if ($('desBadgeStyle')) $('desBadgeStyle').value = cfg.badgeStyle || 'default';
+      if ($('desPagePadding')) $('desPagePadding').value = cfg.pagePadding || 'normal';
+      if ($('desThCase')) $('desThCase').value = cfg.tableHeaderCase || 'upper';
+      if ($('desSigLine')) $('desSigLine').value = cfg.sigLineStyle || 'solid';
       $('desCorner').value = cfg.cornerStyle || 'soft';
       $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desHeaderSize')) $('desHeaderSize').addEventListener('change', function (e) { cfg.headerSize = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desHeaderDivider')) $('desHeaderDivider').addEventListener('change', function (e) { cfg.headerDivider = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desBadgeStyle')) $('desBadgeStyle').addEventListener('change', function (e) { cfg.badgeStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desPagePadding')) $('desPagePadding').addEventListener('change', function (e) { cfg.pagePadding = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desThCase')) $('desThCase').addEventListener('change', function (e) { cfg.tableHeaderCase = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desSigLine')) $('desSigLine').addEventListener('change', function (e) { cfg.sigLineStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       if ($('desGstTitle')) {
         $('desGstTitle').addEventListener('input', function (e) { cfg.gstTitleText = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
       }
