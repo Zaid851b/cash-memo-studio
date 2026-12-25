@@ -97,16 +97,17 @@ function createMockApp({ licenseBackendUrl = '', fetchImpl = null } = {}) {
   return { ctx, CMS: ctx.CMS, localStorage, storage, consoleLogs };
 }
 
-test('P7B-1. legacy PRO-* codes stay valid while CMSL-* is NEVER validated locally', () => {
+test('P7B-1. client-side licensing secrets are removed and neither PRO-* nor CMSL-* is validated locally', () => {
   const { CMS } = createMockApp();
   CMS.state.profile = {
     buyerDeviceId: 'CMS-ABC234',
     trialStartedAt: new Date().toISOString(),
     maxSeenClockMs: Date.now()
   };
-  const legacyCode = CMS.license.expectedBuyerCode('CMS-ABC234');
-  assert.match(legacyCode, /^PRO-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-  assert.equal(CMS.license.isValidCode(legacyCode), true);
+  assert.equal(typeof CMS.license.expectedBuyerCode, 'undefined');
+  assert.ok(!LICENSE_JS.includes('_SEC_PEP'));
+  assert.ok(!LICENSE_JS.includes('_MASTER_DIGESTS'));
+  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
 
   const serverCode = 'CMSL-ABCD-EFGH-1234-5678';
   assert.equal(CMS.license.isServerCodeFormat(serverCode), true);
@@ -170,9 +171,8 @@ test('P7B-4. evaluate() distinguishes legacy, server, revoked, unverified, trial
   CMS.state.profile = { trialStartedAt: new Date(Date.now() - 8 * 86400000).toISOString(), maxSeenClockMs: Date.now(), buyerDeviceId: 'CMS-ABC234', licenseActivated: false };
   assert.equal(CMS.license.evaluate().status, 'expired');
 
-  // Legacy active
-  const leg = CMS.license.expectedBuyerCode('CMS-ABC234');
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: leg, licenseType: 'legacy', licenseStatus: 'active' };
+  // Legacy active (already-activated profile preserved without client-side secrets)
+  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'PRO-ABCD-EFGH', licenseType: 'legacy', licenseStatus: 'active' };
   const legInfo = CMS.license.evaluate();
   assert.equal(legInfo.status, 'activated');
   assert.equal(legInfo.licenseType, 'legacy');
@@ -391,11 +391,10 @@ test('P7D-2. index.html accepts CMSL placeholders and config.js points only to a
   assert.ok(!CONFIG_JS.includes('http://'));
 });
 
-test('P7D-3. license.js never validates fake CMSL codes or Master Code bypasses wrongly', () => {
+test('P7D-3. license.js never validates fake CMSL codes, PRO codes, or Master Code bypasses locally', () => {
   const { CMS } = createMockApp();
   CMS.state.profile = { buyerDeviceId: 'CMS-TST123', trialStartedAt: new Date().toISOString(), maxSeenClockMs: Date.now() };
   assert.equal(CMS.license.isValidCode('CMSL-0000-0000-0000-0000'), false);
   assert.equal(CMS.license.isValidCode('PRO-0000-0000'), false);
-  // Valid buyer-bound legacy PRO code still passes during transition
-  assert.equal(CMS.license.isValidCode(CMS.license.expectedBuyerCode('CMS-TST123')), true);
+  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
 });
