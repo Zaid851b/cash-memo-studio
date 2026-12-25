@@ -1,0 +1,21 @@
+# Isolated STAGING Cloudflare Worker template for Cash Memo Studio Private Admin Dashboard (BFF)
+# Copy to licensing-admin/wrangler.staging.toml locally (ignored by .gitignore).
+# NEVER reuse production Access AUDs, team domains, or secrets here.
+
+name = "cms-licensing-admin-staging"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+CF_ACCESS_TEAM_DOMAIN = "REPLACE_WITH_STAGING_TEAM_DOMAIN"
+CF_ACCESS_AUD = "REPLACE_WITH_STAGING_ACCESS_AUD"
+OWNER_EMAIL_ALLOWLIST = "REPLACE_WITH_STAGING_OWNER_EMAIL"
+LICENSING_API_URL = "https://REPLACE_WITH_STAGING_LICENSING_WORKER_SUBDOMAIN.workers.dev"
+
+[[services]]
+binding = "LICENSING_SERVICE"
+service = "cms-licensing-staging"
+
+# REQUIRED STAGING SECRET (set via `wrangler secret put --config wrangler.staging.toml ADMIN_API_TOKEN`):
+# - ADMIN_API_TOKEN  (must match cms-licensing-staging's ADMIN_API_TOKEN; never reuse production)
