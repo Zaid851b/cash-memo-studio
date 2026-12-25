@@ -347,8 +347,10 @@ jobs:
               const unauthWorker = await fetch(workerUrl + "/api/v1/admin/licenses");
               assert.equal(unauthWorker.status, 401, "Worker admin endpoint must reject missing auth");
               if (adminUrl) {
-                const unauthAdmin = await fetch(adminUrl + "/");
-                assert.equal(unauthAdmin.status, 401, "Admin BFF must reject missing Cloudflare Access JWT");
+                const unauthAdmin = await fetch(adminUrl + "/", { redirect: "manual" });
+                const loc = unauthAdmin.headers.get("location") || "";
+                const edgeProtected = unauthAdmin.status === 302 && loc.includes(".cloudflareaccess.com");
+                assert.ok(unauthAdmin.status === 401 || edgeProtected, "Admin BFF must reject missing Cloudflare Access JWT (401 or 302 Access login), got " + unauthAdmin.status);
               } else {
                 console.log("Skipped Admin BFF live check (access_ready=false).");
               }
