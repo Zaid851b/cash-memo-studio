@@ -1215,11 +1215,17 @@
         window.CMS.state.theme = 'light';
         window.CMS.state.pendingSync = false;
         window.CMS.state.profile = Object.assign({}, DEFAULT_PROFILE, {
+          updatedAt: '',
           trialStartedAt: lp.trialStartedAt || '',
           maxSeenClockMs: lp.maxSeenClockMs || 0,
           buyerDeviceId: lp.buyerDeviceId || '',
           licenseActivated: Boolean(lp.licenseActivated),
-          activatedCode: lp.activatedCode || ''
+          activatedCode: lp.activatedCode || '',
+          licenseType: lp.licenseType || '',
+          licenseStatus: lp.licenseStatus || '',
+          licenseId: lp.licenseId || '',
+          licenseCodeMasked: lp.licenseCodeMasked || '',
+          licenseVerifiedAt: lp.licenseVerifiedAt || ''
         });
         window.CMS.state.gstCfg = Object.assign({}, DEFAULT_GST);
         return true;
