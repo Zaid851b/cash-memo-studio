@@ -640,7 +640,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
           <button type="button" class="filter-pill active" data-stab="firms">My Profiles</button>
           <button type="button" class="filter-pill" data-stab="shop">Business Details</button>
           <button type="button" class="filter-pill" data-stab="numbering">Doc Numbering</button>
-          <button type="button" class="filter-pill" data-stab="gst">GST &amp; Bank</button>
           <button type="button" class="filter-pill" data-stab="branding">Logo, QR &amp; Signature</button>
           <button type="button" class="filter-pill" data-stab="cloud">Google Drive &amp; Backup</button>
           <button type="button" class="filter-pill" data-stab="account">License &amp; Account</button>
@@ -658,28 +657,88 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
           <div id="firmsListHost" class="firms-list-stack"></div>
         </div>
 
-        <!-- Shop Profile -->
+        <!-- Business Details (3 Tabs: Cash | GST & Bank | Quotation) -->
         <div class="card settings-panel" id="stab_shop" hidden style="max-width:760px">
-          <div class="card-head"><div class="card-title">Shop Header, Footer &amp; UPI</div></div>
-          <div class="field" style="margin-bottom:12px"><label for="setShopName">Shop / Business Name</label><input id="setShopName" type="text"></div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="setShopSub">Sub-Header (City / Phone)</label><input id="setShopSub" type="text"></div>
-            <div class="field"><label for="setDocTitle">Cash Memo Title</label><input id="setDocTitle" type="text" value="CASH MEMO"></div>
+          <div class="card-head" style="margin-bottom:12px">
+            <div>
+              <div class="card-title">Business Details</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Manage Cash Memo, GST &amp; Bank, and Quotation business details independently from your Profile Name</div>
+            </div>
           </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="setUpiId">UPI ID (For Payment QR)</label><input id="setUpiId" type="text" placeholder="shop@upi"></div>
-            <div class="field"><label for="setAccountName">Account Holder Name</label><input id="setAccountName" type="text"></div>
+
+          <div class="segmented" id="bizDetailsTabSegment" style="margin-bottom:16px">
+            <button type="button" class="active" data-btab="cash">Cash</button>
+            <button type="button" data-btab="gst">GST &amp; Bank</button>
+            <button type="button" data-btab="quotation">Quotation</button>
           </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="setItemPrefix">Item Prefix (Optional)</label><input id="setItemPrefix" type="text" placeholder="e.g. Item:"></div>
-            <div class="field"><label for="setSignSub">Signatory Label</label><input id="setSignSub" type="text" placeholder="For, Your Shop"></div>
+
+          <!-- Tab 1: Cash -->
+          <div class="biz-subpanel" id="bizTab_cash">
+            <div class="field" style="margin-bottom:12px"><label for="setShopName">Firm / Business Name</label><input id="setShopName" type="text"></div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="setShopSub">Sub-Header (City / Phone)</label><input id="setShopSub" type="text"></div>
+              <div class="field"><label for="setDocTitle">Cash Memo Title</label><input id="setDocTitle" type="text" value="CASH MEMO"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="setUpiId">UPI ID (For Payment QR)</label><input id="setUpiId" type="text" placeholder="shop@upi"></div>
+              <div class="field"><label for="setAccountName">Account Holder Name</label><input id="setAccountName" type="text"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="setItemPrefix">Item Prefix (Optional)</label><input id="setItemPrefix" type="text" placeholder="e.g. Item:"></div>
+              <div class="field"><label for="setSignSub">Signatory Label</label><input id="setSignSub" type="text" placeholder="For, Your Shop"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="setShopPhone">Business Phone</label><input id="setShopPhone" type="tel" placeholder="9876543210"></div>
+              <div class="field"><label for="setShopEmail">Business Email</label><input id="setShopEmail" type="email" placeholder="billing@yourfirm.com"></div>
+            </div>
+            <div class="field" style="margin-bottom:16px"><label for="setFooterText">Footer Message</label><input id="setFooterText" type="text"></div>
+            <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">Save Cash Details</button>
           </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="setShopPhone">Business Phone</label><input id="setShopPhone" type="tel" placeholder="9876543210"></div>
-            <div class="field"><label for="setShopEmail">Business Email</label><input id="setShopEmail" type="email" placeholder="billing@yourfirm.com"></div>
+
+          <!-- Tab 2: GST & Bank -->
+          <div class="biz-subpanel" id="bizTab_gst" hidden>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsSupplierName">Supplier / Firm Name</label><input id="gsSupplierName" type="text"></div>
+              <div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" style="text-transform:uppercase"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsSupplierState">Supplier State</label><input id="gsSupplierState" type="text" value="24 - Gujarat"></div>
+              <div class="field"><label for="gsSupplierPan">Supplier PAN</label><input id="gsSupplierPan" type="text" style="text-transform:uppercase"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsDefaultHsn">Default HSN / SAC</label><input id="gsDefaultHsn" type="text"></div>
+              <div class="field"><label for="gsDefaultUnit">Default Unit</label><input id="gsDefaultUnit" type="text" value="PCS" style="text-transform:uppercase"></div>
+            </div>
+            <div class="field" style="margin-bottom:12px"><label for="gsSupplierAddr">Registered Address &amp; Contact</label><textarea id="gsSupplierAddr" rows="2"></textarea></div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text"></div>
+              <div class="field"><label for="gsBankBranch">Branch</label><input id="gsBankBranch" type="text"></div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsBankAc">Account Number</label><input id="gsBankAc" type="text"></div>
+              <div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" style="text-transform:uppercase"></div>
+            </div>
+            <div class="field" style="margin-bottom:12px">
+              <label for="gsGstUpiId">GST Invoice UPI ID (Optional — blank rakhne par GST Invoice me QR nahi aayega)</label>
+              <input id="gsGstUpiId" type="text" placeholder="e.g. yourcompany@okicici (Leave blank for no QR on GST)">
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="gsCreditDays">Credit Days</label><input id="gsCreditDays" type="text" value="0"></div>
+              <div class="field"><label for="gsPayTerms">Payment Terms</label><input id="gsPayTerms" type="text" value="CASH / ADVANCE"></div>
+            </div>
+            <div class="field" style="margin-bottom:16px"><label for="gsTermsText">Invoice Terms &amp; Conditions</label><textarea id="gsTermsText" rows="3"></textarea></div>
+            <button type="button" class="btn btn-primary" id="saveGstConfigBtn">Save GST &amp; Bank Settings</button>
           </div>
-          <div class="field" style="margin-bottom:16px"><label for="setFooterText">Footer Message</label><input id="setFooterText" type="text"></div>
-          <button type="button" class="btn btn-primary" id="saveBusinessProfileBtn">Save Business Profile</button>
+
+          <!-- Tab 3: Quotation -->
+          <div class="biz-subpanel" id="bizTab_quotation" hidden>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="field"><label for="setQuoteValidity">Default Quotation Validity</label><input id="setQuoteValidity" type="text" placeholder="15 Days"></div>
+              <div class="field"><label for="setQuoteNote">Default Quotation Note</label><input id="setQuoteNote" type="text" placeholder="Prices subject to change after validity period."></div>
+            </div>
+            <div class="field" style="margin-bottom:16px"><label for="setQuoteTerms">Quotation Terms &amp; Notes</label><textarea id="setQuoteTerms" rows="3" placeholder="Delivery, warranty, or payment terms for quotations"></textarea></div>
+            <button type="button" class="btn btn-primary" id="saveQuoteSettingsBtn">Save Quotation Settings</button>
+          </div>
         </div>
 
         <!-- Document Numbering & Indian FY Series (Dedicated Tab) -->
@@ -746,42 +805,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               <button type="button" class="btn" id="resetSeriesOneBtn">Reset Counter to 1 (New FY)</button>
             </div>
           </div>
-        </div>
-
-        <!-- GST & Bank Setup -->
-        <div class="card settings-panel" id="stab_gst" hidden style="max-width:760px">
-          <div class="card-head"><div class="card-title">GST Tax Invoice Profile &amp; Bank Details</div></div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsSupplierName">Supplier / Profile Name</label><input id="gsSupplierName" type="text"></div>
-            <div class="field"><label for="gsSupplierGstin">Supplier GSTIN</label><input id="gsSupplierGstin" type="text" style="text-transform:uppercase"></div>
-          </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsSupplierState">Supplier State</label><input id="gsSupplierState" type="text" value="24 - Gujarat"></div>
-            <div class="field"><label for="gsSupplierPan">Supplier PAN</label><input id="gsSupplierPan" type="text" style="text-transform:uppercase"></div>
-          </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsDefaultHsn">Default HSN / SAC</label><input id="gsDefaultHsn" type="text"></div>
-            <div class="field"><label for="gsDefaultUnit">Default Unit</label><input id="gsDefaultUnit" type="text" value="PCS" style="text-transform:uppercase"></div>
-          </div>
-          <div class="field" style="margin-bottom:12px"><label for="gsSupplierAddr">Registered Address &amp; Contact</label><textarea id="gsSupplierAddr" rows="2"></textarea></div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsBankName">Bank Name</label><input id="gsBankName" type="text"></div>
-            <div class="field"><label for="gsBankBranch">Branch</label><input id="gsBankBranch" type="text"></div>
-          </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsBankAc">Account Number</label><input id="gsBankAc" type="text"></div>
-            <div class="field"><label for="gsBankIfsc">IFSC Code</label><input id="gsBankIfsc" type="text" style="text-transform:uppercase"></div>
-          </div>
-          <div class="field" style="margin-bottom:12px">
-            <label for="gsGstUpiId">GST Invoice UPI ID (Optional — blank rakhne par GST Invoice me QR nahi aayega)</label>
-            <input id="gsGstUpiId" type="text" placeholder="e.g. yourcompany@okicici (Leave blank for no QR on GST)">
-          </div>
-          <div class="grid-2" style="margin-bottom:12px">
-            <div class="field"><label for="gsCreditDays">Credit Days</label><input id="gsCreditDays" type="text" value="0"></div>
-            <div class="field"><label for="gsPayTerms">Payment Terms</label><input id="gsPayTerms" type="text" value="CASH / ADVANCE"></div>
-          </div>
-          <div class="field" style="margin-bottom:16px"><label for="gsTermsText">Invoice Terms &amp; Conditions</label><textarea id="gsTermsText" rows="3"></textarea></div>
-          <button type="button" class="btn btn-primary" id="saveGstConfigBtn">Save GST &amp; Bank Settings</button>
         </div>
 
         <!-- Google Drive & Backup -->
@@ -947,7 +970,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
             <button type="button" class="btn btn-danger" id="openWipeDataBtn">Sign Out &amp; Wipe All Data</button>
           </div>
           <div class="muted" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <span id="settingsBuildVersion">Build: CMS-v38.2-PRO</span>
+            <span id="settingsBuildVersion">Build: CMS-v38.2.22-PRO</span>
             <span style="display:inline-flex;align-items:center;gap:10px">
               <a href="./privacy.html" style="color:var(--primary);font-weight:600">Privacy Policy</a>
               <span aria-hidden="true">·</span>
@@ -1140,10 +1163,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.20"></script>
+<script src="./js/core/store.js?v=38.2.22"></script>
 <script src="./js/core/license.js?v=38.2.19"></script>
 <script src="./js/core/config.js?v=38.2.19"></script>
-<script src="./js/core/drive-sync.js?v=38.2.21"></script>
+<script src="./js/core/drive-sync.js?v=38.2.22"></script>
 <script src="./js/core/drive-snapshot.js?v=38.2.13"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2.12"></script>
 <script src="./js/core/pin-lock.js?v=38.2.12"></script>
@@ -1153,7 +1176,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
-<script src="./js/app/settings.js?v=38.2.12"></script>
+<script src="./js/app/settings.js?v=38.2.22"></script>
 <script src="./js/app/app.js?v=38.2.7"></script>
 <script src="./js/app/saas-shell.js?v=38.2.7"></script>
 <script src="./js/business/bearing-inventory.js?v=38.2.9"></script>
