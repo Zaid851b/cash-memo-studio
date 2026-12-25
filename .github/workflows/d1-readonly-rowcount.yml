@@ -43,7 +43,7 @@ jobs:
           fi
           echo "All required secrets are present."
 
-      - name: Verify configured database connectivity
+      - name: Verify configured database connectivity and run read-only row count queries
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -53,66 +53,72 @@ jobs:
         run: |
           set +x
           set -euo pipefail
+
+          # Step 1: List D1 databases via Cloudflare REST API to verify identity
           echo "Verifying configured database connectivity..."
-          # Use d1 execute with a simple read-only query to confirm the database
-          # exists and is accessible. wrangler d1 list does not support --output json.
-          IDENTITY_RESULT=$(npx --yes wrangler@4.177.0 d1 execute "$DB_NAME" --remote --command="SELECT 1 AS identity_check;" --output json)
-          echo "$IDENTITY_RESULT" | node -e "
+          DB_LIST=$(curl -s -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database")
+
+          DB_ID=$(echo "$DB_LIST" | node -e "
             const input = require('fs').readFileSync(0, 'utf-8');
             const data = JSON.parse(input);
-            const result0 = data[0];
-            if (!result0 || !result0.success) {
-              console.error('DATABASE_IDENTITY_VERIFICATION_FAILED: database not accessible:', process.env.DB_NAME);
+            if (!data.success) {
+              console.error('DATABASE_LIST_FAILED:', JSON.stringify(data.errors || 'unknown'));
               process.exit(1);
             }
-            const rows = result0.results || [];
-            if (rows.length === 0 || rows[0].value !== 1) {
-              console.error('DATABASE_IDENTITY_VERIFICATION_FAILED: unexpected result from identity check:', process.env.DB_NAME);
+            const databases = data.result || [];
+            const configuredDb = process.env.DB_NAME;
+            const match = databases.find(db => db.name === configuredDb || db.uuid === configuredDb);
+            if (!match) {
+              console.error('DATABASE_IDENTITY_VERIFICATION_FAILED: database not found in account:', configuredDb);
               process.exit(1);
             }
-            console.log('Database connectivity verified: database is accessible and responding.');
-          "
-          echo "Database connectivity verification: PASS"
+            console.log(match.uuid);
+          ")
 
-      - name: Execute read-only row count queries
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          DB_NAME: ${{ secrets.D1_DATABASE_NAME }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          set +x
-          set -euo pipefail
+          if [ -z "$DB_ID" ]; then
+            echo "DATABASE_IDENTITY_VERIFICATION_FAILED: no database ID resolved"
+            exit 1
+          fi
+          echo "Database connectivity verified: database is accessible."
+
+          # Step 2: Execute read-only row count queries via Cloudflare REST API
           echo "Executing read-only row count queries..."
 
-          execute_count() {
+          query_count() {
             local table="$1"
             local result
-            result=$(npx --yes wrangler@4.177.0 d1 execute "$DB_NAME" --remote --command="SELECT COUNT(*) AS row_count FROM ${table};" --output json)
+            result=$(curl -s -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${DB_ID}/query" \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"sql\": \"SELECT COUNT(*) AS row_count FROM ${table};\"}")
+
             local count
             count=$(echo "$result" | node -e "
               const input = require('fs').readFileSync(0, 'utf-8');
               const data = JSON.parse(input);
-              // Wrangler returns: [{ success: true, meta: {...}, results: [{ type: 'number', value: N }] }]
-              const result0 = data[0];
-              if (!result0 || !result0.success) {
-                console.error('Query failed for table:', process.env.TABLE);
+              if (!data.success) {
+                console.error('Query failed for table:', process.env.TABLE, JSON.stringify(data.errors || 'unknown'));
                 process.exit(1);
               }
-              const rows = result0.results || [];
+              const result0 = (data.result || [])[0];
+              const rows = (result0 && result0.results) || [];
               if (rows.length === 0) {
                 console.error('No results returned for table:', process.env.TABLE);
                 process.exit(1);
               }
-              console.log(rows[0].value);
+              console.log(rows[0].row_count);
             ")
             echo "${table}=${count}"
           }
 
-          TABLE_LICENSES=$(execute_count "licenses")
-          TABLE_LICENSE_AUDIT_LOG=$(execute_count "license_audit_log")
-          TABLE_RATE_LIMITS=$(execute_count "rate_limits")
+          export TABLE=licenses
+          TABLE_LICENSES=$(query_count "licenses")
+          export TABLE=license_audit_log
+          TABLE_LICENSE_AUDIT_LOG=$(query_count "license_audit_log")
+          export TABLE=rate_limits
+          TABLE_RATE_LIMITS=$(query_count "rate_limits")
 
           echo "=== Read-Only Row Count Comparison ==="
           echo "Table                    | Backup | Production | Result"
@@ -122,4 +128,4 @@ jobs:
           echo "rate_limits              | 4      | $(echo "$TABLE_RATE_LIMITS" | cut -d= -f2)   | $(if [ "$(echo "$TABLE_RATE_LIMITS" | cut -d= -f2)" = "4" ]; then echo "MATCH"; else echo "MISMATCH"; fi)"
           echo "=========================|========|============|========"
           echo "Note: A zero-row match is a valid match; both databases may contain zero rows."
-          echo "All queries executed read-only; no data was modified."
+          echo "All queries executed read-only via Cloudflare REST API; no data was modified."
