@@ -339,12 +339,12 @@ jobs:
             const token = process.env.ADMIN_API_TOKEN;
 
             async function main() {
-              const h = await fetch(workerUrl + "/health");
-              assert.equal(h.status, 200, "Worker /health must return 200");
+              const h = await fetch(workerUrl + "/api/v1/health");
+              assert.equal(h.status, 200, "Worker /api/v1/health must return 200");
               const hJson = await h.json();
               assert.equal(hJson.ok, true);
 
-              const unauthWorker = await fetch(workerUrl + "/admin/api/stats");
+              const unauthWorker = await fetch(workerUrl + "/api/v1/admin/licenses");
               assert.equal(unauthWorker.status, 401, "Worker admin endpoint must reject missing auth");
               if (adminUrl) {
                 const unauthAdmin = await fetch(adminUrl + "/");
@@ -362,7 +362,7 @@ jobs:
 
               const buyerId = "CMS-STG001";
               const payRef = "STG-E2E-" + Date.now();
-              const issueRes = await fetch(workerUrl + "/admin/api/licenses", {
+              const issueRes = await fetch(workerUrl + "/api/v1/admin/licenses", {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
@@ -395,7 +395,7 @@ jobs:
               });
               assert.equal(verMismatch.status, 403, "Buyer mismatch must return 403");
 
-              const revRes = await fetch(workerUrl + "/admin/api/licenses/" + issued.licenseId + "/revoke", {
+              const revRes = await fetch(workerUrl + "/api/v1/admin/licenses/" + issued.licenseId + "/revoke", {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
