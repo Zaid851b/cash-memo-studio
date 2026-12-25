@@ -362,7 +362,8 @@ jobs:
               });
               assert.equal(inv.status, 404);
 
-              const buyerId = "CMS-STG001";
+              const suffix = Date.now().toString(36).toUpperCase().slice(-6).padStart(6, "0");
+              const buyerId = "CMS-" + suffix;
               const payRef = "STG-E2E-" + Date.now();
               const issueRes = await fetch(workerUrl + "/api/v1/admin/licenses", {
                 method: "POST",
@@ -379,12 +380,14 @@ jobs:
               });
               assert.equal(issueRes.status, 201, "Staging license issue must return 201");
               const issued = await issueRes.json();
-              assert.ok(issued.licenseCode && issued.licenseId);
+              const licenseId = issued.license && issued.license.id;
+              const licenseCode = issued.oneTimeCredentials && issued.oneTimeCredentials.licenseCode;
+              assert.ok(licenseCode && licenseId, "Issued response must include license.id and oneTimeCredentials.licenseCode");
 
               const verOk = await fetch(workerUrl + "/api/v1/licenses/verify", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ licenseCode: issued.licenseCode, buyerId })
+                body: JSON.stringify({ licenseCode, buyerId })
               });
               assert.equal(verOk.status, 200, "Valid staging CMSL verify must return 200");
               const verOkJson = await verOk.json();
@@ -393,11 +396,11 @@ jobs:
               const verMismatch = await fetch(workerUrl + "/api/v1/licenses/verify", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ licenseCode: issued.licenseCode, buyerId: "CMS-WRONG1" })
+                body: JSON.stringify({ licenseCode, buyerId: "CMS-WRONG1" })
               });
               assert.equal(verMismatch.status, 403, "Buyer mismatch must return 403");
 
-              const revRes = await fetch(workerUrl + "/api/v1/admin/licenses/" + issued.licenseId + "/revoke", {
+              const revRes = await fetch(workerUrl + "/api/v1/admin/licenses/" + licenseId + "/revoke", {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
@@ -410,7 +413,7 @@ jobs:
               const verRev = await fetch(workerUrl + "/api/v1/licenses/verify", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ licenseCode: issued.licenseCode, buyerId })
+                body: JSON.stringify({ licenseCode, buyerId })
               });
               assert.equal(verRev.status, 403, "Revoked staging license must return 403");
 
