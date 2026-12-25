@@ -1,0 +1,296 @@
+name: Production CMSL Deploy & Read-Only Verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_cutover:
+        description: 'Type DEPLOY-PRODUCTION to authorize production D1 migrations and Worker deployment'
+        required: true
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy-verify
+  cancel-in-progress: false
+
+jobs:
+  production-deploy:
+    name: deploy-production-and-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Preflight — Verify explicit confirmation and required production secrets (names only)
+        shell: bash
+        env:
+          CONFIRM: ${{ inputs.confirm_production_cutover }}
+          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN != '' }}
+          HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_PROD_DB_ID: ${{ (secrets.PROD_D1_DATABASE_ID || vars.PROD_D1_DATABASE_ID) != '' }}
+          HAS_ADMIN_TOKEN: ${{ secrets.PROD_ADMIN_API_TOKEN != '' }}
+          HAS_LIC_SECRET: ${{ secrets.PROD_LICENSE_SECRET_CURRENT != '' }}
+          HAS_IP_SALT: ${{ secrets.PROD_IP_HASH_SALT != '' }}
+          HAS_ACCESS_DOMAIN: ${{ (secrets.PROD_CF_ACCESS_TEAM_DOMAIN || vars.PROD_CF_ACCESS_TEAM_DOMAIN) != '' }}
+          HAS_ACCESS_AUD: ${{ (secrets.PROD_CF_ACCESS_AUD || vars.PROD_CF_ACCESS_AUD) != '' }}
+          HAS_OWNER_EMAIL: ${{ (secrets.PROD_OWNER_EMAIL_ALLOWLIST || vars.PROD_OWNER_EMAIL_ALLOWLIST) != '' }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [ "$CONFIRM" != "DEPLOY-PRODUCTION" ]; then
+            echo "::error::Confirmation input must be exactly DEPLOY-PRODUCTION."
+            exit 1
+          fi
+          missing=()
+          [ "$HAS_CF_TOKEN" = "true" ] || missing+=("CLOUDFLARE_PROD_API_TOKEN")
+          [ "$HAS_CF_ACCOUNT" = "true" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
+          [ "$HAS_PROD_DB_ID" = "true" ] || missing+=("PROD_D1_DATABASE_ID")
+          [ "$HAS_ADMIN_TOKEN" = "true" ] || missing+=("PROD_ADMIN_API_TOKEN")
+          [ "$HAS_LIC_SECRET" = "true" ] || missing+=("PROD_LICENSE_SECRET_CURRENT")
+          [ "$HAS_IP_SALT" = "true" ] || missing+=("PROD_IP_HASH_SALT")
+          [ "$HAS_ACCESS_DOMAIN" = "true" ] || missing+=("PROD_CF_ACCESS_TEAM_DOMAIN")
+          [ "$HAS_ACCESS_AUD" = "true" ] || missing+=("PROD_CF_ACCESS_AUD")
+          [ "$HAS_OWNER_EMAIL" = "true" ] || missing+=("PROD_OWNER_EMAIL_ALLOWLIST")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required production secret(s)/variable(s): ${missing[*]}"
+            exit 1
+          fi
+          echo "All required production secrets and variables are present."
+
+      - name: Preflight — Verify recent encrypted D1 backup on main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          RES="$(curl -sS -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${REPO}/actions/workflows/d1-encrypted-backup.yml/runs?branch=main&status=success&per_page=1")"
+          echo "$RES" | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const run = (d.workflow_runs || [])[0];
+            if (!run) {
+              console.error("No successful d1-encrypted-backup.yml run found on main. Run encrypted backup first.");
+              process.exit(1);
+            }
+            const ageHours = (Date.now() - Date.parse(run.created_at)) / 3600000;
+            if (ageHours > 24) {
+              console.error(`Latest encrypted D1 backup is ${ageHours.toFixed(1)}h old (>24h). Run a fresh backup first.`);
+              process.exit(1);
+            }
+            console.log(`Verified recent D1 backup run #${run.id} (${ageHours.toFixed(2)}h ago): ${run.html_url}`);
+          '
+
+      - name: Preflight — Verify production D1 database identity (cms-licensing-db)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID || vars.PROD_D1_DATABASE_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${PROD_D1_DATABASE_ID}")"
+          echo "$RES" | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (!d.success || !d.result) {
+              console.error("Production D1 lookup failed:", JSON.stringify(d.errors || []));
+              process.exit(1);
+            }
+            if (d.result.name !== "cms-licensing-db") {
+              console.error("Safety abort: PROD_D1_DATABASE_ID does not resolve to cms-licensing-db (got " + d.result.name + ")");
+              process.exit(1);
+            }
+            console.log("Verified production D1 target: cms-licensing-db");
+          '
+
+      - name: Install Wrangler CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install -g wrangler@4.177.0
+          wrangler --version
+
+      - name: Generate isolated production Wrangler configs in RUNNER_TEMP
+        id: cfg
+        shell: bash
+        env:
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID || vars.PROD_D1_DATABASE_ID }}
+          PROD_CF_ACCESS_TEAM_DOMAIN: ${{ secrets.PROD_CF_ACCESS_TEAM_DOMAIN || vars.PROD_CF_ACCESS_TEAM_DOMAIN }}
+          PROD_CF_ACCESS_AUD: ${{ secrets.PROD_CF_ACCESS_AUD || vars.PROD_CF_ACCESS_AUD }}
+          PROD_OWNER_EMAIL_ALLOWLIST: ${{ secrets.PROD_OWNER_EMAIL_ALLOWLIST || vars.PROD_OWNER_EMAIL_ALLOWLIST }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          CFG_DIR="$RUNNER_TEMP/cms-prod-cfg"
+          mkdir -p "$CFG_DIR"
+          WORKER_CFG="$CFG_DIR/licensing-worker.prod.toml"
+          ADMIN_CFG="$CFG_DIR/licensing-admin.prod.toml"
+
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const workerSrc = fs.readFileSync("licensing-worker/wrangler.toml.example", "utf8");
+            const adminSrc = fs.readFileSync("licensing-admin/wrangler.toml.example", "utf8");
+            const dbId = process.env.PROD_D1_DATABASE_ID.trim();
+            const domain = process.env.PROD_CF_ACCESS_TEAM_DOMAIN.trim();
+            const aud = process.env.PROD_CF_ACCESS_AUD.trim();
+            const email = process.env.PROD_OWNER_EMAIL_ALLOWLIST.trim();
+            if (!dbId || dbId.includes("REPLACE_WITH")) throw new Error("Invalid PROD_D1_DATABASE_ID");
+            if (!domain.startsWith("https://") || domain.includes("REPLACE_WITH")) throw new Error("Invalid PROD_CF_ACCESS_TEAM_DOMAIN");
+            if (!aud || aud.includes("REPLACE_WITH")) throw new Error("Invalid PROD_CF_ACCESS_AUD");
+            if (!email || email.includes("REPLACE_WITH") || email.includes("*")) throw new Error("Invalid PROD_OWNER_EMAIL_ALLOWLIST");
+
+            const wOut = workerSrc
+              .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
+              .replace("REPLACE_WITH_D1_DATABASE_ID", dbId) +
+              `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
+            const aOut = adminSrc
+              .replace("src/worker.mjs", path.resolve("licensing-admin/src/worker.mjs"))
+              .replace("REPLACE_WITH_TEAM_DOMAIN", domain)
+              .replace("REPLACE_WITH_ACCESS_AUD", aud)
+              .replace("REPLACE_WITH_OWNER_EMAIL", email);
+
+            fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
+            fs.writeFileSync(process.argv[2], aOut, { mode: 0o600 });
+          ' "$WORKER_CFG" "$ADMIN_CFG"
+
+          echo "worker_cfg=$WORKER_CFG" >> "$GITHUB_OUTPUT"
+          echo "admin_cfg=$ADMIN_CFG" >> "$GITHUB_OUTPUT"
+
+      - name: Apply D1 migrations to cms-licensing-db
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set +x
+          set -euo pipefail
+          wrangler d1 migrations apply cms-licensing-db --remote -y \
+            --config "${{ steps.cfg.outputs.worker_cfg }}"
+
+      - name: Deploy cms-licensing production Worker and secrets
+        id: deploy_worker
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_API_TOKEN: ${{ secrets.PROD_ADMIN_API_TOKEN }}
+          LICENSE_SECRET_CURRENT: ${{ secrets.PROD_LICENSE_SECRET_CURRENT }}
+          IP_HASH_SALT: ${{ secrets.PROD_IP_HASH_SALT }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set +x
+          set -euo pipefail
+          CFG="${{ steps.cfg.outputs.worker_cfg }}"
+          DEPLOY_OUT="$(wrangler deploy --config "$CFG")"
+          echo "$DEPLOY_OUT" | grep -E 'Deployed|Version ID|https://' || true
+          WORKER_URL="$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
+          if [ -z "$WORKER_URL" ]; then
+            echo "::error::Could not parse cms-licensing URL from wrangler deploy output."
+            exit 1
+          fi
+          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
+          printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
+          printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
+          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy cms-licensing-admin production Worker and secret
+        id: deploy_admin
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_API_TOKEN: ${{ secrets.PROD_ADMIN_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set +x
+          set -euo pipefail
+          CFG="${{ steps.cfg.outputs.admin_cfg }}"
+          DEPLOY_OUT="$(wrangler deploy --config "$CFG")"
+          echo "$DEPLOY_OUT" | grep -E 'Deployed|Version ID|https://' || true
+          ADMIN_URL="$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
+          if [ -z "$ADMIN_URL" ]; then
+            echo "::error::Could not parse cms-licensing-admin URL from wrangler deploy output."
+            exit 1
+          fi
+          printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
+          echo "admin_url=$ADMIN_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Run read-only production health, auth, and licensing verification
+        shell: bash
+        env:
+          WORKER_URL: ${{ steps.deploy_worker.outputs.worker_url }}
+          ADMIN_URL: ${{ steps.deploy_admin.outputs.admin_url }}
+          ADMIN_API_TOKEN: ${{ secrets.PROD_ADMIN_API_TOKEN }}
+        run: |
+          set +x
+          set -euo pipefail
+          node -e '
+            const assert = require("node:assert/strict");
+            const workerUrl = process.env.WORKER_URL;
+            const adminUrl = process.env.ADMIN_URL;
+            const token = process.env.ADMIN_API_TOKEN;
+
+            async function main() {
+              const h = await fetch(workerUrl + "/api/v1/health");
+              assert.equal(h.status, 200, "Production /api/v1/health must return 200");
+              const hJson = await h.json();
+              assert.equal(hJson.ok, true);
+
+              const unauthWorker = await fetch(workerUrl + "/api/v1/admin/licenses");
+              assert.equal(unauthWorker.status, 401, "Production admin endpoint must reject missing auth");
+
+              const authWorker = await fetch(workerUrl + "/api/v1/admin/licenses?limit=1", {
+                headers: { "Authorization": "Bearer " + token }
+              });
+              assert.equal(authWorker.status, 200, "Authenticated read-only admin list must return 200");
+
+              const unauthAdmin = await fetch(adminUrl + "/", { redirect: "manual" });
+              const loc = unauthAdmin.headers.get("location") || "";
+              const edgeProtected = unauthAdmin.status === 302 && loc.includes(".cloudflareaccess.com");
+              assert.ok(unauthAdmin.status === 401 || edgeProtected, "Production Admin BFF must reject missing Access JWT");
+
+              const inv = await fetch(workerUrl + "/api/v1/licenses/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ licenseCode: "CMSL-0000-0000-0000-0000", buyerId: "CMS-000000" })
+              });
+              assert.equal(inv.status, 404, "Invalid CMSL verify must return 404");
+
+              console.log("Production read-only verification passed: health=200, unauth=401, auth-read=200, access-bff=protected, invalid-cmsl=404.");
+            }
+            main().catch((err) => {
+              console.error("Production verification failed:", err.message);
+              process.exit(1);
+            });
+          '
+
+      - name: Write rollback instructions to job summary
+        if: always()
+        shell: bash
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" << 'EOF'
+          ### Production Rollback Instructions
+          1. **Workers rollback:** Run `wrangler rollback --name cms-licensing` and `wrangler rollback --name cms-licensing-admin` to revert to the previous Worker version.
+          2. **D1 restore (if needed):** Download the latest verified `cms-licensing-d1-encrypted-backup` artifact from `d1-encrypted-backup.yml`, decrypt via `node licensing-worker/scripts/backup-crypto.mjs decrypt <file>.sql.cmsbak <out>.sql`, and restore into D1.
+          EOF
+
+      - name: Clean up temporary production configs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/cms-prod-cfg"
