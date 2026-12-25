@@ -1,5 +1,12 @@
 # Local Cloudflare Wrangler caches and untracked environment configs
 .wrangler/
 **/.wrangler/
+.dev.vars
+**/.dev.vars
+.env
+.env.*
+node_modules/
 licensing-worker/wrangler.toml
+licensing-worker/wrangler.staging.toml
 licensing-admin/wrangler.toml
+licensing-admin/wrangler.staging.toml
