@@ -233,7 +233,8 @@ jobs:
 
             const wOut = workerSrc
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
-              .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", dbId);
+              .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", dbId) +
+              `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
             fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
 
             if (domain && aud) {
@@ -258,9 +259,8 @@ jobs:
         run: |
           set +x
           set -euo pipefail
-          wrangler d1 migrations apply cms-licensing-db-staging --remote \
-            --config "${{ steps.cfg.outputs.worker_cfg }}" \
-            --migrations-dir licensing-worker/migrations
+          wrangler d1 migrations apply cms-licensing-db-staging --remote -y \
+            --config "${{ steps.cfg.outputs.worker_cfg }}"
 
       - name: Deploy cms-licensing-staging Worker and secrets
         id: deploy_worker
