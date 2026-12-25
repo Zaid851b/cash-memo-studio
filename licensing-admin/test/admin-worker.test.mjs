@@ -97,6 +97,7 @@ function makeHarness(keyList) {
     CF_ACCESS_AUD: AUD,
     OWNER_EMAIL_ALLOWLIST: OWNER_EMAIL,
     LICENSING_API_URL: UPSTREAM_URL,
+    LICENSING_API_ALLOWED_HOSTS: 'cms-licensing.example.workers.dev',
     ADMIN_API_TOKEN: ADMIN_TOKEN
   };
   const opts = {
@@ -360,4 +361,63 @@ test('BFF-8. prefers env.LICENSING_SERVICE Service Binding (avoids CF Error 1042
   assert.equal(r403.status, 403);
   assert.equal(r403.json.error, 'Upstream licensing request rejected (HTTP 403)');
   assert.ok(!r403.text.includes('secret-ish'));
+});
+
+
+// --- Allowlist tests ---
+test('BFF: accepts upstream URL when host is in LICENSING_API_ALLOWED_HOSTS', async () => {
+  const { req } = makeHarness();
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt' });
+  // URL parsing should succeed - if allowlist includes the host, it won't 503 on config
+  // A 401 (auth) or 403 is expected, not 503 (config error)
+  assert.ok(r.status !== 503, 'Expected non-503 (config OK), got ' + r.status);
+});
+
+test('BFF: rejects upstream URL when host NOT in allowlist', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'https://evil.example.com' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 when upstream host not allowed');
+});
+
+test('BFF: rejects upstream URL with credentials in URL', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'https://user:pass@cms-licensing.example.workers.dev' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 when URL has credentials');
+});
+
+test('BFF: rejects non-HTTPS upstream URL', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'http://cms-licensing.example.workers.dev' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 for non-HTTPS URL');
+});
+
+test('BFF: rejects upstream URL with query string', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'https://cms-licensing.example.workers.dev?foo=bar' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 for URL with query string');
+});
+
+test('BFF: rejects upstream URL with fragment', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'https://cms-licensing.example.workers.dev#frag' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 for URL with fragment');
+});
+
+test('BFF: fails closed when LICENSING_API_ALLOWED_HOSTS is empty', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_ALLOWED_HOSTS: '' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 when allowlist is empty');
+});
+
+test('BFF: fails closed when LICENSING_API_URL is REPLACE_WITH placeholder', async () => {
+  const { req, bffEnv } = makeHarness();
+  const badEnv = { ...bffEnv, LICENSING_API_URL: 'https://REPLACE_WITH' };
+  const r = await req('/api/me', { method: 'GET', jwt: 'test-jwt', envOverride: badEnv });
+  assert.equal(r.status, 503, 'Expected 503 for REPLACE_WITH placeholder');
 });

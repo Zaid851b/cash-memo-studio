@@ -18,6 +18,11 @@ ADMIN_ALLOWED_ORIGINS = ""
 # Comma-separated exact origins allowed for public verify/restore CORS
 PUBLIC_ALLOWED_ORIGINS = "https://zaid851b.github.io"
 
+# Comma-separated exact hostnames allowed for LICENSING_API_URL in Admin Worker
+# (CRITICAL: host allowlist is required; empty = fail closed)
+# e.g. LICENSING_API_ALLOWED_HOSTS = "cms-licensing.zdbastawala.workers.dev"
+LICENSING_API_ALLOWED_HOSTS = ""
+
 [[d1_databases]]
 binding = "DB"
 database_name = "cms-licensing-db"

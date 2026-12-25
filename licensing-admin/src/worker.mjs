@@ -54,13 +54,26 @@ function asset(body, contentType) {
   });
 }
 
-function normalizeUpstreamUrl(raw) {
+function normalizeUpstreamUrl(raw, allowedHosts) {
   const s = String(raw || '').trim().replace(/\/+$/, '');
   if (!s || s.includes('REPLACE_WITH')) return '';
   let u;
   try { u = new URL(s); } catch { return ''; }
-  if (u.protocol !== 'https:' || u.search || u.hash) return '';
+  if (u.protocol !== 'https:') return '';
+  if (u.search || u.hash) return '';
+  if (u.username || u.password) return ''; // reject credentials in URL
+  if (u.hostname === '') return '';
+  // Strict hostname allowlist: every host must be in the allowlist
+  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0) return '';
+  if (!allowedHosts.includes(u.hostname)) return '';
   return u.origin + u.pathname.replace(/\/+$/, '');
+}
+
+function parseAllowedHosts(csv) {
+  return String(csv || '')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(s => s && s !== '*' && !s.includes('REPLACE_WITH'));
 }
 
 function isConfiguredAdminToken(tok) {
@@ -107,7 +120,11 @@ async function readJson(request) {
 }
 
 async function callUpstream(env, fetchFn, path, { method = 'GET', body } = {}) {
-  const base = normalizeUpstreamUrl(env.LICENSING_API_URL);
+  const allowedHosts = parseAllowedHosts(env.LICENSING_API_ALLOWED_HOSTS);
+  const base = normalizeUpstreamUrl(env.LICENSING_API_URL, allowedHosts);
+  if (!base) {
+    throw { status: 503, error: 'Upstream licensing URL not configured or not allowed' };
+  }
   const fullUrl = base + path;
   const headers = { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -143,8 +160,9 @@ export async function handleAdminRequest(request, env, options = {}) {
   const method = request.method.toUpperCase();
   const fetchFn = options.upstreamFetch || null;
 
-  // Fail closed if BFF config or upstream token is missing
-  if (!normalizeUpstreamUrl(env.LICENSING_API_URL) || !isConfiguredAdminToken(env.ADMIN_API_TOKEN)) {
+  // Fail closed if BFF config or upstream token is missing, or allowlist is invalid
+  const allowedHosts = parseAllowedHosts(env.LICENSING_API_ALLOWED_HOSTS);
+  if (!normalizeUpstreamUrl(env.LICENSING_API_URL, allowedHosts) || !isConfiguredAdminToken(env.ADMIN_API_TOKEN)) {
     return json({ error: 'Admin backend is not configured' }, 503);
   }
 
