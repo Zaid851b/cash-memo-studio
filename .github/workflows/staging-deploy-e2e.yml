@@ -2,6 +2,12 @@ name: Isolated Staging Deploy & Live E2E
 
 on:
   workflow_dispatch:
+    inputs:
+      owner_email:
+        description: 'Staging owner email allowlist (if not stored in STAGING_OWNER_EMAIL_ALLOWLIST)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -25,37 +31,30 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Validate required staging secrets and variables (fail-closed, names only)
-        id: validate
+      - name: Validate required base staging secrets (fail-closed, names only)
         shell: bash
         env:
           HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-          HAS_STG_DB_ID: ${{ (secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID) != '' }}
           HAS_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN != '' }}
           HAS_LIC_SECRET: ${{ secrets.LICENSE_SECRET_CURRENT != '' }}
           HAS_IP_SALT: ${{ secrets.IP_HASH_SALT != '' }}
-          HAS_ACCESS_DOMAIN: ${{ (secrets.CF_ACCESS_TEAM_DOMAIN || vars.CF_ACCESS_TEAM_DOMAIN) != '' }}
-          HAS_ACCESS_AUD: ${{ (secrets.CF_ACCESS_AUD || vars.CF_ACCESS_AUD) != '' }}
-          HAS_OWNER_EMAIL: ${{ (secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST) != '' }}
+          HAS_OWNER_EMAIL: ${{ (inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST) != '' }}
         run: |
           set +x
           set -euo pipefail
           missing=()
           [ "$HAS_CF_TOKEN" = "true" ] || missing+=("CLOUDFLARE_API_TOKEN")
           [ "$HAS_CF_ACCOUNT" = "true" ] || missing+=("CLOUDFLARE_ACCOUNT_ID")
-          [ "$HAS_STG_DB_ID" = "true" ] || missing+=("STAGING_D1_DATABASE_ID")
           [ "$HAS_ADMIN_TOKEN" = "true" ] || missing+=("ADMIN_API_TOKEN")
           [ "$HAS_LIC_SECRET" = "true" ] || missing+=("LICENSE_SECRET_CURRENT")
           [ "$HAS_IP_SALT" = "true" ] || missing+=("IP_HASH_SALT")
-          [ "$HAS_ACCESS_DOMAIN" = "true" ] || missing+=("CF_ACCESS_TEAM_DOMAIN")
-          [ "$HAS_ACCESS_AUD" = "true" ] || missing+=("CF_ACCESS_AUD")
-          [ "$HAS_OWNER_EMAIL" = "true" ] || missing+=("STAGING_OWNER_EMAIL_ALLOWLIST")
+          [ "$HAS_OWNER_EMAIL" = "true" ] || missing+=("STAGING_OWNER_EMAIL_ALLOWLIST (or workflow_dispatch owner_email)")
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing required staging secret(s)/variable(s): ${missing[*]}"
+            echo "::error::Missing required staging secret(s)/input(s): ${missing[*]}"
             exit 1
           fi
-          echo "All required staging secrets and variables are present."
+          echo "Base staging secrets and owner email are present."
 
       - name: Install Wrangler CLI
         shell: bash
@@ -64,14 +63,162 @@ jobs:
           npm install -g wrangler@4.177.0
           wrangler --version
 
+      - name: Ensure isolated staging D1 database (cms-licensing-db-staging)
+        id: d1
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRESET_DB_ID: ${{ secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [ -n "$PRESET_DB_ID" ]; then
+            echo "Using configured STAGING_D1_DATABASE_ID."
+            echo "db_id=$PRESET_DB_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LIST_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database")"
+          EXISTING_ID="$(echo "$LIST_RES" | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (!d.success) { console.error("D1 list failed:", JSON.stringify(d.errors || [])); process.exit(1); }
+            const hit = (d.result || []).find(x => x.name === "cms-licensing-db-staging");
+            if (hit) console.log(hit.uuid);
+          ')"
+
+          if [ -n "$EXISTING_ID" ]; then
+            echo "Found existing cms-licensing-db-staging."
+            echo "db_id=$EXISTING_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Creating isolated staging D1 database cms-licensing-db-staging..."
+          CREATE_RES="$(curl -sS -X POST \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"cms-licensing-db-staging"}' \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database")"
+          NEW_ID="$(echo "$CREATE_RES" | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (!d.success || !d.result || !d.result.uuid) {
+              console.error("D1 create failed:", JSON.stringify(d.errors || []));
+              process.exit(1);
+            }
+            console.log(d.result.uuid);
+          ')"
+          echo "Created cms-licensing-db-staging."
+          echo "db_id=$NEW_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve or provision staging Cloudflare Access config
+        id: access
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRESET_DOMAIN: ${{ secrets.CF_ACCESS_TEAM_DOMAIN || vars.CF_ACCESS_TEAM_DOMAIN }}
+          PRESET_AUD: ${{ secrets.CF_ACCESS_AUD || vars.CF_ACCESS_AUD }}
+          OWNER_EMAIL: ${{ inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST }}
+        run: |
+          set +x
+          set -euo pipefail
+          TEAM_DOMAIN="$PRESET_DOMAIN"
+          ACCESS_AUD="$PRESET_AUD"
+
+          if [ -z "$TEAM_DOMAIN" ]; then
+            ORG_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/access/organizations")"
+            TEAM_DOMAIN="$(echo "$ORG_RES" | node -e '
+              const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              if (!d.success || !d.result || !d.result.auth_domain) {
+                console.error("Access org lookup failed (check token Access permissions or set CF_ACCESS_TEAM_DOMAIN):", JSON.stringify(d.errors || []));
+                process.exit(1);
+              }
+              const dom = String(d.result.auth_domain).replace(/\/+$/, "");
+              console.log(dom.startsWith("https://") ? dom : "https://" + dom);
+            ')"
+          fi
+
+          if [ -z "$ACCESS_AUD" ]; then
+            APPS_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/access/apps")"
+            ACCESS_AUD="$(echo "$APPS_RES" | node -e '
+              const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              if (!d.success) {
+                console.error("Access apps lookup failed (check token Access permissions or set CF_ACCESS_AUD):", JSON.stringify(d.errors || []));
+                process.exit(1);
+              }
+              const hit = (d.result || []).find(a => a.name === "Cash Memo Studio Admin Staging");
+              if (hit && hit.aud) console.log(hit.aud);
+            ')"
+          fi
+
+          if [ -z "$ACCESS_AUD" ]; then
+            SUB_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain")"
+            SUBDOMAIN="$(echo "$SUB_RES" | node -e '
+              const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              if (!d.success || !d.result || !d.result.subdomain) {
+                console.error("Workers subdomain lookup failed:", JSON.stringify(d.errors || []));
+                process.exit(1);
+              }
+              console.log(d.result.subdomain);
+            ')"
+            APP_DOMAIN="cms-licensing-admin-staging.${SUBDOMAIN}.workers.dev"
+
+            CREATE_APP_RES="$(curl -sS -X POST \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"name\":\"Cash Memo Studio Admin Staging\",\"domain\":\"${APP_DOMAIN}\",\"type\":\"self_hosted\",\"session_duration\":\"24h\"}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/access/apps")"
+            APP_INFO="$(echo "$CREATE_APP_RES" | node -e '
+              const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              if (!d.success || !d.result || !d.result.id || !d.result.aud) {
+                console.error("Access app create failed (check token Access Apps:Edit permission or set CF_ACCESS_AUD):", JSON.stringify(d.errors || []));
+                process.exit(1);
+              }
+              console.log(d.result.id + " " + d.result.aud);
+            ')"
+            APP_ID="${APP_INFO%% *}"
+            ACCESS_AUD="${APP_INFO##* }"
+
+            POLICY_PAYLOAD="$(node -e '
+              const emails = process.env.OWNER_EMAIL.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+              if (!emails.length || emails.some(e => e.includes("*"))) throw new Error("Invalid OWNER_EMAIL");
+              console.log(JSON.stringify({
+                name: "Staging Owner Allow",
+                decision: "allow",
+                precedence: 1,
+                include: emails.map(email => ({ email: { email } }))
+              }));
+            ')"
+            POL_RES="$(curl -sS -X POST \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$POLICY_PAYLOAD" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/access/apps/${APP_ID}/policies")"
+            echo "$POL_RES" | node -e '
+              const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              if (!d.success) {
+                console.error("Access policy create failed:", JSON.stringify(d.errors || []));
+                process.exit(1);
+              }
+            '
+            echo "Created staging Cloudflare Access app and owner-only policy."
+          fi
+
+          echo "team_domain=$TEAM_DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "access_aud=$ACCESS_AUD" >> "$GITHUB_OUTPUT"
+
       - name: Generate isolated staging Wrangler configs in RUNNER_TEMP
         id: cfg
         shell: bash
         env:
-          STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID }}
-          CF_ACCESS_TEAM_DOMAIN: ${{ secrets.CF_ACCESS_TEAM_DOMAIN || vars.CF_ACCESS_TEAM_DOMAIN }}
-          CF_ACCESS_AUD: ${{ secrets.CF_ACCESS_AUD || vars.CF_ACCESS_AUD }}
-          STAGING_OWNER_EMAIL_ALLOWLIST: ${{ secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST }}
+          STAGING_D1_DATABASE_ID: ${{ steps.d1.outputs.db_id }}
+          CF_ACCESS_TEAM_DOMAIN: ${{ steps.access.outputs.team_domain }}
+          CF_ACCESS_AUD: ${{ steps.access.outputs.access_aud }}
+          STAGING_OWNER_EMAIL_ALLOWLIST: ${{ inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST }}
         run: |
           set +x
           set -euo pipefail
@@ -90,10 +237,6 @@ jobs:
             const domain = process.env.CF_ACCESS_TEAM_DOMAIN.trim();
             const aud = process.env.CF_ACCESS_AUD.trim();
             const email = process.env.STAGING_OWNER_EMAIL_ALLOWLIST.trim();
-            if (!dbId || dbId.includes("REPLACE_WITH")) throw new Error("Invalid STAGING_D1_DATABASE_ID");
-            if (!domain.startsWith("https://") || domain.includes("REPLACE_WITH")) throw new Error("Invalid CF_ACCESS_TEAM_DOMAIN");
-            if (!aud || aud.includes("REPLACE_WITH")) throw new Error("Invalid CF_ACCESS_AUD");
-            if (!email || email.includes("REPLACE_WITH") || email.includes("*")) throw new Error("Invalid STAGING_OWNER_EMAIL_ALLOWLIST");
 
             const wOut = workerSrc
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
@@ -110,7 +253,6 @@ jobs:
 
           echo "worker_cfg=$WORKER_CFG" >> "$GITHUB_OUTPUT"
           echo "admin_cfg=$ADMIN_CFG" >> "$GITHUB_OUTPUT"
-          echo "Isolated staging Wrangler configs generated in RUNNER_TEMP."
 
       - name: Apply D1 migrations to cms-licensing-db-staging
         shell: bash
@@ -201,19 +343,16 @@ jobs:
             const token = process.env.ADMIN_API_TOKEN;
 
             async function main() {
-              // 1. Health check
               const h = await fetch(workerUrl + "/health");
               assert.equal(h.status, 200, "Worker /health must return 200");
               const hJson = await h.json();
               assert.equal(hJson.ok, true);
 
-              // 2. Unauthenticated admin calls fail closed (401)
               const unauthWorker = await fetch(workerUrl + "/admin/api/stats");
               assert.equal(unauthWorker.status, 401, "Worker admin endpoint must reject missing auth");
               const unauthAdmin = await fetch(adminUrl + "/");
               assert.equal(unauthAdmin.status, 401, "Admin BFF must reject missing Cloudflare Access JWT");
 
-              // 3. Invalid CMSL verification rejected (404)
               const inv = await fetch(workerUrl + "/api/v1/licenses/verify", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -221,7 +360,6 @@ jobs:
               });
               assert.equal(inv.status, 404);
 
-              // 4. Issue -> Verify -> Mismatch -> Revoke -> Verify Revoked (synthetic buyer CMS-STG001)
               const buyerId = "CMS-STG001";
               const payRef = "STG-E2E-" + Date.now();
               const issueRes = await fetch(workerUrl + "/admin/api/licenses", {
