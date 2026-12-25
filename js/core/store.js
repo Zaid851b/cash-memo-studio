@@ -211,6 +211,11 @@
     buyerDeviceId: '',
     licenseActivated: false,
     activatedCode: '',
+    licenseType: '',
+    licenseStatus: '',
+    licenseVerifiedAt: '',
+    licenseId: '',
+    licenseCodeMasked: '',
     updatedAt: ''
   };
 
@@ -564,7 +569,12 @@
       maxSeenClockMs: Number(fp.maxSeenClockMs || 0),
       buyerDeviceId: fp.buyerDeviceId || '',
       licenseActivated: Boolean(fp.licenseActivated),
-      activatedCode: fp.activatedCode || ''
+      activatedCode: fp.activatedCode || '',
+      licenseType: fp.licenseType || '',
+      licenseStatus: fp.licenseStatus || '',
+      licenseVerifiedAt: fp.licenseVerifiedAt || '',
+      licenseId: fp.licenseId || '',
+      licenseCodeMasked: fp.licenseCodeMasked || ''
     };
     safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
     return lic;
@@ -577,18 +587,35 @@
       maxSeenClockMs: Number(prof.maxSeenClockMs || 0),
       buyerDeviceId: prof.buyerDeviceId || '',
       licenseActivated: Boolean(prof.licenseActivated),
-      activatedCode: prof.activatedCode || ''
+      activatedCode: prof.activatedCode || '',
+      licenseType: prof.licenseType || '',
+      licenseStatus: prof.licenseStatus || '',
+      licenseVerifiedAt: prof.licenseVerifiedAt || '',
+      licenseId: prof.licenseId || '',
+      licenseCodeMasked: prof.licenseCodeMasked || ''
     };
     safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
   }
 
   function applyGlobalLicenseToProfile(prof) {
     var lic = loadGlobalLicense(prof);
-    if (lic.licenseActivated) {
+    if (lic.licenseStatus === 'revoked') {
+      prof.licenseActivated = false;
+      prof.licenseStatus = 'revoked';
+      prof.licenseType = lic.licenseType || 'server';
+      prof.licenseId = lic.licenseId || prof.licenseId || '';
+      prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
+      prof.activatedCode = '';
+    } else if (lic.licenseActivated) {
       prof.licenseActivated = true;
       prof.activatedCode = lic.activatedCode || prof.activatedCode || '';
+      prof.licenseType = lic.licenseType || prof.licenseType || '';
+      prof.licenseStatus = lic.licenseStatus || prof.licenseStatus || '';
+      prof.licenseVerifiedAt = lic.licenseVerifiedAt || prof.licenseVerifiedAt || '';
+      prof.licenseId = lic.licenseId || prof.licenseId || '';
+      prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
     }
-    if (lic.buyerDeviceId) prof.buyerDeviceId = lic.buyerDeviceId;
+    if (lic.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(lic.buyerDeviceId)) prof.buyerDeviceId = lic.buyerDeviceId;
     if (lic.trialStartedAt) prof.trialStartedAt = lic.trialStartedAt;
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
     return prof;

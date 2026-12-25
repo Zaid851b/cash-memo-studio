@@ -1042,7 +1042,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <div class="field"><label for="wizShopSub">City &amp; Mobile</label><input id="wizShopSub" type="text" placeholder="Bhavnagar • 9876543210"></div>
         <div class="field"><label for="wizUpiId">Your UPI ID</label><input id="wizUpiId" type="text" placeholder="yourshop@upi"></div>
       </div>
-      <div class="field"><label for="wizAccessCode">Seller Access Code (Optional — leave blank for 7-day trial)</label><input id="wizAccessCode" type="text" placeholder="PRO-XXXX-XXXX" style="text-transform:uppercase"></div>
+      <div class="field"><label for="wizAccessCode">Seller Access Code (Optional — leave blank for 7-day trial)</label><input id="wizAccessCode" type="text" placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></div>
       <div id="wizErrorMsg" style="color:var(--danger);font-size:12.5px;font-weight:600;margin-top:8px"></div>
     </div>
     <div class="modal-foot">
@@ -1071,7 +1071,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       </div>
       <div class="field">
         <label for="licenseCodeInput">Seller Access Code</label>
-        <input id="licenseCodeInput" type="text" placeholder="PRO-XXXX-XXXX" style="text-transform:uppercase;font-weight:700">
+        <input id="licenseCodeInput" type="text" placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-weight:700">
       </div>
       <div id="licenseErrorMsg" style="color:var(--danger);font-size:12.5px;font-weight:600;margin-top:8px"></div>
     </div>
@@ -1140,10 +1140,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.15"></script>
-<script src="./js/core/license.js?v=38.2.7"></script>
-<script src="./js/core/config.js?v=38.2.15"></script>
-<script src="./js/core/drive-sync.js?v=38.2.14"></script>
+<script src="./js/core/store.js?v=38.2.18"></script>
+<script src="./js/core/license.js?v=38.2.19"></script>
+<script src="./js/core/config.js?v=38.2.19"></script>
+<script src="./js/core/drive-sync.js?v=38.2.18"></script>
 <script src="./js/core/drive-snapshot.js?v=38.2.13"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2.12"></script>
 <script src="./js/core/pin-lock.js?v=38.2.12"></script>

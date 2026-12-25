@@ -480,9 +480,14 @@
         var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
         var isRemoteConfigured = Boolean(safeRemoteProfile.shopName && safeRemoteProfile.shopName !== 'YOUR SHOP NAME');
         var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
+        var licSkip = {
+          setupDone: true, licenseActivated: true, activatedCode: true, buyerDeviceId: true,
+          licenseType: true, licenseStatus: true, licenseVerifiedAt: true, licenseId: true,
+          licenseCodeMasked: true, trialStartedAt: true, maxSeenClockMs: true
+        };
         var merged = preferRemote
-          ? mergeNonEmptyFields(lp, safeRemoteProfile, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true })
-          : mergeNonEmptyFields(safeRemoteProfile, lp, { setupDone: true, licenseActivated: true, activatedCode: true, trialStartedAt: true, maxSeenClockMs: true });
+          ? mergeNonEmptyFields(lp, safeRemoteProfile, licSkip)
+          : mergeNonEmptyFields(safeRemoteProfile, lp, licSkip);
         if (!isMeaningfulShopName(merged.shopName) && isMeaningfulShopName(safeRemoteProfile.shopName)) {
           merged.shopName = safeRemoteProfile.shopName;
         }
@@ -490,9 +495,44 @@
           merged.shopName = lp.shopName;
         }
 
-        if (lp.licenseActivated || safeRemoteProfile.licenseActivated) {
+        // Phase 7B: Atomic, validated Buyer ID & licensing identity restore
+        var BUYER_RE = /^CMS-[A-Z0-9]{6}$/;
+        var localBid = (typeof lp.buyerDeviceId === 'string' && BUYER_RE.test(lp.buyerDeviceId.trim().toUpperCase())) ? lp.buyerDeviceId.trim().toUpperCase() : '';
+        var remoteBid = (typeof safeRemoteProfile.buyerDeviceId === 'string' && BUYER_RE.test(safeRemoteProfile.buyerDeviceId.trim().toUpperCase())) ? safeRemoteProfile.buyerDeviceId.trim().toUpperCase() : '';
+        var localRevoked = lp.licenseStatus === 'revoked';
+        var remoteRevoked = safeRemoteProfile.licenseStatus === 'revoked';
+        var sameServerLic = Boolean(lp.licenseId && safeRemoteProfile.licenseId && lp.licenseId === safeRemoteProfile.licenseId);
+
+        if ((remoteRevoked && (!lp.licenseActivated || sameServerLic)) || (localRevoked && (!safeRemoteProfile.licenseActivated || sameServerLic))) {
+          merged.licenseActivated = false;
+          merged.activatedCode = '';
+          merged.licenseStatus = 'revoked';
+          merged.licenseType = safeRemoteProfile.licenseType || lp.licenseType || 'server';
+          merged.licenseId = safeRemoteProfile.licenseId || lp.licenseId || '';
+          merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || lp.licenseCodeMasked || '';
+          merged.buyerDeviceId = remoteBid || localBid || '';
+        } else if (safeRemoteProfile.licenseActivated && !lp.licenseActivated) {
+          // Reinstall / second device: adopt remote Buyer ID + license atomically so buyer-bound codes keep working
+          merged.licenseActivated = true;
+          merged.activatedCode = safeRemoteProfile.activatedCode || '';
+          merged.licenseType = safeRemoteProfile.licenseType || '';
+          merged.licenseStatus = safeRemoteProfile.licenseStatus || '';
+          merged.licenseVerifiedAt = safeRemoteProfile.licenseVerifiedAt || '';
+          merged.licenseId = safeRemoteProfile.licenseId || '';
+          merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || '';
+          merged.buyerDeviceId = remoteBid || localBid || '';
+        } else if (lp.licenseActivated) {
+          // Preserve active local license identity atomically (old backups lacking buyerDeviceId cannot clobber it)
           merged.licenseActivated = true;
           merged.activatedCode = lp.activatedCode || safeRemoteProfile.activatedCode || '';
+          merged.licenseType = lp.licenseType || '';
+          merged.licenseStatus = lp.licenseStatus || '';
+          merged.licenseVerifiedAt = lp.licenseVerifiedAt || '';
+          merged.licenseId = lp.licenseId || '';
+          merged.licenseCodeMasked = lp.licenseCodeMasked || '';
+          merged.buyerDeviceId = localBid || remoteBid || '';
+        } else {
+          merged.buyerDeviceId = (isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || '');
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(safeRemoteProfile.maxSeenClockMs || 0));
         // Anti-trial-reset: always keep the EARLIEST valid trialStartedAt between local & cloud
