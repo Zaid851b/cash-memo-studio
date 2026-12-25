@@ -472,12 +472,12 @@
     if (changed) CMS.saveMemos();
 
     if (safeRemoteProfile) {
-      if (!safeRemoteProfile.firmId || safeRemoteProfile.firmId === activeFid) {
-        var lp = CMS.state.profile;
+      var lp = CMS.state.profile;
+      var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
+      if (isLocalFresh || !safeRemoteProfile.firmId || safeRemoteProfile.firmId === activeFid) {
         var localTsP = parseTs(lp.updatedAt);
         var remoteTsP = parseTs(safeRemoteProfile.updatedAt);
         // Detect if this is a brand-new/unconfigured device so fresh local timestamp NEVER overwrites existing cloud profile
-        var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
         var isRemoteConfigured = Boolean(safeRemoteProfile.shopName && safeRemoteProfile.shopName !== 'YOUR SHOP NAME');
         var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
         var licSkip = {

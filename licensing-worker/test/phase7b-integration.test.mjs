@@ -398,3 +398,28 @@ test('P7D-3. license.js never validates fake CMSL codes, PRO codes, or Master Co
   assert.equal(CMS.license.isValidCode('PRO-0000-0000'), false);
   assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
 });
+
+test('P7D-4. mergeRemoteData restores cloud profile even when remote firmId differs from fresh local firm', () => {
+  const { CMS } = createMockApp();
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.profile = {
+    shopName: 'YOUR SHOP NAME',
+    setupDone: false,
+    updatedAt: '',
+    buyerDeviceId: 'CMS-LOC111'
+  };
+  const remoteProfile = {
+    firmId: 'firm_phone_99',
+    shopName: 'Bastawala Bearing Stores',
+    shopSub: 'Bhavnagar',
+    upiId: 'bastawala@kotakbank',
+    setupDone: true,
+    updatedAt: '2026-12-25T10:00:00.000Z',
+    buyerDeviceId: 'CMS-LOC111'
+  };
+  CMS.drive._mergeRemoteData([], remoteProfile, 'firm_default_01', null);
+  assert.equal(CMS.state.profile.shopName, 'Bastawala Bearing Stores');
+  assert.equal(CMS.state.profile.shopSub, 'Bhavnagar');
+  assert.equal(CMS.state.profile.upiId, 'bastawala@kotakbank');
+  assert.equal(CMS.state.profile.setupDone, true);
+});
