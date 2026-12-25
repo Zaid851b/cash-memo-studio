@@ -63,34 +63,47 @@
   function openFirmEditorModal(editFirmId) {
     var existing = editFirmId ? CMS.firms.getById(editFirmId) : null;
     var isEdit = Boolean(existing);
-    var p = {}, g = {};
     if (isEdit) {
-      var exp = CMS.firms.exportFirmBackup(editFirmId);
-      p = exp.profile || {};
-      g = exp.gstCfg || {};
+      var editBody = '<div class="field" style="margin-bottom:10px"><label for="fmName">Profile Name *</label><input id="fmName" type="text" placeholder="e.g. Primary Profile" value="' + CMS.esc(existing.name) + '"></div>';
+      var editFoot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
+        '<button type="button" class="btn btn-primary" id="fmSaveBtn">Save Profile Name</button>';
+      CMS.openGenericModal('Edit Profile Name', editBody, editFoot, 'modal-sm');
+      $('fmSaveBtn').addEventListener('click', function () {
+        var name = $('fmName').value.trim();
+        if (!name) { CMS.showToast('Profile name is required', 'error'); return; }
+        CMS.firms.updateFirmMeta(editFirmId, { name: name, profileNameOnly: true });
+        CMS.closeModal('genericModal');
+        renderFirmsList();
+        if (CMS.renderFirmSwitcher) CMS.renderFirmSwitcher();
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
+        CMS.showToast('Profile name updated');
+      });
+      return;
     }
+
+    var p = {}, g = {};
     var num = p.docNumbering || CMS.DEFAULT_DOC_NUMBERING;
     var body =
-      '<div class="field" style="margin-bottom:10px"><label>Firm / Business Name *</label><input id="fmName" type="text" placeholder="e.g. ABC Traders" value="' + CMS.esc(isEdit ? existing.name : '') + '"></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>Profile Name *</label><input id="fmName" type="text" placeholder="e.g. Office Profile" value=""></div>' +
       '<div class="grid-2" style="margin-bottom:10px">' +
-        '<div class="field"><label>GSTIN (Optional)</label><input id="fmGstin" type="text" style="text-transform:uppercase" placeholder="24ABCDE1234F1Z5" value="' + CMS.esc(g.supplierGstin || '') + '"></div>' +
-        '<div class="field"><label>State</label><input id="fmState" type="text" value="' + CMS.esc(g.supplierState || '24 - Gujarat') + '"></div>' +
+        '<div class="field"><label>GSTIN (Optional)</label><input id="fmGstin" type="text" style="text-transform:uppercase" placeholder="24ABCDE1234F1Z5" value=""></div>' +
+        '<div class="field"><label>State</label><input id="fmState" type="text" value="24 - Gujarat"></div>' +
       '</div>' +
       '<div class="grid-2" style="margin-bottom:10px">' +
-        '<div class="field"><label>Phone Number</label><input id="fmPhone" type="tel" placeholder="9876543210" value="' + CMS.esc(p.phone || '') + '"></div>' +
-        '<div class="field"><label>Email</label><input id="fmEmail" type="email" placeholder="billing@firm.com" value="' + CMS.esc(p.email || '') + '"></div>' +
+        '<div class="field"><label>Phone Number</label><input id="fmPhone" type="tel" placeholder="9876543210" value=""></div>' +
+        '<div class="field"><label>Email</label><input id="fmEmail" type="email" placeholder="billing@firm.com" value=""></div>' +
       '</div>' +
-      '<div class="field" style="margin-bottom:10px"><label>Business Address</label><textarea id="fmAddress" rows="2" placeholder="Shop No, Street, City - Pincode">' + CMS.esc(p.address || g.supplierAddr || '') + '</textarea></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>Business Address</label><textarea id="fmAddress" rows="2" placeholder="Shop No, Street, City - Pincode"></textarea></div>' +
       '<div class="grid-3" style="margin-bottom:10px">' +
         '<div class="field"><label>Memo Prefix</label><input id="fmMemoPref" type="text" style="text-transform:uppercase" value="' + CMS.esc(num.memoPrefix || 'MEMO') + '"></div>' +
         '<div class="field"><label>GST Prefix</label><input id="fmGstPref" type="text" style="text-transform:uppercase" value="' + CMS.esc(num.gstPrefix || 'GST') + '"></div>' +
         '<div class="field"><label>Quote Prefix</label><input id="fmQuotePref" type="text" style="text-transform:uppercase" value="' + CMS.esc(num.quotePrefix || 'QUO') + '"></div>' +
       '</div>' +
-      (!isEdit ? '<label class="check-label"><input type="checkbox" id="fmSwitchNow" checked> Switch to this firm immediately after creating</label>' : '');
+      '<label class="check-label"><input type="checkbox" id="fmSwitchNow" checked> Switch to this profile immediately after creating</label>';
     var foot = '<button type="button" class="btn" data-close-modal="genericModal">Cancel</button>' +
-      '<button type="button" class="btn btn-primary" id="fmSaveBtn">' + (isEdit ? 'Save Firm Changes' : 'Create Firm') + '</button>';
+      '<button type="button" class="btn btn-primary" id="fmSaveBtn">Create Profile</button>';
 
-    CMS.openGenericModal(isEdit ? ('Edit Profile — ' + existing.name) : 'Create New Firm', body, foot);
+    CMS.openGenericModal('Create New Profile', body, foot);
     $('fmGstin').addEventListener('input', function () {
       var st = CMS.extractStateFromGstin(this.value);
       if (st) $('fmState').value = st;
@@ -367,6 +380,11 @@
     $('gsPayTerms').value = g.paymentTerms || '';
     $('gsTermsText').value = g.termsText || '';
 
+    var qm = CMS.state.quoteMeta || {};
+    if ($('setQuoteValidity')) $('setQuoteValidity').value = qm.validityDays || '15 Days';
+    if ($('setQuoteNote')) $('setQuoteNote').value = qm.quoteNote || '';
+    if ($('setQuoteTerms')) $('setQuoteTerms').value = CMS.state.termsNote || '';
+
     syncBrandingForm();
     renderFirmsList();
   }
@@ -382,6 +400,16 @@
         else if (key === 'branding') syncBrandingForm();
       });
     });
+
+    if ($('bizDetailsTabSegment')) {
+      $('bizDetailsTabSegment').querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var btab = btn.dataset.btab;
+          $('bizDetailsTabSegment').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+          document.querySelectorAll('.biz-subpanel').forEach(function (sp) { sp.hidden = sp.id !== ('bizTab_' + btab); });
+        });
+      });
+    }
 
     if ($('addNewFirmBtn')) {
       $('addNewFirmBtn').addEventListener('click', function () { openFirmEditorModal(''); });
@@ -442,8 +470,28 @@
       g.termsText = $('gsTermsText').value;
       CMS.saveGstCfg();
       CMS.editor.renderPreview(false);
+      if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       CMS.showToast('GST & Bank settings saved');
     });
+
+    if ($('saveQuoteSettingsBtn')) {
+      $('saveQuoteSettingsBtn').addEventListener('click', function () {
+        var qm = CMS.state.quoteMeta || {};
+        qm.validityDays = ($('setQuoteValidity') ? $('setQuoteValidity').value : '').trim() || '15 Days';
+        qm.quoteNote = ($('setQuoteNote') ? $('setQuoteNote').value : '').trim();
+        qm.updatedAt = new Date().toISOString();
+        CMS.state.quoteMeta = qm;
+        if ($('setQuoteTerms')) {
+          CMS.state.termsNote = $('setQuoteTerms').value;
+          CMS.state.termsNoteUpdatedAt = new Date().toISOString();
+          CMS.safeSetItem(CMS.firmKey(CMS.state.activeFirmId, 'termsNote'), CMS.state.termsNote);
+        }
+        CMS.saveGstCfg();
+        if (CMS.editor && CMS.editor.renderPreview) CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
+        CMS.showToast('Quotation settings saved');
+      });
+    }
 
     $('settingsConnectDriveBtn').addEventListener('click', function () {
       CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Google Drive connected & synced for ' + CMS.state.profile.shopName); })

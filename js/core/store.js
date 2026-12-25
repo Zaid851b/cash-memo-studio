@@ -847,7 +847,11 @@
     var f = registry.firms.find(function (x) { return x.firmId === firmId; });
     if (!f) return;
     if (window.CMS && window.CMS.state && window.CMS.state.activeFirmId === firmId) {
-      f.name = (window.CMS.state.profile.shopName || f.name || 'Business').trim();
+      var curName = String(f.name || '').trim();
+      var isDefaultName = !curName || curName === 'Primary Business' || curName === 'YOUR SHOP NAME' || curName === 'Business';
+      if (!f.customProfileName && isDefaultName && window.CMS.state.profile.shopName && window.CMS.state.profile.shopName !== 'YOUR SHOP NAME') {
+        f.name = String(window.CMS.state.profile.shopName).trim();
+      }
       f.gstin = (window.CMS.state.gstCfg.supplierGstin || '').trim();
       f.state = (window.CMS.state.gstCfg.supplierState || '').trim();
       f.updatedAt = new Date().toISOString();
@@ -987,6 +991,9 @@
     },
     saveModeBranding: function () {
       var fid = this.state.activeFirmId;
+      if (this.state.modeBranding && typeof this.state.modeBranding === 'object') {
+        this.state.modeBranding.updatedAt = new Date().toISOString();
+      }
       return safeSetItem(firmKey(fid, 'modeBranding'), JSON.stringify(this.state.modeBranding || {}));
     },
     saveTheme: function (mode) {
@@ -1019,6 +1026,12 @@
     },
     saveGstCfg: function () {
       var fid = this.state.activeFirmId;
+      if (this.state.gstCfg && typeof this.state.gstCfg === 'object') {
+        this.state.gstCfg.updatedAt = new Date().toISOString();
+      }
+      if (this.state.quoteMeta && typeof this.state.quoteMeta === 'object' && !this.state.quoteMeta.updatedAt) {
+        this.state.quoteMeta.updatedAt = new Date().toISOString();
+      }
       var ok1 = safeSetItem(firmKey(fid, 'gstCfg'), JSON.stringify(this.state.gstCfg));
       var ok2 = safeSetItem(firmKey(fid, 'docMode'), this.state.docMode);
       var ok3 = safeSetItem(firmKey(fid, 'quoteMeta'), JSON.stringify(this.state.quoteMeta));
@@ -1317,6 +1330,16 @@
         var f = registry.firms.find(function (x) { return x.firmId === firmId; });
         if (!f) return false;
         var u = updates || {};
+        if (u.profileNameOnly === true) {
+          if (u.name && String(u.name).trim()) {
+            f.name = String(u.name).trim();
+            f.customProfileName = true;
+            f.updatedAt = new Date().toISOString();
+            saveRegistry();
+            if (window.CMS && window.CMS.renderFirmSwitcher) window.CMS.renderFirmSwitcher();
+          }
+          return true;
+        }
         var bundle = readFirmBundle(firmId);
         if (u.name && String(u.name).trim()) {
           f.name = String(u.name).trim();

@@ -488,3 +488,31 @@ test('P7D-5. findOrCreateSheet discovers existing firm sheet by suffix when offl
   assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-bastawala-123');
   assert.equal(CMS.state.profile.shopName, 'Bastawala Bearing Stores');
 });
+
+test('P7D-6. newer remote gstCfg, modeBranding, termsNote, and quoteMeta overwrite stale local settings', () => {
+  const { CMS } = createMockApp();
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.gstCfg = { supplierName: 'Old Firm', bankAcNo: '111', updatedAt: '2026-12-25T08:00:00.000Z' };
+  CMS.state.modeBranding = { updatedAt: '2026-12-25T08:00:00.000Z', gst: { upiId: 'old@upi', showQr: false } };
+  CMS.state.termsNote = 'Old Terms';
+  CMS.state.termsNoteUpdatedAt = '2026-12-25T08:00:00.000Z';
+  CMS.state.quoteMeta = { validityDays: '7 Days', quoteNote: 'Old Note', updatedAt: '2026-12-25T08:00:00.000Z' };
+
+  const remoteBundle = {
+    firmId: 'firm_default_01',
+    updatedAt: '2026-12-25T12:00:00.000Z',
+    gstCfg: { supplierName: 'Bastawala Bearing Stores', bankAcNo: '999888', updatedAt: '2026-12-25T12:00:00.000Z' },
+    modeBranding: { updatedAt: '2026-12-25T12:00:00.000Z', gst: { upiId: 'bastawala@kotakbank', showQr: true } },
+    termsNote: 'New Delivery Terms',
+    termsNoteUpdatedAt: '2026-12-25T12:00:00.000Z',
+    quoteMeta: { validityDays: '30 Days', quoteNote: 'New Note', updatedAt: '2026-12-25T12:00:00.000Z' }
+  };
+
+  CMS.drive._mergeRemoteData([], null, 'firm_default_01', remoteBundle);
+  assert.equal(CMS.state.gstCfg.supplierName, 'Bastawala Bearing Stores');
+  assert.equal(CMS.state.gstCfg.bankAcNo, '999888');
+  assert.equal(CMS.state.modeBranding.gst.upiId, 'bastawala@kotakbank');
+  assert.equal(CMS.state.modeBranding.gst.showQr, true);
+  assert.equal(CMS.state.termsNote, 'New Delivery Terms');
+  assert.equal(CMS.state.quoteMeta.validityDays, '30 Days');
+});
