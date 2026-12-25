@@ -1008,6 +1008,7 @@
           updateSyncBadge('idle');
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
           if (CMS.settings && CMS.settings.syncForms) CMS.settings.syncForms();
+          if (CMS.designer && CMS.designer.applyToSheets) CMS.designer.applyToSheets();
           if (CMS.editor && CMS.editor.renderPreview) CMS.editor.renderPreview(false);
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
@@ -1154,12 +1155,25 @@
     return apiFetch(url, options);
   }
 
+  var _lastFocusSyncMs = 0;
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('online', function () {
       if (CMS.state && CMS.state.pendingSync) {
         pushIfConnected();
       }
     });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        var now = Date.now();
+        if (now - _lastFocusSyncMs < 30000) return;
+        var dm = CMS.state && CMS.state.driveMeta;
+        if (dm && (dm.spreadsheetId || dm.connectedEmail)) {
+          _lastFocusSyncMs = now;
+          pushIfConnected();
+        }
+      });
+    }
   }
 
   CMS.drive = {
