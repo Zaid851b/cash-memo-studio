@@ -532,6 +532,19 @@
     if ($('settingsBuildVersion') && CMS.BUILD_VERSION) {
       $('settingsBuildVersion').textContent = 'Build: ' + CMS.BUILD_VERSION;
     }
+    (function dismissAppSplash() {
+      var splash = $('cmsAppSplash');
+      if (!splash) return;
+      var hide = function () {
+        splash.classList.add('is-hidden');
+        setTimeout(function () { if (splash.parentNode) splash.remove(); }, 320);
+      };
+      if (CMS.pinLock && CMS.pinLock.isLocked()) {
+        hide();
+      } else {
+        setTimeout(hide, 360);
+      }
+    })();
     setTimeout(requestPersistentStorageOnce, 1500);
     if (CMS.state.corruptedKeys && CMS.state.corruptedKeys.length) {
       CMS.showToast('Recovered from corrupted browser storage. Export a backup in Settings.', 'error');
