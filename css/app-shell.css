@@ -2843,6 +2843,8 @@ body.theme-dark .table-wrap {
   box-shadow: none;
 }
 body.theme-dark .firm-card,
+body.theme-dark .cloud-status-box,
+body.theme-dark .sync-health-panel,
 body.theme-dark .totals-summary-box,
 body.theme-dark .des-mode-box,
 body.theme-dark .qr-lock-mini,
@@ -2852,9 +2854,19 @@ body.theme-dark .alert-banner,
 body.theme-dark .quick-action-tile,
 body.theme-dark .firm-pick-row,
 body.theme-dark .des-preset-chip,
-body.theme-dark .cms-tl-step {
-  background: #070709;
-  border-color: rgba(255, 255, 255, 0.15);
+body.theme-dark .cms-tl-step,
+body.theme-dark .modal-foot,
+body.theme-dark .drawer-foot,
+body.theme-dark .edit-banner {
+  background: #060608;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+}
+body.theme-dark .cloud-status-text,
+body.theme-dark .firm-card strong,
+body.theme-dark .sync-health-grid strong,
+body.theme-dark .totals-row strong {
+  color: #ffffff;
 }
 body.theme-dark .firm-card.is-active {
   background: #070709;
