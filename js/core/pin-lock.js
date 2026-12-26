@@ -51,6 +51,7 @@
   var otpCooldownUntil = 0;
   var otpCooldownTimer = null;
   var statusCheckInFlight = null;
+  var silentRestoreInFlight = null;
   var settingsBound = false;
   var lastCheckedToken = '';
 
@@ -647,6 +648,12 @@
     }
   }
 
+  function canAttemptSilentGoogleRestore() {
+    if (!CMS.driveAutoReconnect || !CMS.driveAutoReconnect.attemptSilentReconnect) return false;
+    var dm = CMS.state && CMS.state.driveMeta;
+    return Boolean(dm && (dm.spreadsheetId || dm.connectedEmail || dm.permanentlyBound));
+  }
+
   function verifyAuthoritativeStatus(forceCheck) {
     if (statusCheckInFlight && !forceCheck) return statusCheckInFlight;
 
@@ -662,6 +669,28 @@
     var token = getGoogleAccessToken();
     if (!token) {
       if (prefs.lastKnownEnabled || serverEnabled === true) {
+        if (navigator.onLine !== false && canAttemptSilentGoogleRestore()) {
+          if (silentRestoreInFlight) return silentRestoreInFlight;
+          lockState = 'checking';
+          showLockOverlay('checking', 'Restoring Google session...');
+          silentRestoreInFlight = CMS.driveAutoReconnect.attemptSilentReconnect('pin_lock').then(function () {
+            silentRestoreInFlight = null;
+            if (getGoogleAccessToken()) {
+              return verifyAuthoritativeStatus(true);
+            }
+            lockState = 'locked';
+            showLockOverlay(navigator.onLine === false ? 'offline' : 'auth_needed');
+            refreshSettingsUI();
+            return false;
+          }).catch(function () {
+            silentRestoreInFlight = null;
+            lockState = 'locked';
+            showLockOverlay(navigator.onLine === false ? 'offline' : 'auth_needed');
+            refreshSettingsUI();
+            return false;
+          });
+          return silentRestoreInFlight;
+        }
         lockState = 'locked';
         showLockOverlay(navigator.onLine === false ? 'offline' : 'auth_needed');
         refreshSettingsUI();
