@@ -786,7 +786,7 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
 .mob-act-icon:active { transform: scale(0.92); }
 .mob-act-icon.is-wa { background: #16a34a; border-color: #16a34a; color: #ffffff; }
 .mob-act-icon.is-primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
-body.theme-dark .mob-act-icon.is-primary { color: #042f2e; }
+body.theme-dark .mob-act-icon.is-primary { color: #09090b; }
 
 /* v35.4 Sync Status Dot States & 360px Mobile Sticky Bar Safety */
 .sync-dot.warn { background: #f59e0b; }
@@ -1528,7 +1528,7 @@ details.disclosure[open] > *:not(summary) {
     border-bottom: 1px solid var(--border);
   }
   body.theme-dark #viewEditor .mobile-editor-switch {
-    background: rgba(11, 17, 32, 0.90);
+    background: rgba(10, 10, 12, 0.90);
   }
   #viewEditor .mobile-editor-switch .segmented {
     padding: 2.5px;
@@ -1573,7 +1573,7 @@ details.disclosure[open] > *:not(summary) {
     box-shadow: 0 1px 3px rgba(15, 118, 110, 0.28);
   }
   body.theme-dark #viewEditor #docModeSegment button.active {
-    color: #042f2e;
+    color: #09090b;
   }
 
   /* Compact crisp form labels & inputs inside Bill Editor only */
@@ -1780,8 +1780,8 @@ details.disclosure[open] > *:not(summary) {
     gap: 5px;
   }
   body.theme-dark.mob-editor-edit #viewEditor .editor-draft-actions {
-    background: rgba(17, 24, 39, 0.95);
-    border-top-color: #334155;
+    background: rgba(20, 20, 24, 0.96);
+    border-top-color: rgba(255, 255, 255, 0.10);
     box-shadow: 0 -8px 24px -10px rgba(0, 0, 0, 0.5);
   }
   #viewEditor .draft-status-row { justify-content: center; }
@@ -1840,8 +1840,8 @@ details.disclosure[open] > *:not(summary) {
     box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.45);
   }
   body.theme-dark .mobile-sticky-total {
-    background: rgba(17, 24, 39, 0.94);
-    border-color: rgba(148, 163, 184, 0.22);
+    background: rgba(20, 20, 24, 0.95);
+    border-color: rgba(255, 255, 255, 0.14);
   }
   .mob-sticky-meta {
     font-size: 10px;
@@ -2220,7 +2220,7 @@ details.disclosure[open] > *:not(summary) {
   -webkit-backdrop-filter: blur(14px);
 }
 body.theme-dark .topbar {
-  background: rgba(17, 24, 39, 0.82);
+  background: rgba(15, 15, 19, 0.86);
 }
 .mobile-bottom-nav {
   background: rgba(255, 255, 255, 0.86);
@@ -2228,7 +2228,7 @@ body.theme-dark .topbar {
   -webkit-backdrop-filter: blur(16px);
 }
 body.theme-dark .mobile-bottom-nav {
-  background: rgba(17, 24, 39, 0.88);
+  background: rgba(15, 15, 19, 0.88);
 }
 
 /* Dark mode card depth & crisp borders */
@@ -2287,7 +2287,7 @@ body.theme-dark .cms-seg-indicator {
   box-shadow: 0 1px 3px rgba(15, 118, 110, 0.28);
 }
 body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > button.active {
-  color: #042f2e;
+  color: #09090b;
 }
 
 /* Accent Color Swatches */
@@ -2890,4 +2890,13 @@ body.theme-dark .cms-scroll-top-btn {
 }
 body.theme-dark #cmdPaletteModal .modal-panel {
   background: rgba(20, 20, 24, 0.92);
+}
+body.theme-dark .alert-row,
+body.theme-dark .quick-action-tile,
+body.theme-dark .firm-pick-row {
+  background: #1a1a20;
+  border-color: rgba(255, 255, 255, 0.10);
+}
+body.theme-dark .cmd-row:hover {
+  background: #22222a;
 }

@@ -255,7 +255,7 @@ textarea { min-height: 76px; resize: vertical; }
   background: var(--primary-hover);
   border-color: var(--primary-hover);
 }
-body.theme-dark .btn-primary { color: #042f2e; font-weight: 700; }
+body.theme-dark .btn-primary { color: #09090b; font-weight: 700; }
 
 .btn-wa {
   background: var(--wa);
