@@ -12,11 +12,11 @@
   var ACCENT_PREF_KEY = 'cms_accent_pref_v1';
 
   var ACCENTS = {
-    teal:    { label: 'Teal',    light: '#0f766e', lightHover: '#0d9488', dark: '#14b8a6', darkHover: '#2dd4bf', rgbL: '15, 118, 110',  rgbD: '20, 184, 166' },
-    blue:    { label: 'Blue',    light: '#1d4ed8', lightHover: '#2563eb', dark: '#60a5fa', darkHover: '#93c5fd', rgbL: '29, 78, 216',   rgbD: '96, 165, 250' },
-    indigo:  { label: 'Indigo',  light: '#4338ca', lightHover: '#4f46e5', dark: '#818cf8', darkHover: '#a5b4fc', rgbL: '67, 56, 202',   rgbD: '129, 140, 248' },
-    emerald: { label: 'Emerald', light: '#047857', lightHover: '#059669', dark: '#34d399', darkHover: '#6ee7b7', rgbL: '4, 120, 87',    rgbD: '52, 211, 153' },
-    amber:   { label: 'Amber',   light: '#b45309', lightHover: '#d97706', dark: '#fbbf24', darkHover: '#fcd34d', rgbL: '180, 83, 9',    rgbD: '251, 191, 36' }
+    teal:    { label: 'Teal',    light: '#0f766e', lightHover: '#0d9488', dark: '#2dd4bf', darkBtn: '#0d9488', darkHover: '#14b8a6', rgbL: '15, 118, 110',  rgbD: '45, 212, 191' },
+    blue:    { label: 'Blue',    light: '#1d4ed8', lightHover: '#2563eb', dark: '#60a5fa', darkBtn: '#2563eb', darkHover: '#3b82f6', rgbL: '29, 78, 216',   rgbD: '96, 165, 250' },
+    indigo:  { label: 'Indigo',  light: '#4338ca', lightHover: '#4f46e5', dark: '#818cf8', darkBtn: '#4f46e5', darkHover: '#6366f1', rgbL: '67, 56, 202',   rgbD: '129, 140, 248' },
+    emerald: { label: 'Emerald', light: '#047857', lightHover: '#059669', dark: '#34d399', darkBtn: '#059669', darkHover: '#10b981', rgbL: '4, 120, 87',    rgbD: '52, 211, 153' },
+    amber:   { label: 'Amber',   light: '#b45309', lightHover: '#d97706', dark: '#fbbf24', darkBtn: '#d97706', darkHover: '#f59e0b', rgbL: '180, 83, 9',    rgbD: '251, 191, 36' }
   };
 
   /* ---------------- 1. SLIDING TAB INDICATOR ---------------- */
@@ -99,12 +99,15 @@
     var k = ACCENTS[key] ? key : 'teal';
     var a = ACCENTS[k];
     var isDark = document.body.classList.contains('theme-dark');
-    var root = document.documentElement;
-    root.style.setProperty('--primary', isDark ? a.dark : a.light);
-    root.style.setProperty('--primary-hover', isDark ? a.darkHover : a.lightHover);
+    var targets = [document.documentElement, document.body];
     var rgb = isDark ? a.rgbD : a.rgbL;
-    root.style.setProperty('--primary-soft', 'rgba(' + rgb + ', ' + (isDark ? '0.15' : '0.10') + ')');
-    root.style.setProperty('--primary-border', 'rgba(' + rgb + ', ' + (isDark ? '0.34' : '0.25') + ')');
+    targets.forEach(function (el) {
+      el.style.setProperty('--primary', isDark ? a.dark : a.light);
+      el.style.setProperty('--primary-btn', isDark ? a.darkBtn : a.light);
+      el.style.setProperty('--primary-hover', isDark ? a.darkHover : a.lightHover);
+      el.style.setProperty('--primary-soft', 'rgba(' + rgb + ', ' + (isDark ? '0.14' : '0.10') + ')');
+      el.style.setProperty('--primary-border', 'rgba(' + rgb + ', ' + (isDark ? '0.32' : '0.25') + ')');
+    });
     try { localStorage.setItem(ACCENT_PREF_KEY, k); } catch (e) {}
     document.querySelectorAll('#cmsAccentPicker [data-accent]').forEach(function (sw) {
       sw.classList.toggle('active', sw.dataset.accent === k);

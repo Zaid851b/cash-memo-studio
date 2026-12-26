@@ -786,7 +786,11 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
 .mob-act-icon:active { transform: scale(0.92); }
 .mob-act-icon.is-wa { background: #16a34a; border-color: #16a34a; color: #ffffff; }
 .mob-act-icon.is-primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
-body.theme-dark .mob-act-icon.is-primary { color: #09090b; }
+body.theme-dark .mob-act-icon.is-primary {
+  background: var(--primary-btn, #0d9488);
+  border-color: var(--primary-btn, #0d9488);
+  color: #ffffff;
+}
 
 /* v35.4 Sync Status Dot States & 360px Mobile Sticky Bar Safety */
 .sync-dot.warn { background: #f59e0b; }
@@ -1573,7 +1577,7 @@ details.disclosure[open] > *:not(summary) {
     box-shadow: 0 1px 3px rgba(15, 118, 110, 0.28);
   }
   body.theme-dark #viewEditor #docModeSegment button.active {
-    color: #09090b;
+    color: #ffffff;
   }
 
   /* Compact crisp form labels & inputs inside Bill Editor only */
@@ -2287,7 +2291,10 @@ body.theme-dark .cms-seg-indicator {
   box-shadow: 0 1px 3px rgba(15, 118, 110, 0.28);
 }
 body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > button.active {
-  color: #09090b;
+  color: #ffffff;
+}
+body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > .cms-seg-indicator {
+  background: var(--primary-btn, #0d9488);
 }
 
 /* Accent Color Swatches */
@@ -2834,9 +2841,9 @@ body.theme-dark .firm-card {
   border-color: rgba(255, 255, 255, 0.10);
 }
 body.theme-dark .firm-card.is-active {
-  background: linear-gradient(135deg, var(--primary-soft) 0%, #1a1a20 75%);
+  background: #18181f;
   border-color: var(--primary-border);
-  box-shadow: 0 0 0 1px var(--primary-border);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 body.theme-dark .totals-summary-box,
 body.theme-dark .des-mode-box,
@@ -2870,9 +2877,21 @@ body.theme-dark .filter-pill {
   color: #d4d4d8;
 }
 body.theme-dark .filter-pill.active {
-  background: var(--primary-soft);
-  border-color: var(--primary-border);
-  color: var(--primary);
+  background: #f4f4f5;
+  border-color: #f4f4f5;
+  color: #09090b;
+}
+body.theme-dark #settingsLogoPreview,
+body.theme-dark #settingsQrPreview,
+body.theme-dark #settingsSigPreview {
+  background: #ffffff;
+  color: #0f172a;
+}
+body.theme-dark .dash-hero {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+body.theme-dark .cms-aura-hero {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.08) 0%, #141418 75%);
 }
 body.theme-dark .data-table th {
   background: #1a1a20;
