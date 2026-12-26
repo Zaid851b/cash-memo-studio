@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   /* Core Neutral Palette */
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -52,6 +53,7 @@
 }
 
 body.theme-dark {
+  color-scheme: dark;
   --bg: #0b1120;
   --surface: #111827;
   --surface-subtle: #1e293b;

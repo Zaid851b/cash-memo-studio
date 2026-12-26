@@ -895,7 +895,7 @@
         ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div>'
         : '';
       var bottomHtml = isLast
-        ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
+        ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
             '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
             qQrBlock + qSigBlock +
           '</div>'

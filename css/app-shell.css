@@ -2751,3 +2751,60 @@ body.theme-dark #cmdPaletteModal .modal-panel {
   justify-content: center;
 }
 .cms-scroll-top-btn[hidden] { display: none; }
+
+/* ================= DARK MODE VISUAL GLITCH FIXES (v38.2.32) ================= */
+body.theme-dark .cms-seg-indicator {
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+}
+body.theme-dark .segmented.cms-has-indicator > button.active {
+  color: #f8fafc;
+}
+body.theme-dark .cms-qty-stepper {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}
+body.theme-dark .cms-qty-btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+body.theme-dark .cms-chip-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+}
+body.theme-dark .cms-sync-popover {
+  background: rgba(17, 24, 39, 0.96);
+  border-color: var(--border-strong);
+}
+body.theme-dark .cms-float-total-pill,
+body.theme-dark .cms-scroll-top-btn {
+  background: rgba(17, 24, 39, 0.94);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+body.theme-dark .cms-aura-pct {
+  background: rgba(15, 23, 42, 0.72);
+}
+body.theme-dark .empty-state::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3C/svg%3E");
+}
+body.theme-dark input::placeholder,
+body.theme-dark textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+body.theme-dark .data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+body.theme-dark .mobile-sticky-total {
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+body.theme-dark .mob-act-icon {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}

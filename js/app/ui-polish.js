@@ -38,11 +38,12 @@
     var segRect = seg.getBoundingClientRect();
     var btnRect = active.getBoundingClientRect();
     if (!segRect.width || !btnRect.width) return;
-    var left = btnRect.left - segRect.left + seg.scrollLeft;
+    var left = btnRect.left - segRect.left - (seg.clientLeft || 0) + seg.scrollLeft;
+    var top = btnRect.top - segRect.top - (seg.clientTop || 0);
     ind.style.opacity = '1';
     ind.style.width = btnRect.width + 'px';
     ind.style.height = btnRect.height + 'px';
-    ind.style.transform = 'translate3d(' + left + 'px, 0, 0)';
+    ind.style.transform = 'translate3d(' + left + 'px, ' + top + 'px, 0)';
   }
 
   function initSegmentedIndicators() {
@@ -67,6 +68,11 @@
     });
     window.addEventListener('resize', function () {
       document.querySelectorAll('.segmented').forEach(syncSegIndicator);
+    }, { passive: true });
+    document.addEventListener('click', function () {
+      requestAnimationFrame(function () {
+        document.querySelectorAll('.segmented').forEach(syncSegIndicator);
+      });
     }, { passive: true });
   }
 

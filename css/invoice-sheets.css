@@ -1138,11 +1138,32 @@ table.gst-items-table tr.gst-total-bar td {
   object-fit: contain;
 }
 
-/* Extended Pro Designer Styles (v38.2.24 — Verified Real Sheet Selectors) */
-.invoice-sheet.memo-paper-white { background: #ffffff; }
-.invoice-sheet.memo-paper-ivory { background: #fffdf7 !important; }
-.invoice-sheet.memo-paper-cool-tint { background: #f8fafc !important; }
-.invoice-sheet.memo-paper-cream-ledger { background: #fefce8 !important; }
+/* Extended Pro Designer Styles (v38.2.32 — Verified Real Sheet & Quotation Paper Tint) */
+.gst-footer-dock { background: #fafbfd; }
+.invoice-sheet.memo-paper-white { background: #ffffff !important; }
+.invoice-sheet.memo-paper-ivory { background: #fdf7e7 !important; }
+.invoice-sheet.memo-paper-cool-tint { background: #edf4fc !important; }
+.invoice-sheet.memo-paper-cream-ledger { background: #fcf3cf !important; }
+
+.invoice-sheet:is(.memo-paper-ivory, .memo-paper-cool-tint, .memo-paper-cream-ledger) :is(
+  .gst-table-wrap,
+  .gst-items-table tbody tr:nth-child(odd),
+  .gst-party-meta-grid,
+  .gst-receiver-cell,
+  .gst-invoice-meta-cell,
+  .gst-totals-bar,
+  .gst-footer-dock,
+  .gst-bank-box,
+  .gst-terms-box,
+  .gst-auth-box,
+  .items tbody tr:nth-child(odd),
+  .invoice-sheet.memo-tbl-grid .items tbody tr:nth-child(even),
+  .invoice-sheet.memo-tbl-minimal .items tbody td,
+  .qr-box
+) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
 
 .invoice-sheet.memo-frame-clean { box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08); }
 .invoice-sheet.memo-frame-double { border: 4px double var(--memo-primary, #081b33) !important; }
