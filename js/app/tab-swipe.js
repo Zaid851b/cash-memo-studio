@@ -184,7 +184,10 @@
 
     // 2. Khata Ledger: All Documents | Cash Memos | GST Invoices | Quotations
     var viewKhata = document.getElementById('viewKhata');
-    bindSwipeZone(viewKhata, function () {
+    bindSwipeZone(viewKhata, function (target) {
+      if (target && target.closest && target.closest('#khataTableBody tr')) {
+        return null;
+      }
       return {
         tabContainer: document.getElementById('khataDocTypePills'),
         animateTarget: viewKhata.querySelector('.table-wrap')

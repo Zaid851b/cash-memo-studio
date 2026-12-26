@@ -165,7 +165,10 @@
             } else {
               arr.push(target);
             }
-            if (CMS.editor && CMS.editor.refreshFromStore) CMS.editor.refreshFromStore();
+            if (CMS.editor && CMS.editor.renderItemEditors && CMS.editor.renderPreview) {
+              CMS.editor.renderItemEditors();
+              CMS.editor.renderPreview(true);
+            }
             if (CMS.showToast) CMS.showToast('Added ' + it.description);
           });
         });
@@ -214,6 +217,7 @@
       strip.classList.remove('cms-focus-glow');
       void strip.offsetWidth;
       strip.classList.add('cms-focus-glow');
+      renderEditorQuickChips();
     });
   }
 
