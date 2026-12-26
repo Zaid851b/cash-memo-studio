@@ -97,16 +97,17 @@ function createMockApp({ licenseBackendUrl = '', fetchImpl = null } = {}) {
   return { ctx, CMS: ctx.CMS, localStorage, storage, consoleLogs };
 }
 
-test('P7B-1. legacy PRO-* codes stay valid while CMSL-* is NEVER validated locally', () => {
+test('P7B-1. client-side licensing secrets are removed and neither PRO-* nor CMSL-* is validated locally', () => {
   const { CMS } = createMockApp();
   CMS.state.profile = {
     buyerDeviceId: 'CMS-ABC234',
     trialStartedAt: new Date().toISOString(),
     maxSeenClockMs: Date.now()
   };
-  const legacyCode = CMS.license.expectedBuyerCode('CMS-ABC234');
-  assert.match(legacyCode, /^PRO-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-  assert.equal(CMS.license.isValidCode(legacyCode), true);
+  assert.equal(typeof CMS.license.expectedBuyerCode, 'undefined');
+  assert.ok(!LICENSE_JS.includes('_SEC_PEP'));
+  assert.ok(!LICENSE_JS.includes('_MASTER_DIGESTS'));
+  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
 
   const serverCode = 'CMSL-ABCD-EFGH-1234-5678';
   assert.equal(CMS.license.isServerCodeFormat(serverCode), true);
@@ -170,9 +171,8 @@ test('P7B-4. evaluate() distinguishes legacy, server, revoked, unverified, trial
   CMS.state.profile = { trialStartedAt: new Date(Date.now() - 8 * 86400000).toISOString(), maxSeenClockMs: Date.now(), buyerDeviceId: 'CMS-ABC234', licenseActivated: false };
   assert.equal(CMS.license.evaluate().status, 'expired');
 
-  // Legacy active
-  const leg = CMS.license.expectedBuyerCode('CMS-ABC234');
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: leg, licenseType: 'legacy', licenseStatus: 'active' };
+  // Legacy active (already-activated profile preserved without client-side secrets)
+  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'PRO-ABCD-EFGH', licenseType: 'legacy', licenseStatus: 'active' };
   const legInfo = CMS.license.evaluate();
   assert.equal(legInfo.status, 'activated');
   assert.equal(legInfo.licenseType, 'legacy');
@@ -383,18 +383,156 @@ test('P7D-1. reverifyActiveServerLicense handles ok, offline preserve, not_found
   assert.equal(app.CMS.license.evaluate().expired, true);
 });
 
-test('P7D-2. index.html accepts CMSL placeholders and repo config.js keeps production fail-closed', () => {
+test('P7D-2. index.html accepts CMSL placeholders and config.js points only to approved licensing Worker', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX"'));
-  assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: ''"));
-  assert.ok(!CONFIG_JS.includes('cms-licensing.zdbastawala.workers.dev'));
+  assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
+  assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));
+  assert.ok(!CONFIG_JS.includes('http://'));
 });
 
-test('P7D-3. license.js never validates fake CMSL codes or Master Code bypasses wrongly', () => {
+test('P7D-3. license.js never validates fake CMSL codes, PRO codes, or Master Code bypasses locally', () => {
   const { CMS } = createMockApp();
   CMS.state.profile = { buyerDeviceId: 'CMS-TST123', trialStartedAt: new Date().toISOString(), maxSeenClockMs: Date.now() };
   assert.equal(CMS.license.isValidCode('CMSL-0000-0000-0000-0000'), false);
   assert.equal(CMS.license.isValidCode('PRO-0000-0000'), false);
-  // Valid buyer-bound legacy PRO code still passes during transition
-  assert.equal(CMS.license.isValidCode(CMS.license.expectedBuyerCode('CMS-TST123')), true);
+  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
+});
+
+test('P7D-4. mergeRemoteData restores cloud profile even when remote firmId differs from fresh local firm', () => {
+  const { CMS } = createMockApp();
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.profile = {
+    shopName: 'YOUR SHOP NAME',
+    setupDone: false,
+    updatedAt: '',
+    buyerDeviceId: 'CMS-LOC111'
+  };
+  const remoteProfile = {
+    firmId: 'firm_phone_99',
+    shopName: 'Bastawala Bearing Stores',
+    shopSub: 'Bhavnagar',
+    upiId: 'bastawala@kotakbank',
+    setupDone: true,
+    updatedAt: '2026-12-25T10:00:00.000Z',
+    buyerDeviceId: 'CMS-LOC111'
+  };
+  CMS.drive._mergeRemoteData([], remoteProfile, 'firm_default_01', null);
+  assert.equal(CMS.state.profile.shopName, 'Bastawala Bearing Stores');
+  assert.equal(CMS.state.profile.shopSub, 'Bhavnagar');
+  assert.equal(CMS.state.profile.upiId, 'bastawala@kotakbank');
+  assert.equal(CMS.state.profile.setupDone, true);
+});
+
+test('P7D-5. findOrCreateSheet discovers existing firm sheet by suffix when offline shopName differs', async () => {
+  let createdNew = false;
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('userinfo')) return { ok: true, status: 200, json: async () => ({ email: 'owner@example.com' }) };
+      if (u.includes('drive/v3/files') && u.includes('Cash_Memo_Studio_Firm_sc_ult_01')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [] }) };
+      }
+      if (u.includes('drive/v3/files') && u.includes('Cash_Memo_Studio_')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            files: [{ id: 'sheet-bastawala-123', name: 'Cash_Memo_Studio_Firm_Bastawala_Bearing_Stores_ult_01' }]
+          })
+        };
+      }
+      if (u.includes('values:batchGet')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ firmId: 'firm_default_01', shopName: 'Bastawala Bearing Stores', setupDone: true, updatedAt: '2026-12-25T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      if (u.includes('values/CashMemos') || u.includes('values/Settings')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+      }
+      if (u.endsWith('/spreadsheets')) createdNew = true;
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-123', expires_in: 3600 }) })
+      }
+    }
+  };
+  ctx.confirm = () => true;
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.profile = { shopName: 'sc', setupDone: true, updatedAt: '2026-12-25T11:00:00.000Z' };
+  CMS.state.driveMeta = { spreadsheetId: '' };
+  CMS.state.memos = {};
+  CMS.firms = Object.assign(CMS.firms || {}, {
+    cloneActiveAsNewFirm: () => ({ firmId: 'firm_offline_1', name: 'sc' }),
+    clearActiveFirmBusinessModules: () => {
+      CMS.state.profile = { shopName: 'YOUR SHOP NAME', setupDone: false, updatedAt: '' };
+      CMS.state.memos = {};
+    },
+    getById: () => null,
+    updateFirmMeta: () => {}
+  });
+
+  await CMS.drive.connectAndSync(false);
+  assert.equal(createdNew, false);
+  assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-bastawala-123');
+  assert.equal(CMS.state.profile.shopName, 'Bastawala Bearing Stores');
+});
+
+test('P7D-6. newer remote gstCfg, modeBranding, termsNote, and quoteMeta overwrite stale local settings', () => {
+  const { CMS } = createMockApp();
+  CMS.state.activeFirmId = 'firm_default_01';
+  CMS.state.gstCfg = { supplierName: 'Old Firm', bankAcNo: '111', updatedAt: '2026-12-25T08:00:00.000Z' };
+  CMS.state.modeBranding = { updatedAt: '2026-12-25T08:00:00.000Z', gst: { upiId: 'old@upi', showQr: false } };
+  CMS.state.termsNote = 'Old Terms';
+  CMS.state.termsNoteUpdatedAt = '2026-12-25T08:00:00.000Z';
+  CMS.state.quoteMeta = { validityDays: '7 Days', quoteNote: 'Old Note', updatedAt: '2026-12-25T08:00:00.000Z' };
+
+  const remoteBundle = {
+    firmId: 'firm_default_01',
+    updatedAt: '2026-12-25T12:00:00.000Z',
+    gstCfg: { supplierName: 'Bastawala Bearing Stores', bankAcNo: '999888', updatedAt: '2026-12-25T12:00:00.000Z' },
+    modeBranding: { updatedAt: '2026-12-25T12:00:00.000Z', gst: { upiId: 'bastawala@kotakbank', showQr: true } },
+    termsNote: 'New Delivery Terms',
+    termsNoteUpdatedAt: '2026-12-25T12:00:00.000Z',
+    quoteMeta: { validityDays: '30 Days', quoteNote: 'New Note', updatedAt: '2026-12-25T12:00:00.000Z' }
+  };
+
+  CMS.drive._mergeRemoteData([], null, 'firm_default_01', remoteBundle);
+  assert.equal(CMS.state.gstCfg.supplierName, 'Bastawala Bearing Stores');
+  assert.equal(CMS.state.gstCfg.bankAcNo, '999888');
+  assert.equal(CMS.state.modeBranding.gst.upiId, 'bastawala@kotakbank');
+  assert.equal(CMS.state.modeBranding.gst.showQr, true);
+  assert.equal(CMS.state.termsNote, 'New Delivery Terms');
+  assert.equal(CMS.state.quoteMeta.validityDays, '30 Days');
+});
+
+test('P7D-7. all extended Designer layout/style classes exist in invoice-sheets.css', () => {
+  const css = fs.readFileSync(new URL('../../css/invoice-sheets.css', import.meta.url), 'utf8');
+  const designerJs = fs.readFileSync(new URL('../../js/billing/designer.js', import.meta.url), 'utf8');
+  const requiredClasses = [
+    'memo-paper-ivory', 'memo-paper-cool-tint', 'memo-paper-cream-ledger',
+    'memo-frame-double', 'memo-frame-accent-top', 'memo-frame-bordered',
+    'memo-pad-tight', 'memo-pad-wide',
+    'memo-hdr-compact', 'memo-hdr-spacious',
+    'memo-style-split-accent', 'memo-style-dual-tone',
+    'memo-hdiv-accent', 'memo-hdiv-primary', 'memo-hdiv-none',
+    'memo-badge-square', 'memo-badge-pill', 'memo-badge-outline',
+    'memo-th-title', 'memo-tbl-bordered-accent', 'memo-total-outline-accent',
+    'memo-sig-dashed', 'memo-sig-none', 'hide-memo-stamp'
+  ];
+  for (const cls of requiredClasses) {
+    assert.ok(designerJs.includes(cls), `designer.js missing class ${cls}`);
+    assert.ok(css.includes('.' + cls), `invoice-sheets.css missing rule for .${cls}`);
+  }
 });

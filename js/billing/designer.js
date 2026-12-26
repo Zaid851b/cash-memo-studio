@@ -23,7 +23,11 @@
     { id: 'crimson-exec', name: 'Crimson Exec', primary: '#7f1d1d', secondary: '#991b1b', accent: '#dc2626' },
     { id: 'teal-luxury', name: 'Teal & Amber', primary: '#134e4a', secondary: '#115e59', accent: '#d97706' },
     { id: 'charcoal-plat', name: 'Obsidian Gray', primary: '#18181b', secondary: '#27272a', accent: '#71717a' },
-    { id: 'plum-copper', name: 'Plum & Copper', primary: '#3b0764', secondary: '#581c87', accent: '#c2410c' }
+    { id: 'plum-copper', name: 'Plum & Copper', primary: '#3b0764', secondary: '#581c87', accent: '#c2410c' },
+    { id: 'midnight-sapphire', name: 'Sapphire Pro', primary: '#0f172a', secondary: '#1d4ed8', accent: '#38bdf8' },
+    { id: 'forest-gold', name: 'Forest Gold', primary: '#14532d', secondary: '#166534', accent: '#eab308' },
+    { id: 'burgundy-ivory', name: 'Burgundy Rich', primary: '#4c0519', secondary: '#881337', accent: '#f43f5e' },
+    { id: 'copper-onyx', name: 'Copper Onyx', primary: '#1c1917', secondary: '#292524', accent: '#ea580c' }
   ];
 
   function normMode(m) {
@@ -36,10 +40,15 @@
     return CMS.state.designCfg || {};
   }
 
+  var _designSyncTimer = null;
   function saveCurrentModeCfg(cfg) {
     cfg.updatedAt = new Date().toISOString();
     if (CMS.saveModeDesigns) CMS.saveModeDesigns();
     else CMS.saveDesign();
+    if (CMS.drive && CMS.drive.pushIfConnected) {
+      clearTimeout(_designSyncTimer);
+      _designSyncTimer = setTimeout(function () { CMS.drive.pushIfConnected(); }, 1500);
+    }
   }
 
   function isActiveEditorMode() {
@@ -79,14 +88,24 @@
 
       sh.classList.remove(
         'memo-font-modern', 'memo-font-classic', 'memo-font-editorial', 'memo-font-industrial',
+        'memo-font-clean-geometric', 'memo-font-condensed-pro',
         'memo-style-ribbon', 'memo-style-banner', 'memo-style-minimal', 'memo-style-classic-frame',
-        'memo-tbl-zebra', 'memo-tbl-grid', 'memo-tbl-minimal',
-        'memo-total-navy', 'memo-total-gold',
+        'memo-style-split-accent', 'memo-style-dual-tone',
+        'memo-tbl-zebra', 'memo-tbl-grid', 'memo-tbl-minimal', 'memo-tbl-bordered-accent',
+        'memo-total-navy', 'memo-total-gold', 'memo-total-outline-accent',
         'memo-corner-sharp', 'memo-corner-soft', 'memo-corner-pill',
         'memo-align-center', 'memo-align-left',
         'memo-density-compact', 'memo-density-normal', 'memo-density-spacious',
         'memo-border-subtle', 'memo-border-medium', 'memo-border-bold',
-        'hide-memo-qr', 'hide-memo-sig', 'hide-memo-sub'
+        'memo-paper-white', 'memo-paper-ivory', 'memo-paper-cool-tint', 'memo-paper-cream-ledger',
+        'memo-frame-clean', 'memo-frame-double', 'memo-frame-accent-top', 'memo-frame-bordered',
+        'memo-pad-tight', 'memo-pad-normal', 'memo-pad-wide',
+        'memo-hdr-compact', 'memo-hdr-normal', 'memo-hdr-spacious',
+        'memo-hdiv-default', 'memo-hdiv-accent', 'memo-hdiv-primary', 'memo-hdiv-none',
+        'memo-badge-default', 'memo-badge-square', 'memo-badge-pill', 'memo-badge-outline',
+        'memo-th-upper', 'memo-th-title',
+        'memo-sig-solid', 'memo-sig-dashed', 'memo-sig-none',
+        'memo-header-nocaps', 'hide-memo-qr', 'hide-memo-sig', 'hide-memo-sub', 'hide-memo-stamp'
       );
       sh.classList.add(
         'memo-font-' + (cfg.fontFamily || 'modern'),
@@ -96,11 +115,21 @@
         'memo-corner-' + (cfg.cornerStyle || 'soft'),
         'memo-align-' + (cfg.headerAlign || 'center'),
         'memo-density-' + (cfg.rowDensity || 'normal'),
-        'memo-border-' + (cfg.borderStyle || 'subtle')
+        'memo-border-' + (cfg.borderStyle || 'subtle'),
+        'memo-paper-' + (cfg.paperBg || 'white'),
+        'memo-frame-' + (cfg.pageFrame || 'clean'),
+        'memo-pad-' + (cfg.pagePadding || 'normal'),
+        'memo-hdr-' + (cfg.headerSize || 'normal'),
+        'memo-hdiv-' + (cfg.headerDivider || 'default'),
+        'memo-badge-' + (cfg.badgeStyle || 'default'),
+        'memo-th-' + (cfg.tableHeaderCase || 'upper'),
+        'memo-sig-' + (cfg.sigLineStyle || 'solid')
       );
+      if (cfg.headerCaps === false) sh.classList.add('memo-header-nocaps');
       if (!cfg.showQr) sh.classList.add('hide-memo-qr');
       if (!cfg.showSig) sh.classList.add('hide-memo-sig');
       if (!cfg.showSub) sh.classList.add('hide-memo-sub');
+      if (cfg.showStamp === false) sh.classList.add('hide-memo-stamp');
 
       var content = sh.querySelector('.invoice-content') || sh;
       if (content) {
@@ -182,11 +211,12 @@
         '</div>' +
       '</div>' +
       '<div class="des-section" style="border-bottom:0;margin-bottom:6px">' +
-        '<div class="des-section-title">Typography</div>' +
+        '<div class="des-section-title">Typography &amp; Header Case</div>' +
         '<div class="field" style="margin-bottom:10px"><label>Font Family</label><select id="desFont">' +
-          '<option value="modern">Studio Sans (Modern)</option><option value="classic">Classic Serif (Formal)</option><option value="editorial">Editorial Mix (Serif + Sans)</option><option value="industrial">Tech Mono (Compact)</option></select></div>' +
-        '<div class="field"><label>Text Scale <span class="mono muted" id="desScaleVal">' + Math.round(scaleVal * 100) + '%</span></label>' +
+          '<option value="modern">Studio Sans (Modern)</option><option value="classic">Classic Serif (Formal)</option><option value="editorial">Editorial Mix (Serif + Sans)</option><option value="industrial">Tech Mono (Compact)</option><option value="clean-geometric">Geometric Rounded</option><option value="condensed-pro">Condensed Pro</option></select></div>' +
+        '<div class="field" style="margin-bottom:10px"><label>Text Scale <span class="mono muted" id="desScaleVal">' + Math.round(scaleVal * 100) + '%</span></label>' +
           '<input type="range" id="desFontScale" min="0.90" max="1.10" step="0.02" value="' + scaleVal.toFixed(2) + '" class="des-range"></div>' +
+        '<label class="check-label"><input type="checkbox" id="desHeaderCaps" ' + (cfg.headerCaps !== false ? 'checked' : '') + '> Uppercase Shop Header Title</label>' +
       '</div>';
 
     var gstTitleField = designerMode === 'gst'
@@ -198,24 +228,39 @@
         '<div class="des-section-title">Header &amp; Template</div>' +
         '<div class="grid-2" style="margin-bottom:10px">' +
           '<div class="field"><label>Header Style</label><select id="desHeaderStyle">' +
-            '<option value="ribbon">Ribbon Corporate</option><option value="banner">Gradient Banner</option><option value="minimal">Minimal CA Style</option><option value="classic-frame">Framed Double-Border</option></select></div>' +
+            '<option value="ribbon">Ribbon Corporate</option><option value="banner">Gradient Banner</option><option value="minimal">Minimal CA Style</option><option value="classic-frame">Framed Double-Border</option><option value="split-accent">Split Accent Stripe</option><option value="dual-tone">Dual-Tone Executive</option></select></div>' +
           '<div class="field"><label>Alignment</label><select id="desHeaderAlign">' +
             '<option value="center">Centered</option><option value="left">Left Split</option></select></div>' +
+        '</div>' +
+        '<div class="grid-3" style="margin-bottom:10px">' +
+          '<div class="field"><label>Header Height</label><select id="desHeaderSize"><option value="compact">Compact</option><option value="normal">Normal</option><option value="spacious">Spacious</option></select></div>' +
+          '<div class="field"><label>Header Divider</label><select id="desHeaderDivider"><option value="default">Default</option><option value="accent">Accent Line</option><option value="primary">Primary Line</option><option value="none">No Line</option></select></div>' +
+          '<div class="field"><label>Title Badge</label><select id="desBadgeStyle"><option value="default">Default</option><option value="pill">Pill</option><option value="square">Square</option><option value="outline">Outline</option></select></div>' +
         '</div>' +
         gstTitleField +
       '</div>' +
       '<div class="des-section" style="border-bottom:0;margin-bottom:6px">' +
-        '<div class="des-section-title">Table, Density &amp; Borders</div>' +
+        '<div class="des-section-title">Table, Paper &amp; Borders</div>' +
         '<div class="grid-2" style="margin-bottom:10px">' +
-          '<div class="field"><label>Table Style</label><select id="desTableStyle"><option value="zebra">Zebra Striped</option><option value="grid">Full Grid</option><option value="minimal">Clean Lines</option></select></div>' +
-          '<div class="field"><label>Total Bar</label><select id="desTotalStyle"><option value="navy">Primary Dark</option><option value="gold">Accent Gold</option></select></div>' +
+          '<div class="field"><label>Table Style</label><select id="desTableStyle"><option value="zebra">Zebra Striped</option><option value="grid">Full Grid</option><option value="minimal">Clean Lines</option><option value="bordered-accent">Accent Header Grid</option></select></div>' +
+          '<div class="field"><label>Total Bar</label><select id="desTotalStyle"><option value="navy">Primary Dark</option><option value="gold">Accent Gold</option><option value="outline-accent">Accent Outline Box</option></select></div>' +
         '</div>' +
         '<div class="grid-2" style="margin-bottom:10px">' +
           '<div class="field"><label>Row Density</label><select id="desDensity"><option value="compact">Compact</option><option value="normal">Normal</option><option value="spacious">Spacious</option></select></div>' +
           '<div class="field"><label>Border Weight</label><select id="desBorder"><option value="subtle">Subtle</option><option value="medium">Medium</option><option value="bold">Bold</option></select></div>' +
         '</div>' +
-        '<div class="field"><label>Badge &amp; Card Corners</label><select id="desCorner">' +
-          '<option value="sharp">Sharp (2px)</option><option value="soft">Soft (8px)</option><option value="pill">Pill / Rounded</option></select></div>' +
+        '<div class="grid-2" style="margin-bottom:10px">' +
+          '<div class="field"><label>Paper Tint</label><select id="desPaperBg"><option value="white">Pure White</option><option value="ivory">Warm Ivory</option><option value="cool-tint">Cool Ice</option><option value="cream-ledger">Classic Ledger</option></select></div>' +
+          '<div class="field"><label>Page Frame</label><select id="desPageFrame"><option value="clean">Clean Card</option><option value="double">Double Classic Frame</option><option value="accent-top">Top Accent Bar</option><option value="bordered">Full Crisp Border</option></select></div>' +
+        '</div>' +
+        '<div class="grid-2" style="margin-bottom:10px">' +
+          '<div class="field"><label>Page Margins</label><select id="desPagePadding"><option value="tight">Tight</option><option value="normal">Normal</option><option value="wide">Wide</option></select></div>' +
+          '<div class="field"><label>Table Header Case</label><select id="desThCase"><option value="upper">UPPERCASE</option><option value="title">Title Case</option></select></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label>Badge &amp; Card Corners</label><select id="desCorner"><option value="sharp">Sharp (2px)</option><option value="soft">Soft (8px)</option><option value="pill">Pill / Rounded</option></select></div>' +
+          '<div class="field"><label>Signature Line</label><select id="desSigLine"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="none">Hidden</option></select></div>' +
+        '</div>' +
       '</div>';
 
     var gstSectionsBlock = designerMode === 'gst'
@@ -241,6 +286,7 @@
           '<label class="check-label"><input type="checkbox" id="desShowQr" ' + (cfg.showQr ? 'checked' : '') + '> Show UPI QR Box</label>' +
           '<label class="check-label"><input type="checkbox" id="desShowSig" ' + (cfg.showSig ? 'checked' : '') + '> Show Authorized Signature</label>' +
           '<label class="check-label"><input type="checkbox" id="desShowSub" ' + (cfg.showSub ? 'checked' : '') + '> Show Shop Sub-Header / Address</label>' +
+          '<label class="check-label"><input type="checkbox" id="desShowStamp" ' + (cfg.showStamp !== false ? 'checked' : '') + '> Show PAID / UNPAID Status Stamp</label>' +
         '</div>' +
         '<div class="muted" style="font-size:11px;margin-top:8px">Mode-wise Logo, UPI ID &amp; Signature images: <strong>Settings → Logo, QR &amp; Signature</strong>.</div>' +
       '</div>' +
@@ -284,6 +330,7 @@
       $('desAccent').addEventListener('input', function (e) { cfg.presetId = 'custom'; cfg.accentColor = e.target.value; if ($('desAccentHex')) $('desAccentHex').textContent = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desFont').addEventListener('change', function (e) { cfg.fontFamily = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desFontScale').addEventListener('input', function (e) { cfg.fontScale = String(e.target.value); if ($('desScaleVal')) $('desScaleVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desHeaderCaps')) $('desHeaderCaps').addEventListener('change', function (e) { cfg.headerCaps = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     } else if (activeTab === 'layout') {
       $('desHeaderStyle').value = cfg.headerStyle || 'ribbon';
       $('desHeaderAlign').value = cfg.headerAlign || 'center';
@@ -291,9 +338,23 @@
       $('desTotalStyle').value = cfg.totalStyle || 'navy';
       $('desDensity').value = cfg.rowDensity || 'normal';
       $('desBorder').value = cfg.borderStyle || 'subtle';
+      if ($('desPaperBg')) $('desPaperBg').value = cfg.paperBg || 'white';
+      if ($('desPageFrame')) $('desPageFrame').value = cfg.pageFrame || 'clean';
+      if ($('desHeaderSize')) $('desHeaderSize').value = cfg.headerSize || 'normal';
+      if ($('desHeaderDivider')) $('desHeaderDivider').value = cfg.headerDivider || 'default';
+      if ($('desBadgeStyle')) $('desBadgeStyle').value = cfg.badgeStyle || 'default';
+      if ($('desPagePadding')) $('desPagePadding').value = cfg.pagePadding || 'normal';
+      if ($('desThCase')) $('desThCase').value = cfg.tableHeaderCase || 'upper';
+      if ($('desSigLine')) $('desSigLine').value = cfg.sigLineStyle || 'solid';
       $('desCorner').value = cfg.cornerStyle || 'soft';
       $('desHeaderStyle').addEventListener('change', function (e) { cfg.headerStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desHeaderAlign').addEventListener('change', function (e) { cfg.headerAlign = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
+      if ($('desHeaderSize')) $('desHeaderSize').addEventListener('change', function (e) { cfg.headerSize = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desHeaderDivider')) $('desHeaderDivider').addEventListener('change', function (e) { cfg.headerDivider = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desBadgeStyle')) $('desBadgeStyle').addEventListener('change', function (e) { cfg.badgeStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desPagePadding')) $('desPagePadding').addEventListener('change', function (e) { cfg.pagePadding = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desThCase')) $('desThCase').addEventListener('change', function (e) { cfg.tableHeaderCase = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desSigLine')) $('desSigLine').addEventListener('change', function (e) { cfg.sigLineStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       if ($('desGstTitle')) {
         $('desGstTitle').addEventListener('input', function (e) { cfg.gstTitleText = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
       }
@@ -301,6 +362,8 @@
       $('desTotalStyle').addEventListener('change', function (e) { cfg.totalStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desDensity').addEventListener('change', function (e) { cfg.rowDensity = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
       $('desBorder').addEventListener('change', function (e) { cfg.borderStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desPaperBg')) $('desPaperBg').addEventListener('change', function (e) { cfg.paperBg = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desPageFrame')) $('desPageFrame').addEventListener('change', function (e) { cfg.pageFrame = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desCorner').addEventListener('change', function (e) { cfg.cornerStyle = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     } else {
       if ($('desShowHsn')) $('desShowHsn').addEventListener('change', function (e) { cfg.showHsnSummary = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
@@ -313,6 +376,7 @@
       $('desShowQr').addEventListener('change', function (e) { cfg.showQr = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desShowSig').addEventListener('change', function (e) { cfg.showSig = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desShowSub').addEventListener('change', function (e) { cfg.showSub = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      if ($('desShowStamp')) $('desShowStamp').addEventListener('change', function (e) { cfg.showStamp = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desWatermark').addEventListener('input', function (e) { cfg.watermarkText = e.target.value; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desWmOpacity').addEventListener('input', function (e) { cfg.watermarkOpacity = String(e.target.value); if ($('desWmOpVal')) $('desWmOpVal').textContent = Math.round(Number(e.target.value) * 100) + '%'; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
     }

@@ -1,0 +1,16 @@
+{
+  "name": "cash-memo-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Commercial Multi-Firm Cash Memo, GST Tax Invoice, Khata Ledger, Inventory & Thermal POS Workspace",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js && node -e \"console.log('Static build ready')\"",
+    "start": "node server.js",
+    "lint": "node --check server.js && find js -name '*.js' -exec node --check {} +"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

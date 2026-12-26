@@ -1,15 +1,12 @@
-# Local Cloudflare Worker config & secrets (never commit real IDs or secrets)
-licensing-worker/wrangler.toml
-licensing-worker/.dev.vars
-licensing-admin/wrangler.toml
-licensing-admin/.dev.vars
+# Local Cloudflare Wrangler caches and untracked environment configs
+.wrangler/
+**/.wrangler/
 .dev.vars
+**/.dev.vars
 .env
 .env.*
-*.pem
-*.jks
-*.keystore
-*.p12
-*.key
-.wrangler/
 node_modules/
+licensing-worker/wrangler.toml
+licensing-worker/wrangler.staging.toml
+licensing-admin/wrangler.toml
+licensing-admin/wrangler.staging.toml

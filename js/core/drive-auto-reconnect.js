@@ -9,6 +9,7 @@
   var lastAttemptAt = 0;
   var initStarted = false;
   var restoringFlag = false;
+  var inFlightReconnect = null;
   CMS.accountRestore = {
     isRestoring: function () { return restoringFlag; },
     allowOnboardingOverwrite: false
@@ -71,6 +72,10 @@
       return Promise.resolve(true);
     }
 
+    if (inFlightReconnect && reason !== 'firm_switch') {
+      return inFlightReconnect;
+    }
+
     var now = Date.now();
     if (reason !== 'firm_switch' && reason !== 'proactive_timer' && (now - lastAttemptAt) < MIN_COOLDOWN_MS) {
       return Promise.resolve(false);
@@ -79,6 +84,7 @@
 
     function finishReconnect(ok) {
       restoringFlag = false;
+      inFlightReconnect = null;
       if (CMS.licenseEvaluateSetupGate) {
         try { CMS.licenseEvaluateSetupGate(); } catch (e) {}
       }
@@ -86,7 +92,7 @@
     }
 
     restoringFlag = true;
-    return waitForGis(18000).then(function (gisReady) {
+    inFlightReconnect = waitForGis(18000).then(function (gisReady) {
       if (!gisReady || !hasBoundDrive()) {
         return finishReconnect(false);
       }
@@ -107,6 +113,7 @@
       try { CMS.drive.updateSyncBadge('idle'); } catch (e) {}
       return finishReconnect(false);
     });
+    return inFlightReconnect;
   }
 
   function onFirmSwitch() {

@@ -360,17 +360,34 @@
       if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
-          return { spreadsheetId: d.files[0].id, spreadsheetName: sheetTitle };
+          return { spreadsheetId: d.files[0].id, spreadsheetName: d.files[0].name || sheetTitle };
         }
-        return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
-          method: 'POST',
-          body: JSON.stringify({
-            properties: { title: sheetTitle },
-            sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
-          })
-        }).then(function (c) {
-          if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-          return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
+        // Fallback discovery: match any existing Cash_Memo_Studio_Firm_* sheet for this firm suffix (e.g. _ult_01)
+        // so renaming a firm offline (e.g. "sc" vs "Bastawala Bearing Stores") still finds the cloud sheet.
+        var fidSuffix = String((CMS.state && CMS.state.activeFirmId) || '').slice(-6);
+        var broadQ = encodeURIComponent("name contains 'Cash_Memo_Studio_' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+        return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + broadQ + '&orderBy=modifiedTime%20desc&fields=files(id,name)').then(function (bd) {
+          var files = (bd && bd.files) || [];
+          var suffixMatch = fidSuffix
+            ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
+            : null;
+          var legacyMatch = (!suffixMatch && CMS.state && CMS.state.activeFirmId === 'firm_default_01')
+            ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })
+            : null;
+          var found = suffixMatch || legacyMatch;
+          if (found && found.id) {
+            return { spreadsheetId: found.id, spreadsheetName: found.name || sheetTitle };
+          }
+          return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+            method: 'POST',
+            body: JSON.stringify({
+              properties: { title: sheetTitle },
+              sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
+            })
+          }).then(function (c) {
+            if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
+            return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
+          });
         });
       });
     });
@@ -472,12 +489,12 @@
     if (changed) CMS.saveMemos();
 
     if (safeRemoteProfile) {
-      if (!safeRemoteProfile.firmId || safeRemoteProfile.firmId === activeFid) {
-        var lp = CMS.state.profile;
+      var lp = CMS.state.profile;
+      var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
+      if (isLocalFresh || !safeRemoteProfile.firmId || safeRemoteProfile.firmId === activeFid) {
         var localTsP = parseTs(lp.updatedAt);
         var remoteTsP = parseTs(safeRemoteProfile.updatedAt);
         // Detect if this is a brand-new/unconfigured device so fresh local timestamp NEVER overwrites existing cloud profile
-        var isLocalFresh = !lp.setupDone || !lp.shopName || lp.shopName === 'YOUR SHOP NAME' || lp.shopName === 'My Business';
         var isRemoteConfigured = Boolean(safeRemoteProfile.shopName && safeRemoteProfile.shopName !== 'YOUR SHOP NAME');
         var preferRemote = (isLocalFresh && isRemoteConfigured) || (remoteTsP >= localTsP);
         var licSkip = {
@@ -552,26 +569,64 @@
         CMS.state.profile = merged;
         CMS.saveProfile();
 
-        // Keep Multi-Firm registry name in sync with restored shop name (only when changed, to avoid re-hydrating unsaved in-memory state)
+        // Keep Multi-Firm registry name in sync ONLY when profile still has a default placeholder name
         if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.updateFirmMeta) {
           var curMeta = CMS.firms.getById ? CMS.firms.getById(activeFid) : null;
-          if (!curMeta || curMeta.name !== merged.shopName) {
-            try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName }); } catch (e) {}
+          var curMetaName = curMeta ? String(curMeta.name || '').trim() : '';
+          var isDefaultMeta = !curMetaName || curMetaName === 'Primary Business' || curMetaName === 'YOUR SHOP NAME' || curMetaName === 'Business';
+          if (curMeta && !curMeta.customProfileName && isDefaultMeta) {
+            try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName, profileNameOnly: true }); } catch (e) {}
           }
         }
       }
     }
 
-    // Restore full Firm Bundle (GST details, Bank details, Design, Catalog, Parties, Tombstones, Terms, DocMode)
+    // Restore full Firm Bundle (GST details, Bank details, Design, Branding, Catalog, Parties, Tombstones, Terms, DocMode)
     if (safeRemoteBundle) {
-      if (!safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid) {
+      var bundleLocalFresh = !CMS.state.profile || !CMS.state.profile.setupDone || CMS.state.profile.shopName === 'YOUR SHOP NAME';
+      if (bundleLocalFresh || !safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid) {
+        if (typeof safeRemoteBundle.profileName === 'string' && safeRemoteBundle.profileName.trim() && CMS.firms && CMS.firms.updateFirmMeta) {
+          var pm = CMS.firms.getById ? CMS.firms.getById(activeFid) : null;
+          var remBundleTs = parseTs(safeRemoteBundle.updatedAt);
+          var locMetaTs = pm ? parseTs(pm.updatedAt) : 0;
+          if (!pm || !pm.customProfileName || (remBundleTs && remBundleTs > locMetaTs)) {
+            try { CMS.firms.updateFirmMeta(activeFid, { name: safeRemoteBundle.profileName.trim(), profileNameOnly: true }); } catch (e) {}
+          }
+        }
         if (isPlainObject(safeRemoteBundle.gstCfg)) {
           var lg = CMS.state.gstCfg || {};
           var isLocalGstEmpty = !lg.supplierGstin && !lg.supplierName && !lg.bankAcNo;
-          CMS.state.gstCfg = isLocalGstEmpty
+          var remGstTs = parseTs(safeRemoteBundle.gstCfg.updatedAt);
+          var locGstTs = parseTs(lg.updatedAt);
+          var preferRemoteGst = isLocalGstEmpty || (remGstTs && remGstTs >= locGstTs);
+          CMS.state.gstCfg = preferRemoteGst
             ? mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, lg), safeMap(safeRemoteBundle.gstCfg))
             : mergeNonEmptyFields(Object.assign({}, CMS.DEFAULT_GST, safeMap(safeRemoteBundle.gstCfg)), lg);
-          CMS.saveGstCfg();
+          if (CMS.safeSetItem) {
+            CMS.safeSetItem(CMS.firmKey(activeFid, 'gstCfg'), JSON.stringify(CMS.state.gstCfg));
+          } else {
+            CMS.saveGstCfg();
+          }
+        }
+        if (isPlainObject(safeRemoteBundle.modeBranding)) {
+          var locMb = CMS.state.modeBranding || {};
+          var remMbTs = parseTs(safeRemoteBundle.modeBranding.updatedAt);
+          var locMbTs = parseTs(locMb.updatedAt);
+          if (!locMb.updatedAt || (remMbTs && remMbTs >= locMbTs)) {
+            var nextMb = Object.assign({}, locMb);
+            ['cash_memo', 'gst', 'quotation'].forEach(function (bm) {
+              var rMode = safeRemoteBundle.modeBranding[bm];
+              if (!isPlainObject(rMode)) return;
+              var lMode = isPlainObject(locMb[bm]) ? locMb[bm] : {};
+              nextMb[bm] = Object.assign({}, lMode, safeMap(rMode));
+              if (!nextMb[bm].logo && lMode.logo) nextMb[bm].logo = lMode.logo;
+              if (!nextMb[bm].signature && lMode.signature) nextMb[bm].signature = lMode.signature;
+              if (!nextMb[bm].customQr && lMode.customQr) nextMb[bm].customQr = lMode.customQr;
+            });
+            nextMb.updatedAt = safeRemoteBundle.modeBranding.updatedAt || new Date().toISOString();
+            CMS.state.modeBranding = nextMb;
+            if (CMS.safeSetItem) CMS.safeSetItem(CMS.firmKey(activeFid, 'modeBranding'), JSON.stringify(nextMb));
+          }
         }
         if (isPlainObject(safeRemoteBundle.modeDesigns)) {
           if (!CMS.state.modeDesigns || typeof CMS.state.modeDesigns !== 'object') {
@@ -629,19 +684,29 @@
           CMS.state.partyPricing = mergedPP;
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
-        if ((safeRemoteBundle.theme === 'dark' || safeRemoteBundle.theme === 'light') && !CMS.state.theme) {
+        var remBundleTs2 = parseTs(safeRemoteBundle.updatedAt);
+        var locProfileTs2 = parseTs((CMS.state.profile && CMS.state.profile.updatedAt) || '');
+        if ((safeRemoteBundle.theme === 'dark' || safeRemoteBundle.theme === 'light') && (!CMS.state.theme || remBundleTs2 > locProfileTs2)) {
           if (CMS.saveTheme) CMS.saveTheme(safeRemoteBundle.theme);
         }
         if (safeRemoteBundle.pinLockMeta && CMS.pinLock && CMS.pinLock.applyCloudMeta) {
           CMS.pinLock.applyCloudMeta(safeRemoteBundle.pinLockMeta);
         }
-        if (typeof safeRemoteBundle.termsNote === 'string' && !CMS.state.termsNote && safeRemoteBundle.termsNote) {
+        var remTermsTs = parseTs(safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt);
+        var locTermsTs = parseTs(CMS.state.termsNoteUpdatedAt || '');
+        if (typeof safeRemoteBundle.termsNote === 'string' && ((!CMS.state.termsNote && safeRemoteBundle.termsNote) || (remTermsTs && remTermsTs >= locTermsTs))) {
           CMS.state.termsNote = safeRemoteBundle.termsNote;
+          CMS.state.termsNoteUpdatedAt = safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt || '';
           CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), safeRemoteBundle.termsNote);
         }
         if (isPlainObject(safeRemoteBundle.quoteMeta)) {
-          CMS.state.quoteMeta = Object.assign({}, CMS.state.quoteMeta, safeMap(safeRemoteBundle.quoteMeta));
-          CMS.saveGstCfg();
+          var remQTs = parseTs(safeRemoteBundle.quoteMeta.updatedAt || safeRemoteBundle.updatedAt);
+          var locQTs = parseTs((CMS.state.quoteMeta && CMS.state.quoteMeta.updatedAt) || '');
+          var mergedQ = (!locQTs || (remQTs && remQTs >= locQTs))
+            ? Object.assign({}, CMS.state.quoteMeta, safeMap(safeRemoteBundle.quoteMeta))
+            : Object.assign({}, safeMap(safeRemoteBundle.quoteMeta), CMS.state.quoteMeta);
+          CMS.state.quoteMeta = mergedQ;
+          if (CMS.safeSetItem) CMS.safeSetItem(CMS.firmKey(activeFid, 'quoteMeta'), JSON.stringify(mergedQ));
         }
       }
     }
@@ -809,11 +874,14 @@
     if (ppJson.length > 48000) {
       return Promise.reject(new Error('Party-wise pricing exceeds Google Sheets 48KB cell limit (' + ppJson.length + ' chars). Sync aborted to prevent data loss; use Encrypted Backup (.cmsenc).'));
     }
+    var activeFirmMeta = (CMS.firms && CMS.firms.getById) ? CMS.firms.getById(fid) : null;
     var firmBundle = {
       firmId: fid,
+      profileName: (activeFirmMeta && activeFirmMeta.name) || '',
       gstCfg: CMS.state.gstCfg || {},
       designCfg: CMS.state.designCfg || {},
       modeDesigns: CMS.state.modeDesigns || null,
+      modeBranding: CMS.state.modeBranding || null,
       catalog: CMS.state.catalog || {},
       parties: CMS.state.parties || {},
       deletedTombstones: CMS.state.deletedTombstones || {},
@@ -821,11 +889,27 @@
       partyTombstones: CMS.state.partyTombstones || {},
       theme: CMS.state.theme || 'light',
       termsNote: CMS.state.termsNote || '',
+      termsNoteUpdatedAt: CMS.state.termsNoteUpdatedAt || '',
       quoteMeta: CMS.state.quoteMeta || {},
       pinLockMeta: (CMS.pinLock && CMS.pinLock.getCloudMeta) ? CMS.pinLock.getCloudMeta() : null,
       updatedAt: new Date().toISOString()
     };
     var bundleJson = JSON.stringify(firmBundle);
+    if (bundleJson.length > 48000 && firmBundle.modeBranding) {
+      // Strip large base64 images from modeBranding if needed to stay under Google Sheets 48KB cell limit
+      var liteMb = { updatedAt: firmBundle.modeBranding.updatedAt || '' };
+      ['cash_memo', 'gst', 'quotation'].forEach(function (bm) {
+        if (!firmBundle.modeBranding[bm]) return;
+        liteMb[bm] = {
+          showLogo: Boolean(firmBundle.modeBranding[bm].showLogo),
+          showQr: Boolean(firmBundle.modeBranding[bm].showQr),
+          showSig: Boolean(firmBundle.modeBranding[bm].showSig),
+          upiId: firmBundle.modeBranding[bm].upiId || ''
+        };
+      });
+      firmBundle.modeBranding = liteMb;
+      bundleJson = JSON.stringify(firmBundle);
+    }
     if (bundleJson.length > 48000) {
       return Promise.reject(new Error('Firm settings bundle exceeds Google Sheets 48KB cell limit (' + bundleJson.length + ' chars). Sync aborted; use Encrypted Backup (.cmsenc).'));
     }
@@ -923,6 +1007,9 @@
         if (syncFirmId === CMS.state.activeFirmId) {
           updateSyncBadge('idle');
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
+          if (CMS.settings && CMS.settings.syncForms) CMS.settings.syncForms();
+          if (CMS.designer && CMS.designer.applyToSheets) CMS.designer.applyToSheets();
+          if (CMS.editor && CMS.editor.renderPreview) CMS.editor.renderPreview(false);
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
           if (CMS.license && CMS.license.refreshUI) CMS.license.refreshUI();
@@ -1066,6 +1153,27 @@
       });
     }
     return apiFetch(url, options);
+  }
+
+  var _lastFocusSyncMs = 0;
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('online', function () {
+      if (CMS.state && CMS.state.pendingSync) {
+        pushIfConnected();
+      }
+    });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        var now = Date.now();
+        if (now - _lastFocusSyncMs < 30000) return;
+        var dm = CMS.state && CMS.state.driveMeta;
+        if (dm && (dm.spreadsheetId || dm.connectedEmail)) {
+          _lastFocusSyncMs = now;
+          pushIfConnected();
+        }
+      });
+    }
   }
 
   CMS.drive = {
