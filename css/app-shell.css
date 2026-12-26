@@ -2211,3 +2211,232 @@ details.disclosure[open] > *:not(summary) {
     transform: none !important;
   }
 }
+
+/* ================= BATCH 1: CORE VISUAL POLISH & GLASSMORPHISM ================= */
+/* Glassmorphic Topbar & Mobile Bottom Nav */
+.topbar {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+body.theme-dark .topbar {
+  background: rgba(17, 24, 39, 0.82);
+}
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+body.theme-dark .mobile-bottom-nav {
+  background: rgba(17, 24, 39, 0.88);
+}
+
+/* Dark mode card depth & crisp borders */
+body.theme-dark .card,
+body.theme-dark .kpi-card,
+body.theme-dark .totals-summary-box {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow-sm);
+}
+
+/* Tabular Numbers for financial precision */
+.kpi-value,
+.data-table td,
+.text-right,
+.mono,
+.series-preview-pill,
+.totals-row strong,
+#editorGrandTotal,
+#memoNo {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sliding Active Tab Indicator inside .segmented */
+.segmented.cms-has-indicator {
+  position: relative;
+}
+.segmented.cms-has-indicator > button {
+  position: relative;
+  z-index: 1;
+}
+.segmented.cms-has-indicator > button.active {
+  background: transparent;
+  box-shadow: none;
+}
+.cms-seg-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 7.5px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10), 0 1px 1px rgba(15, 23, 42, 0.05);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+body.theme-dark .cms-seg-indicator {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+#viewEditor #docModeSegment.cms-has-indicator > button.active {
+  background: transparent;
+  color: #ffffff;
+  box-shadow: none;
+}
+#viewEditor #docModeSegment.cms-has-indicator > .cms-seg-indicator {
+  background: var(--primary);
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.28);
+}
+body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > button.active {
+  color: #042f2e;
+}
+
+/* Accent Color Swatches */
+.cms-accent-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cms-accent-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: var(--sw, #0f766e);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.cms-accent-swatch:hover { transform: scale(1.1); }
+.cms-accent-swatch.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw, #0f766e);
+  transform: scale(1.06);
+}
+
+/* Toast icon alignment */
+.cms-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.toast-success .cms-toast-icon { color: #34d399; }
+.toast-error .cms-toast-icon { color: #fecaca; }
+
+/* Offline / Online Smart Pill */
+.cms-net-pill {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translate(-50%, -14px);
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cms-net-pill.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.cms-net-pill.is-offline {
+  background: #1e293b;
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.cms-net-pill.is-online {
+  background: #064e3b;
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.cms-net-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Sync Status Popover */
+.cms-sync-popover {
+  position: fixed;
+  z-index: 90;
+  width: 268px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: var(--shadow-lg);
+  animation: cmsModalPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cms-sp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cms-sp-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+.cms-sp-sub { font-size: 11.5px; color: var(--muted); word-break: break-all; margin-top: 1px; }
+.cms-sp-meta { font-size: 12px; color: var(--ink-secondary); margin-bottom: 12px; }
+.cms-sp-actions { display: flex; gap: 8px; }
+
+/* Skeleton Shimmer & Empty State Polish */
+@keyframes cmsShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.cms-skeleton {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--border) 50%, var(--surface-subtle) 75%);
+  background-size: 200% 100%;
+  animation: cmsShimmer 1.3s ease-in-out infinite;
+}
+.empty-state {
+  padding: 28px 16px;
+  text-align: center;
+}
+.empty-state::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 10px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* Mobile Bottom-Sheet Modals */
+@media (max-width: 640px) {
+  .modal-backdrop:not(#cmdPaletteModal) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-backdrop:not(#cmdPaletteModal) .modal-panel {
+    width: 100%;
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .modal-backdrop:not(#cmdPaletteModal) .modal-panel::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--border-strong);
+    margin: 8px auto 2px;
+  }
+}

@@ -457,14 +457,27 @@
     var host = $('toastHost');
     if (!host) return;
     var el = document.createElement('div');
-    el.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
-    el.textContent = msg;
+    var isErr = type === 'error';
+    el.className = 'toast ' + (isErr ? 'toast-error' : 'toast-success');
+    var icon = document.createElement('span');
+    icon.className = 'cms-toast-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = isErr
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    el.appendChild(icon);
+    el.appendChild(txt);
     host.appendChild(el);
+    try {
+      if (!isErr && navigator && typeof navigator.vibrate === 'function') navigator.vibrate(10);
+    } catch (e) {}
     requestAnimationFrame(function () { el.classList.add('show'); });
     setTimeout(function () {
       el.classList.remove('show');
       setTimeout(function () { el.remove(); }, 250);
-    }, type === 'error' ? 3800 : 2600);
+    }, isErr ? 3800 : 2600);
   }
 
   function openGenericModal(title, bodyHtml, footHtml, sizeClass) {

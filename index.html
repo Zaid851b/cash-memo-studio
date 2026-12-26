@@ -23,7 +23,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/design-system.css?v=38.2">
-<link rel="stylesheet" href="./css/app-shell.css?v=38.2.26">
+<link rel="stylesheet" href="./css/app-shell.css?v=38.2.28">
 <link rel="stylesheet" href="./css/invoice-sheets.css?v=38.2.24">
 </head>
 <body class="mob-editor-edit">
@@ -950,6 +950,28 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
           </div>
 
           
+          <!-- Appearance & Brand Accent -->
+          <div class="totals-summary-box" style="margin-bottom:16px">
+            <div class="totals-row" style="margin-bottom:10px">
+              <strong>Appearance &amp; Theme</strong>
+              <div class="segmented" id="cmsThemeModeSeg" style="min-width:200px">
+                <button type="button" class="active" data-tmode="system">System</button>
+                <button type="button" data-tmode="light">Light</button>
+                <button type="button" data-tmode="dark">Dark</button>
+              </div>
+            </div>
+            <div class="totals-row">
+              <span style="font-size:13px">Brand Accent Color</span>
+              <div class="cms-accent-picker" id="cmsAccentPicker">
+                <button type="button" class="cms-accent-swatch active" data-accent="teal" style="--sw:#0f766e" title="Teal" aria-label="Teal"></button>
+                <button type="button" class="cms-accent-swatch" data-accent="blue" style="--sw:#1d4ed8" title="Royal Blue" aria-label="Royal Blue"></button>
+                <button type="button" class="cms-accent-swatch" data-accent="indigo" style="--sw:#4338ca" title="Indigo" aria-label="Indigo"></button>
+                <button type="button" class="cms-accent-swatch" data-accent="emerald" style="--sw:#047857" title="Emerald" aria-label="Emerald"></button>
+                <button type="button" class="cms-accent-swatch" data-accent="amber" style="--sw:#b45309" title="Amber" aria-label="Amber"></button>
+              </div>
+            </div>
+          </div>
+
           <!-- Optional Server-Verified PIN Lock -->
           <div class="totals-summary-box" style="margin-bottom:16px">
             <div class="totals-row">
@@ -1172,7 +1194,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.22"></script>
+<script src="./js/core/store.js?v=38.2.28"></script>
 <script src="./js/core/license.js?v=38.2.19"></script>
 <script src="./js/core/config.js?v=38.2.19"></script>
 <script src="./js/core/drive-sync.js?v=38.2.23"></script>
@@ -1186,8 +1208,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
 <script src="./js/app/settings.js?v=38.2.22"></script>
-<script src="./js/app/app.js?v=38.2.27"></script>
+<script src="./js/app/app.js?v=38.2.28"></script>
 <script src="./js/app/tab-swipe.js?v=38.2.27"></script>
+<script src="./js/app/ui-polish.js?v=38.2.28"></script>
 <script src="./js/app/saas-shell.js?v=38.2.7"></script>
 <script src="./js/business/bearing-inventory.js?v=38.2.9"></script>
 <script src="./js/business/accounting.js?v=38.2.9"></script>
