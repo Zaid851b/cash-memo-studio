@@ -660,9 +660,9 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
     box-shadow: var(--shadow-md);
   }
   body.theme-dark .mobile-sticky-total {
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
+    background: rgba(20, 20, 24, 0.95);
+    color: #f4f4f5;
+    border: 1px solid rgba(255, 255, 255, 0.14);
   }
 
   .mobile-bottom-nav {
