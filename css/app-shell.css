@@ -2098,6 +2098,116 @@ details.disclosure[open] > *:not(summary) {
 }
 .cms-swipe-next { animation: cmsSwipeNext 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
 .cms-swipe-prev { animation: cmsSwipePrev 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ================= APP LAUNCH SPLASH & SMOOTH UI ANIMATIONS ================= */
+.cms-app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, #0f172a 0%, #0f766e 100%);
+  color: #ffffff;
+  transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
+}
+.cms-app-splash.is-hidden {
+  opacity: 0;
+  transform: scale(1.03);
+  visibility: hidden;
+  pointer-events: none;
+}
+.cms-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+  animation: cmsSplashIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cms-splash-mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+  margin-bottom: 14px;
+}
+.cms-splash-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cms-splash-sub {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 4px;
+}
+.cms-splash-bar {
+  width: 120px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  margin-top: 18px;
+}
+.cms-splash-bar span {
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: 99px;
+  background: #ffffff;
+  animation: cmsSplashBar 0.9s ease-in-out infinite alternate;
+}
+@keyframes cmsSplashIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cmsSplashBar {
+  from { transform: translateX(-20%); }
+  to { transform: translateX(130%); }
+}
+@keyframes cmsViewFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cmsModalPop {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.view-section:not([hidden]),
+.settings-panel:not([hidden]),
+.biz-subpanel:not([hidden]) {
+  animation: cmsViewFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.modal-backdrop:not([hidden]) .modal-card,
+.modal-backdrop:not([hidden]) .modal-dialog {
+  animation: cmsModalPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn, .nav-item, .mob-nav-btn, .filter-pill, .segmented button, .quick-action-tile, .kpi-card {
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.btn:active, .nav-item:active, .mob-nav-btn:active, .filter-pill:active, .segmented button:active, .quick-action-tile:active {
+  transform: scale(0.97);
+}
 @media (prefers-reduced-motion: reduce) {
-  .cms-swipe-next, .cms-swipe-prev { animation: none; }
+  .cms-swipe-next, .cms-swipe-prev,
+  .cms-splash-inner, .cms-splash-bar span,
+  .view-section:not([hidden]), .settings-panel:not([hidden]), .biz-subpanel:not([hidden]),
+  .modal-backdrop:not([hidden]) .modal-card, .modal-backdrop:not([hidden]) .modal-dialog {
+    animation: none !important;
+  }
+  .btn:active, .nav-item:active, .mob-nav-btn:active, .filter-pill:active, .segmented button:active, .quick-action-tile:active {
+    transform: none !important;
+  }
 }

@@ -27,16 +27,25 @@
 
   function isIgnoredTarget(el) {
     if (!el || !el.closest) return false;
-    return Boolean(el.closest('input, textarea, select, option, [contenteditable="true"], .no-tab-swipe'));
+    if (el.closest('input[type="range"], input[type="color"], [contenteditable="true"], .no-tab-swipe')) {
+      return true;
+    }
+    var active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+      if (el === active || el.closest('input, textarea') === active) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function hasHorizontalScrollAncestor(el, stopAt) {
     var cur = el;
     while (cur && cur !== stopAt && cur !== document.body) {
-      if (cur.scrollWidth > cur.clientWidth + 4) {
-        var style = window.getComputedStyle(cur);
-        var ox = style ? style.overflowX : '';
-        if (ox === 'auto' || ox === 'scroll') return true;
+      if (cur.classList && (cur.classList.contains('table-wrap') || cur.classList.contains('pill-strip') || cur.classList.contains('settings-tabs'))) {
+        if (cur.scrollWidth > cur.clientWidth + 12) {
+          return true;
+        }
       }
       cur = cur.parentElement;
     }
