@@ -284,6 +284,7 @@
     var wrap = document.createElement('div');
     wrap.className = 'cms-zoom-group';
     wrap.innerHTML =
+      '<span class="cms-ready-pill">Ready</span>' +
       '<button type="button" class="btn btn-sm" id="cmsPrevZoomOut" title="Zoom Out">−</button>' +
       '<button type="button" class="btn btn-sm" id="cmsPrevZoomReset" title="Reset Zoom">100%</button>' +
       '<button type="button" class="btn btn-sm" id="cmsPrevZoomIn" title="Zoom In">+</button>';
@@ -304,6 +305,7 @@
       bar.style.marginBottom = '10px';
       bar.innerHTML =
         '<button type="button" class="cms-chip-btn" data-kq="today">Today</button>' +
+        '<button type="button" class="cms-chip-btn" data-kq="week">This Week</button>' +
         '<button type="button" class="cms-chip-btn" data-kq="unpaid">Unpaid / Due</button>' +
         '<button type="button" class="cms-chip-btn" data-kq="reset">Reset Filters</button>';
       pills.parentNode.insertBefore(bar, pills);
@@ -316,12 +318,22 @@
               $('ledgerSearchInput').value = CMS.today();
               $('ledgerSearchInput').dispatchEvent(new Event('input', { bubbles: true }));
             }
+          } else if (q === 'week') {
+            var weekAgo = Date.now() - 7 * 86400000;
+            document.querySelectorAll('#khataTableBody tr').forEach(function (tr) {
+              var cells = tr.querySelectorAll('td');
+              var dtStr = cells.length > 1 ? cells[1].textContent.trim() : '';
+              var ts = CMS.parseMemoDate ? CMS.parseMemoDate(dtStr) : 0;
+              tr.style.display = (!ts || ts >= weekAgo) ? '' : 'none';
+            });
+            if (CMS.showToast) CMS.showToast('Showing last 7 days');
           } else if (q === 'unpaid') {
             if ($('ledgerStatusFilter')) {
               $('ledgerStatusFilter').value = 'unpaid';
               $('ledgerStatusFilter').dispatchEvent(new Event('change', { bubbles: true }));
             }
           } else {
+            document.querySelectorAll('#khataTableBody tr').forEach(function (tr) { tr.style.display = ''; });
             if ($('ledgerSearchInput')) {
               $('ledgerSearchInput').value = '';
               $('ledgerSearchInput').dispatchEvent(new Event('input', { bubbles: true }));
@@ -335,24 +347,47 @@
       });
     }
 
-    // Long-press / Quick Peek on Khata rows
+    // Long-press Quick Peek + Left-swipe quick action bar on Khata rows
     var tbody = $('khataTableBody');
     if (tbody && !tbody.__cmsPeekBound) {
       tbody.__cmsPeekBound = true;
       var pressTimer = null;
+      var rowSwipe = null;
       tbody.addEventListener('touchstart', function (e) {
         var tr = e.target && e.target.closest ? e.target.closest('tr') : null;
         if (!tr || e.target.closest('button')) return;
         var strong = tr.querySelector('td strong');
         if (!strong) return;
         var memoNo = strong.textContent.trim();
+        if (e.touches && e.touches.length === 1) {
+          rowSwipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, memoNo: memoNo, tr: tr };
+        }
         pressTimer = setTimeout(function () {
+          rowSwipe = null;
           openBillQuickPeek(memoNo);
         }, 520);
       }, { passive: true });
-      ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
-        tbody.addEventListener(ev, function () { clearTimeout(pressTimer); }, { passive: true });
-      });
+      tbody.addEventListener('touchmove', function (e) {
+        if (!rowSwipe || !e.touches || !e.touches.length) return;
+        var dx = e.touches[0].clientX - rowSwipe.x;
+        var dy = e.touches[0].clientY - rowSwipe.y;
+        if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearTimeout(pressTimer);
+      }, { passive: true });
+      tbody.addEventListener('touchend', function (e) {
+        clearTimeout(pressTimer);
+        if (!rowSwipe || !e.changedTouches || !e.changedTouches.length) { rowSwipe = null; return; }
+        var dx = e.changedTouches[0].clientX - rowSwipe.x;
+        var dy = e.changedTouches[0].clientY - rowSwipe.y;
+        var info = rowSwipe;
+        rowSwipe = null;
+        if (dx < -55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          openBillQuickPeek(info.memoNo);
+        }
+      }, { passive: true });
+      tbody.addEventListener('touchcancel', function () {
+        clearTimeout(pressTimer);
+        rowSwipe = null;
+      }, { passive: true });
     }
   }
 
@@ -560,6 +595,37 @@
     });
   }
 
+  /* ---------------- 8. SCROLL TO TOP & KEYBOARD SAVE SHORTCUT ---------------- */
+  function initScrollToTopAndShortcuts() {
+    if (!$('cmsScrollTopBtn')) {
+      var topBtn = document.createElement('button');
+      topBtn.type = 'button';
+      topBtn.id = 'cmsScrollTopBtn';
+      topBtn.className = 'cms-scroll-top-btn';
+      topBtn.title = 'Back to top';
+      topBtn.setAttribute('aria-label', 'Back to top');
+      topBtn.textContent = '↑';
+      topBtn.hidden = true;
+      topBtn.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      document.body.appendChild(topBtn);
+      window.addEventListener('scroll', function () {
+        topBtn.hidden = window.scrollY < 320;
+      }, { passive: true });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's') {
+        var viewEd = $('viewEditor');
+        if (viewEd && !viewEd.hidden && $('saveBillBtn')) {
+          e.preventDefault();
+          $('saveBillBtn').click();
+        }
+      }
+    });
+  }
+
   /* ---------------- INIT & HOOKS ---------------- */
   function wrapDashboardRefresh() {
     if (typeof CMS.refreshDashboard === 'function' && !CMS.refreshDashboard.__cmsAuraWrapped) {
@@ -583,6 +649,7 @@
     initPreviewZoom();
     initKhataQuickFeatures();
     initPartyQuickSheet();
+    initScrollToTopAndShortcuts();
     wrapDashboardRefresh();
     animateCountUps();
     renderDashboardSparklineAndPulse();
