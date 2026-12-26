@@ -54,14 +54,14 @@
 
 body.theme-dark {
   color-scheme: dark;
-  --bg: #0a0a0c;
-  --surface: #141418;
-  --surface-subtle: #1d1d24;
-  --surface-hover: #26262f;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.17);
-  --ink: #f4f4f5;
-  --ink-secondary: #d4d4d8;
+  --bg: #000000;
+  --surface: #0d0d10;
+  --surface-subtle: #16161b;
+  --surface-hover: #1f1f26;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.19);
+  --ink: #ffffff;
+  --ink-secondary: #e4e4e7;
   --muted: #a1a1aa;
   --primary: #2dd4bf;
   --primary-btn: #0d9488;
