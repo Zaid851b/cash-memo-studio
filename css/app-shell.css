@@ -2857,10 +2857,25 @@ body.theme-dark .des-preset-chip,
 body.theme-dark .cms-tl-step,
 body.theme-dark .modal-foot,
 body.theme-dark .drawer-foot,
-body.theme-dark .edit-banner {
+body.theme-dark .edit-banner,
+body.theme-dark .preview-toolbar,
+body.theme-dark .mobile-firm-strip-btn,
+body.theme-dark .cms-qty-stepper,
+body.theme-dark .cms-post-save-strip {
   background: #060608;
   border-color: rgba(255, 255, 255, 0.16);
   color: #f4f4f5;
+}
+body.theme-dark .license-pill,
+body.theme-dark .series-preview-pill,
+body.theme-dark .badge-muted,
+body.theme-dark .badge-quote,
+body.theme-dark .cms-chip-btn {
+  background: #0a0a0d;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+body.theme-dark .cms-aura-progress {
+  background: rgba(255, 255, 255, 0.12);
 }
 body.theme-dark .cloud-status-text,
 body.theme-dark .firm-card strong,
