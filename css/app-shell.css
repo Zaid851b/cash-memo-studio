@@ -2440,3 +2440,261 @@ body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > button.active {
     margin: 8px auto 2px;
   }
 }
+
+/* ================= BATCH 2 & 3: AURA UX, CHIPS, STEPPERS, SPARKLINE ================= */
+.cms-qty-stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.cms-qty-stepper input[data-f="qty"] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  text-align: center;
+  min-width: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+  background: transparent;
+}
+.cms-qty-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 100%;
+  min-height: 36px;
+  border: 0;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.cms-qty-btn:active { background: var(--primary-soft); color: var(--primary); }
+
+@keyframes cmsPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+.cms-pop { animation: cmsPop 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes cmsShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+.cms-shake { animation: cmsShake 0.32s ease; }
+
+@keyframes cmsGlow {
+  0% { box-shadow: 0 0 0 0 var(--primary-border); }
+  50% { box-shadow: 0 0 0 4px var(--primary-soft); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.cms-focus-glow { animation: cmsGlow 0.85s ease; }
+
+.cms-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.cms-chip-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cms-chip-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.cms-chip-btn:hover { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary); }
+.cms-chip-btn:active { transform: scale(0.96); }
+
+.cms-post-save-strip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cms-ps-badge { font-size: 12px; font-weight: 700; color: var(--primary); }
+.cms-ps-badge.is-paid { color: var(--success); }
+.cms-ps-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.cms-float-total-pill {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 45;
+  border: 1px solid var(--primary-border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cms-float-total-pill strong { color: var(--primary); font-variant-numeric: tabular-nums; }
+.cms-float-total-pill[hidden] { display: none; }
+
+.cms-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 4px;
+}
+
+.cms-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.cms-search-wrap > input { width: 100%; padding-right: 30px; }
+.cms-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cms-search-clear[hidden] { display: none; }
+
+/* Dashboard Ambient Hero Pulse & 7-Day Sparkline */
+.cms-aura-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--primary-border);
+  background: linear-gradient(135deg, var(--primary-soft) 0%, var(--surface) 70%);
+  box-shadow: var(--shadow-sm);
+}
+.cms-aura-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cms-aura-greet {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.cms-aura-sub {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+.cms-aura-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.cms-aura-progress {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.08);
+  margin-top: 12px;
+  overflow: hidden;
+}
+body.theme-dark .cms-aura-progress { background: rgba(255, 255, 255, 0.08); }
+.cms-aura-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--primary);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cms-spark-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  padding-top: 4px;
+}
+.cms-spark-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.cms-spark-col span { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.cms-spark-bar-wrap {
+  width: 100%;
+  max-width: 24px;
+  height: 56px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.cms-spark-bar {
+  width: 100%;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-soft) 100%);
+  border: 1px solid var(--primary-border);
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Bill Quick Peek Timeline */
+.cms-timeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cms-tl-step {
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  text-align: center;
+}
+.cms-tl-step span { display: block; font-size: 11px; font-weight: 700; color: var(--ink); }
+.cms-tl-step small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.cms-tl-step.is-done {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+.cms-tl-step.is-done span { color: var(--primary); }

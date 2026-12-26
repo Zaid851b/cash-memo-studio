@@ -480,6 +480,37 @@
     }, isErr ? 3800 : 2600);
   }
 
+  function showUndoToast(msg, onUndo) {
+    var host = $('toastHost');
+    if (!host) return;
+    var el = document.createElement('div');
+    el.className = 'toast toast-success';
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm btn-primary';
+    btn.style.cssText = 'padding:3px 10px;font-size:12px;margin-left:4px';
+    btn.textContent = 'Undo';
+    var done = false;
+    btn.addEventListener('click', function () {
+      if (done) return;
+      done = true;
+      el.classList.remove('show');
+      setTimeout(function () { el.remove(); }, 180);
+      if (typeof onUndo === 'function') onUndo();
+    });
+    el.appendChild(txt);
+    el.appendChild(btn);
+    host.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    setTimeout(function () {
+      if (done) return;
+      el.classList.remove('show');
+      setTimeout(function () { el.remove(); }, 250);
+    }, 4200);
+  }
+
   function openGenericModal(title, bodyHtml, footHtml, sizeClass) {
     var backdrop = $('genericModal');
     var panel = $('genericModalPanel');
@@ -960,7 +991,7 @@
     isValidGstin: isValidGstin, extractPanFromGstin: extractPanFromGstin, extractStateFromGstin: extractStateFromGstin,
     isSafeImageDataUrl: isSafeImageDataUrl, sanitizeCsvCell: sanitizeCsvCell, getDocType: getDocType,
     safeSetItem: safeSetItem, safeRemoveItem: safeRemoveItem,
-    showToast: showToast, openGenericModal: openGenericModal, closeModal: closeModal,
+    showToast: showToast, showUndoToast: showUndoToast, openGenericModal: openGenericModal, closeModal: closeModal,
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
     firmKey: firmKey,
     FIRM_MODULES: FIRM_MODULES,

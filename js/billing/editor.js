@@ -259,7 +259,11 @@
           slabSel +
         '</div>' : '') +
         '<div class="item-row-nums">' +
-          '<input type="number" data-f="qty" min="0" step="any" placeholder="Qty" value="' + CMS.esc(it.qty) + '">' +
+          '<div class="cms-qty-stepper">' +
+            '<button type="button" class="cms-qty-btn cms-qty-dec" aria-label="Decrease quantity">−</button>' +
+            '<input type="number" data-f="qty" min="0" step="any" placeholder="Qty" value="' + CMS.esc(it.qty) + '">' +
+            '<button type="button" class="cms-qty-btn cms-qty-inc" aria-label="Increase quantity">+</button>' +
+          '</div>' +
           '<input type="number" data-f="rate" min="0" step="0.01" placeholder="Rate ₹" value="' + (it.rate === '' || it.rate == null ? '' : CMS.esc(it.rate)) + '">' +
           '<div style="text-align:right"><div class="item-line-total">₹' + CMS.money(lineAmt) + '</div>' + hintHtml + '</div>' +
         '</div>' +
@@ -309,11 +313,48 @@
           renderPreview(true);
         });
       });
+      var decBtn = card.querySelector('.cms-qty-dec');
+      var incBtn = card.querySelector('.cms-qty-inc');
+      var qtyInp = card.querySelector('input[data-f="qty"]');
+      if (decBtn && qtyInp) {
+        decBtn.addEventListener('click', function () {
+          var cur = Math.max(0, Number(CMS.state.items[i].qty) || 0);
+          var next = Math.max(0, cur - 1);
+          CMS.state.items[i].qty = next;
+          qtyInp.value = next;
+          var amt = next * Math.max(0, Number(CMS.state.items[i].rate) || 0);
+          card.querySelector('.item-line-total').textContent = '₹' + CMS.money(amt);
+          renderPreview(true);
+        });
+      }
+      if (incBtn && qtyInp) {
+        incBtn.addEventListener('click', function () {
+          var cur = Math.max(0, Number(CMS.state.items[i].qty) || 0);
+          var next = cur + 1;
+          CMS.state.items[i].qty = next;
+          qtyInp.value = next;
+          var amt = next * Math.max(0, Number(CMS.state.items[i].rate) || 0);
+          card.querySelector('.item-line-total').textContent = '₹' + CMS.money(amt);
+          renderPreview(true);
+        });
+      }
       card.querySelector('.remove-item-btn').addEventListener('click', function () {
-        CMS.state.items.splice(i, 1);
+        var removed = CMS.state.items.splice(i, 1)[0];
+        var hadData = removed && (String(removed.description || '').trim() || Number(removed.rate) > 0);
         if (!CMS.state.items.length) CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
         renderItemEditors();
         renderPreview(true);
+        if (hadData && CMS.showUndoToast) {
+          CMS.showUndoToast('Item removed', function () {
+            if (CMS.state.items.length === 1 && !String(CMS.state.items[0].description || '').trim() && !CMS.state.items[0].rate) {
+              CMS.state.items.splice(0, 1, removed);
+            } else {
+              CMS.state.items.splice(Math.min(i, CMS.state.items.length), 0, removed);
+            }
+            renderItemEditors();
+            renderPreview(true);
+          });
+        }
       });
     });
   }
@@ -333,8 +374,17 @@
       rows += '<div class="totals-row grand"><span>Grand Total</span><span>₹' + CMS.money(calc.netTotal) + '</span></div>';
     }
     $('editorTotalsSummary').innerHTML = rows;
-    if ($('mobStickyAmount')) $('mobStickyAmount').textContent = '₹' + CMS.money(calc.netTotal);
+    if ($('mobStickyAmount')) {
+      var nextTxt = '₹' + CMS.money(calc.netTotal);
+      if ($('mobStickyAmount').textContent !== nextTxt) {
+        $('mobStickyAmount').textContent = nextTxt;
+        $('mobStickyAmount').classList.remove('cms-pop');
+        void $('mobStickyAmount').offsetWidth;
+        $('mobStickyAmount').classList.add('cms-pop');
+      }
+    }
     if ($('mobStickyMeta')) $('mobStickyMeta').textContent = calc.activeItems.length + ' item' + (calc.activeItems.length === 1 ? '' : 's');
+    try { document.dispatchEvent(new CustomEvent('cms:editor-totals', { detail: { netTotal: calc.netTotal, itemCount: calc.activeItems.length } })); } catch (e) {}
   }
 
   function buildPaginatedChunks(activeItems, lastCap) {
@@ -1106,15 +1156,25 @@
     return { ok: true, savedPartyRates: savedPartyRates };
   }
 
+  function triggerShake(el) {
+    if (!el) return;
+    el.classList.remove('cms-shake');
+    void el.offsetWidth;
+    el.classList.add('cms-shake');
+    setTimeout(function () { el.classList.remove('cms-shake'); }, 360);
+  }
+
   function saveBillToKhata() {
     var memoNo = $('memoNo').value.trim();
     if (!memoNo) {
+      triggerShake($('memoNo'));
       CMS.showToast('Please enter a bill number before saving.', 'error');
       return false;
     }
     var calc = computeTotals();
     var meaningful = calc.activeItems.length > 0 || $('clientName').value.trim() || $('location').value.trim() || $('clientMobile').value.trim() || calc.freightVal > 0 || calc.discountVal > 0 || calc.status !== 'none';
     if (!meaningful) {
+      triggerShake(document.querySelector('#viewEditor .editor-items-card'));
       CMS.showToast('Add at least one item or customer name before saving to Khata.', 'error');
       return false;
     }
@@ -1124,6 +1184,7 @@
     if (ok) {
       var prCount = (res && res.savedPartyRates) || 0;
       CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata' + (prCount > 0 ? ' • ' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved' : ''));
+      try { document.dispatchEvent(new CustomEvent('cms:bill-saved', { detail: { memoNo: memoNo, wasEditing: wasEditing, status: calc.status, netTotal: calc.netTotal } })); } catch (e) {}
     }
     return ok;
   }
@@ -1463,6 +1524,13 @@
       CMS.state.items.push({ description: '', hsn: '', unit: '', qty: 1, rate: '' });
       renderItemEditors();
       renderPreview(true);
+      var rows = document.querySelectorAll('#itemEditors .item-row-card');
+      var last = rows.length ? rows[rows.length - 1] : null;
+      if (last) {
+        last.classList.add('cms-focus-glow');
+        setTimeout(function () { last.classList.remove('cms-focus-glow'); }, 900);
+        try { last.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
     });
     $('clearItemsBtn').addEventListener('click', function () {
       CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
