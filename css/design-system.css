@@ -54,12 +54,12 @@
 
 body.theme-dark {
   color-scheme: dark;
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-subtle: #1e293b;
-  --surface-hover: #172033;
-  --border: #1f2937;
-  --border-strong: #334155;
+  --bg: #090d16;
+  --surface: #131b2e;
+  --surface-subtle: #1c263d;
+  --surface-hover: #212d47;
+  --border: rgba(148, 163, 184, 0.15);
+  --border-strong: rgba(148, 163, 184, 0.26);
   --ink: #f8fafc;
   --ink-secondary: #cbd5e1;
   --muted: #94a3b8;
