@@ -2086,3 +2086,18 @@ details.disclosure[open] > *:not(summary) {
     gap: 7px;
   }
 }
+
+/* Subtle horizontal feedback when switching tabs via touch swipe */
+@keyframes cmsSwipeNext {
+  from { opacity: 0.72; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cmsSwipePrev {
+  from { opacity: 0.72; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.cms-swipe-next { animation: cmsSwipeNext 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.cms-swipe-prev { animation: cmsSwipePrev 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .cms-swipe-next, .cms-swipe-prev { animation: none; }
+}
