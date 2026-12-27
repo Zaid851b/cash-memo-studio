@@ -476,9 +476,9 @@
         }).join('');
       }
 
-      var upiLogoSvg = '<svg class="upi-logo-svg" viewBox="0 0 26 24" width="18" height="17" aria-hidden="true">' +
-        '<polygon points="4,2 14,12 4,22 7.5,12" fill="#f37920"/>' +
-        '<polygon points="12,2 22,12 12,22 15.5,12" fill="#098041"/>' +
+      var upiLogoSvg = '<svg class="upi-logo-svg" viewBox="0 0 21 24" height="17" aria-hidden="true">' +
+        '<polygon points="11,1 20,11 7,23" fill="#138808"/>' +
+        '<polygon points="6,1 15,11 2,23" fill="#F47920"/>' +
       '</svg>';
       var payHtml = (isLast && mb.showQr && calc.status !== 'paid' && (qrSrc || cmUpi))
         ? '<div class="payment">' + (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '') +
