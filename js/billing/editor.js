@@ -1366,7 +1366,9 @@
       chain = chain.then(function () {
         var prev = sheet.style.transform;
         sheet.style.transform = 'none';
-        return window.html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff', useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
+        var sheetBg = (window.getComputedStyle && getComputedStyle(sheet).backgroundColor) || '#ffffff';
+        if (sheetBg === 'rgba(0, 0, 0, 0)' || sheetBg === 'transparent') sheetBg = '#ffffff';
+        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
           .then(function (canvas) {
             sheet.style.transform = prev;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';

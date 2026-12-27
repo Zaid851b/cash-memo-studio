@@ -130,6 +130,8 @@
       if (!cfg.showSig) sh.classList.add('hide-memo-sig');
       if (!cfg.showSub) sh.classList.add('hide-memo-sub');
       if (cfg.showStamp === false) sh.classList.add('hide-memo-stamp');
+      var paperColors = { white: '#ffffff', ivory: '#fbf4df', 'cool-tint': '#e8f2fc', 'cream-ledger': '#f9edc2' };
+      sh.style.backgroundColor = paperColors[cfg.paperBg || 'white'] || '#ffffff';
 
       var content = sh.querySelector('.invoice-content') || sh;
       if (content) {
