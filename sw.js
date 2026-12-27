@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.49';
+var CACHE_NAME = 'cms-studio-v38.2.50';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -29,9 +29,9 @@ var STATIC_ASSETS = [
   './js/core/drive-snapshot.js?v=38.2.13',
   './js/core/drive-auto-reconnect.js?v=38.2.26',
   './js/core/pin-lock.js?v=38.2.26',
-  './js/billing/designer.js?v=38.2.46',
+  './js/billing/designer.js?v=38.2.50',
   './js/billing/thermal.js?v=38.2',
-  './js/billing/editor.js?v=38.2.49',
+  './js/billing/editor.js?v=38.2.50',
   './js/business/khata.js?v=38.2',
   './js/business/catalog.js?v=38.2',
   './js/business/party-pricing.js?v=38.2',
@@ -39,7 +39,7 @@ var STATIC_ASSETS = [
   './js/app/app.js?v=38.2.28',
   './js/app/tab-swipe.js?v=38.2.31',
   './js/app/ui-polish.js?v=38.2.37',
-  './js/app/aura-ux.js?v=38.2.31',
+  './js/app/aura-ux.js?v=38.2.50',
   './js/app/saas-shell.js?v=38.2.7',
   './js/business/bearing-inventory.js?v=38.2.9',
   './js/business/accounting.js?v=38.2.9',

@@ -508,17 +508,21 @@
     var days = [];
     for (var i = 6; i >= 0; i--) {
       var d = new Date();
+      d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() - i);
+      var startTs = d.getTime();
+      var endTs = startTs + 86400000;
       var dd = String(d.getDate()).padStart(2, '0');
       var mm = String(d.getMonth() + 1).padStart(2, '0');
-      var yyyy = d.getFullYear();
-      days.push({ label: dd + '/' + mm, key: dd + '/' + mm + '/' + yyyy, total: 0 });
+      days.push({ label: dd + '/' + mm, startTs: startTs, endTs: endTs, total: 0 });
     }
     memos.forEach(function (m) {
-      var dt = String(m.memoDate || '').trim();
+      var ts = CMS.parseMemoDate ? CMS.parseMemoDate(m.memoDate, m.updatedAt) : 0;
+      if (!ts) return;
       for (var j = 0; j < days.length; j++) {
-        if (dt === days[j].key) {
+        if (ts >= days[j].startTs && ts < days[j].endTs) {
           days[j].total = CMS.round2(days[j].total + (Number(m.netTotal) || 0));
+          break;
         }
       }
     });

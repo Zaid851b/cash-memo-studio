@@ -561,7 +561,7 @@
       if ($('desShowBrandTag')) $('desShowBrandTag').addEventListener('change', function (e) { cfg.showItemBrandTag = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
 
       $('desShowWords').addEventListener('change', function (e) { cfg.showWords = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
-      $('desShowSno').addEventListener('change', function (e) { cfg.showSnoCol = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
+      $('desShowSno').addEventListener('change', function (e) { cfg.showSnoCol = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });
       $('desShowContact').addEventListener('change', function (e) { cfg.showClientContact = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desShowFooterLine').addEventListener('change', function (e) { cfg.showFooterLine = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(false); });
       $('desShowTerms').addEventListener('change', function (e) { cfg.showTerms = e.target.checked; saveCurrentModeCfg(cfg); applyLiveIfVisible(true); });

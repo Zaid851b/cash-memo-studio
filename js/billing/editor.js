@@ -420,6 +420,7 @@
   function renderCashMemoSheets(calc) {
     var p = CMS.state.profile;
     var dCfg = CMS.getDesignForMode ? CMS.getDesignForMode('cash_memo') : (CMS.state.designCfg || {});
+    var showSno = dCfg.showSnoCol !== false;
     var customMinRows = dCfg.minTableRows != null ? Math.max(4, Math.min(16, Number(dCfg.minTableRows) || 12)) : calc.lastPageRowCapacity;
     var memoNo = $('memoNo').value, memoDate = $('memoDate').value;
     var client = $('clientName').value.trim(), loc = $('location').value.trim(), mobile = $('clientMobile').value.trim();
@@ -446,14 +447,15 @@
       var rowsHtml = '', used = 0;
       pageObj.items.forEach(function (e, i) {
         var q = Math.max(0, Number(e.raw.qty) || 0), r = Math.max(0, Number(e.raw.rate) || 0);
-        rowsHtml += '<tr><td>' + (startIdx + i + 1) + '</td><td' + (e.cls ? ' class="' + e.cls + '"' : '') + '>' + CMS.esc(e.formatted) + '</td><td>' + q + '</td><td>' + CMS.money(r) + '</td><td>' + CMS.money(q * r) + '</td></tr>';
+        rowsHtml += '<tr>' + (showSno ? '<td>' + (startIdx + i + 1) + '</td>' : '') + '<td' + (e.cls ? ' class="' + e.cls + '"' : '') + '>' + CMS.esc(e.formatted) + '</td><td>' + q + '</td><td>' + CMS.money(r) + '</td><td>' + CMS.money(q * r) + '</td></tr>';
         used += e.slots;
       });
-      for (var b = 0; b < Math.max(0, pageObj.capacity - used); b++) rowsHtml += '<tr><td></td><td></td><td></td><td></td><td></td></tr>';
+      for (var b = 0; b < Math.max(0, pageObj.capacity - used); b++) rowsHtml += '<tr>' + (showSno ? '<td></td>' : '') + '<td></td><td></td><td></td><td></td></tr>';
 
+      var wordsColspan = showSno ? 3 : 2;
       var tfootHtml = '';
       if (!isLast) {
-        tfootHtml = '<tr class="sum-sub"><td colspan="3" rowspan="2" class="words-cell"><span class="words-title">Continuation</span><span class="words-value">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + '</span></td><td class="sum-label">PAGE ' + pNum + ' SUBTOTAL:</td><td class="sum-val">₹' + CMS.money(curSub) + '</td></tr>' +
+        tfootHtml = '<tr class="sum-sub"><td colspan="' + wordsColspan + '" rowspan="2" class="words-cell"><span class="words-title">Continuation</span><span class="words-value">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + '</span></td><td class="sum-label">PAGE ' + pNum + ' SUBTOTAL:</td><td class="sum-val">₹' + CMS.money(curSub) + '</td></tr>' +
           '<tr class="sum-grand"><td colspan="2" class="sum-val" style="text-align:center">TO BE CONTINUED…</td></tr>';
       } else {
         var sumRows = totalPages === 1
@@ -471,7 +473,7 @@
         }
         tfootHtml = sumRows.map(function (r, idx) {
           return idx === 0
-            ? '<tr class="' + r.cls + '"><td colspan="3" rowspan="' + sumRows.length + '" class="words-cell"><span class="words-title">' + wTitle + '</span><span class="words-value">' + wText + '</span></td><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>'
+            ? '<tr class="' + r.cls + '"><td colspan="' + wordsColspan + '" rowspan="' + sumRows.length + '" class="words-cell"><span class="words-title">' + wTitle + '</span><span class="words-value">' + wText + '</span></td><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>'
             : '<tr class="' + r.cls + '"><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>';
         }).join('');
       }
@@ -511,7 +513,7 @@
             '<div class="meta-box">' + (totalPages > 1 ? '<div><span class="page-pill">PAGE ' + pNum + ' OF ' + totalPages + '</span></div>' : '') +
             '<div class="meta-row">' + CMS.esc(memoNoLbl) + ': <strong>' + CMS.esc(memoNo) + '</strong></div>' +
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
-          '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>' + CMS.esc(itemColLbl) + '</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
+          '<div class="table-wrap-sheet"><table class="items"><colgroup>' + (showSno ? '<col>' : '') + '<col><col><col><col></colgroup><thead><tr>' + (showSno ? '<th>S.NO.</th>' : '') + '<th>' + CMS.esc(itemColLbl) + '</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
           termsHtml + sealHtml + bottomRowHtml +
           '<div class="footer">' + CMS.esc(footerTxt) + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
