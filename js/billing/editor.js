@@ -476,9 +476,14 @@
         }).join('');
       }
 
+      var upiLogoSvg = '<svg class="upi-logo-svg" viewBox="0 0 64 22" width="44" height="15" aria-hidden="true">' +
+        '<text x="0" y="17" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="18" fill="#1e293b" letter-spacing="-0.5">UPI</text>' +
+        '<polygon points="41,2 50,11 41,20 44,11" fill="#f37920"/>' +
+        '<polygon points="49,2 58,11 49,20 52,11" fill="#098041"/>' +
+      '</svg>';
       var payHtml = (isLast && mb.showQr && calc.status !== 'paid' && (qrSrc || cmUpi))
         ? '<div class="payment">' + (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '') +
-          '<div><div class="pay-title">SCAN &amp; PAY VIA UPI</div><div class="pay-sub">Scan with GPay, PhonePe, Paytm or any UPI app</div>' +
+          '<div><div class="pay-title">' + upiLogoSvg + '<span>SCAN &amp; PAY VIA UPI</span></div><div class="pay-sub">Scan with GPay, PhonePe, Paytm or any UPI app</div>' +
           (cmUpi ? '<div class="upi-id">UPI ID: ' + CMS.esc(cmUpi) + '</div>' : '') +
           (p.accountName ? '<div class="account-name">' + CMS.esc(p.accountName.toUpperCase()) + '</div>' : '') + '</div></div>'
         : '';
