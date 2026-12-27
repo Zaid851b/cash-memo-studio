@@ -442,8 +442,15 @@
     if ($('topFirmSwitcherBtn')) $('topFirmSwitcherBtn').addEventListener('click', openFirmSwitcherModal);
     if ($('mobileFirmSwitcherBtn')) $('mobileFirmSwitcherBtn').addEventListener('click', openFirmSwitcherModal);
     if ($('sidebarBrandSwitcher')) $('sidebarBrandSwitcher').addEventListener('click', openFirmSwitcherModal);
-    $('themeToggleBtn').addEventListener('click', function () { applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark'); });
+    $('themeToggleBtn').addEventListener('click', function () {
+      if (CMS.uiPolish && CMS.uiPolish.applyThemeMode) return;
+      applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark');
+    });
     $('topSyncPill').addEventListener('click', function () {
+      if (CMS.uiPolish && CMS.uiPolish.openOrToggleSyncPopover) {
+        CMS.uiPolish.openOrToggleSyncPopover($('topSyncPill'));
+        return;
+      }
       CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Synced with Google Drive'); })
         .catch(function (e) { CMS.showToast(e.message || 'Drive sync cancelled', 'error'); });
     });

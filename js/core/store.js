@@ -248,6 +248,10 @@
     primaryColor: '#081b33',
     secondaryColor: '#102c52',
     accentColor: '#c59b27',
+    tableHeaderTextColor: '#ffffff',
+    bodyTextColor: '#0f172a',
+    autoContrast: true,
+    topRibbonStyle: 'diagonal',
     headerStyle: 'ribbon',
     tableStyle: 'zebra',
     totalStyle: 'navy',
@@ -255,9 +259,34 @@
     headerAlign: 'center',
     fontFamily: 'modern',
     fontScale: '1',
+    shopNameSize: '30',
+    shopLetterSpacing: '0',
+    bodySizePreset: 'normal',
+    boldAmounts: false,
     rowDensity: 'normal',
     borderStyle: 'subtle',
+    paperBg: 'white',
+    pageFrame: 'clean',
+    pagePadding: 'normal',
+    headerSize: 'normal',
+    headerDivider: 'default',
+    badgeStyle: 'default',
+    tableHeaderCase: 'upper',
+    sigLineStyle: 'solid',
+    headerCaps: true,
+    minTableRows: '12',
+    logoPos: 'center',
+    logoSize: '52',
+    qrSize: '80',
+    sigSize: '60',
+    sigOffsetY: '0',
+    footerGap: '20',
     gstTitleText: 'Tax Invoice',
+    footerTextOverride: '',
+    termsNoteOverride: '',
+    signatoryLabelOverride: '',
+    itemColLabel: '',
+    billNoLabel: '',
     watermarkText: '',
     watermarkOpacity: '0.045',
     showHsnSummary: true,
@@ -269,7 +298,12 @@
     showItemBrandTag: true,
     showQr: true,
     showSig: true,
-    showSub: true
+    showSub: true,
+    showStamp: true,
+    showWords: true,
+    showSnoCol: true,
+    showClientContact: true,
+    showFooterLine: true
   };
 
   function normalizeDocMode(mode) {
@@ -457,14 +491,58 @@
     var host = $('toastHost');
     if (!host) return;
     var el = document.createElement('div');
-    el.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
-    el.textContent = msg;
+    var isErr = type === 'error';
+    el.className = 'toast ' + (isErr ? 'toast-error' : 'toast-success');
+    var icon = document.createElement('span');
+    icon.className = 'cms-toast-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = isErr
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    el.appendChild(icon);
+    el.appendChild(txt);
     host.appendChild(el);
+    try {
+      if (!isErr && navigator && typeof navigator.vibrate === 'function') navigator.vibrate(10);
+    } catch (e) {}
     requestAnimationFrame(function () { el.classList.add('show'); });
     setTimeout(function () {
       el.classList.remove('show');
       setTimeout(function () { el.remove(); }, 250);
-    }, type === 'error' ? 3800 : 2600);
+    }, isErr ? 3800 : 2600);
+  }
+
+  function showUndoToast(msg, onUndo) {
+    var host = $('toastHost');
+    if (!host) return;
+    var el = document.createElement('div');
+    el.className = 'toast toast-success';
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm btn-primary';
+    btn.style.cssText = 'padding:3px 10px;font-size:12px;margin-left:4px';
+    btn.textContent = 'Undo';
+    var done = false;
+    btn.addEventListener('click', function () {
+      if (done) return;
+      done = true;
+      el.classList.remove('show');
+      setTimeout(function () { el.remove(); }, 180);
+      if (typeof onUndo === 'function') onUndo();
+    });
+    el.appendChild(txt);
+    el.appendChild(btn);
+    host.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    setTimeout(function () {
+      if (done) return;
+      el.classList.remove('show');
+      setTimeout(function () { el.remove(); }, 250);
+    }, 4200);
   }
 
   function openGenericModal(title, bodyHtml, footHtml, sizeClass) {
@@ -947,7 +1025,7 @@
     isValidGstin: isValidGstin, extractPanFromGstin: extractPanFromGstin, extractStateFromGstin: extractStateFromGstin,
     isSafeImageDataUrl: isSafeImageDataUrl, sanitizeCsvCell: sanitizeCsvCell, getDocType: getDocType,
     safeSetItem: safeSetItem, safeRemoveItem: safeRemoveItem,
-    showToast: showToast, openGenericModal: openGenericModal, closeModal: closeModal,
+    showToast: showToast, showUndoToast: showUndoToast, openGenericModal: openGenericModal, closeModal: closeModal,
     generateQrDataUrl: generateQrDataUrl, compressImageDataUrl: compressImageDataUrl,
     firmKey: firmKey,
     FIRM_MODULES: FIRM_MODULES,

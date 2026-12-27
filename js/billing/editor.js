@@ -259,7 +259,11 @@
           slabSel +
         '</div>' : '') +
         '<div class="item-row-nums">' +
-          '<input type="number" data-f="qty" min="0" step="any" placeholder="Qty" value="' + CMS.esc(it.qty) + '">' +
+          '<div class="cms-qty-stepper">' +
+            '<button type="button" class="cms-qty-btn cms-qty-dec" aria-label="Decrease quantity">−</button>' +
+            '<input type="number" data-f="qty" min="0" step="any" placeholder="Qty" value="' + CMS.esc(it.qty) + '">' +
+            '<button type="button" class="cms-qty-btn cms-qty-inc" aria-label="Increase quantity">+</button>' +
+          '</div>' +
           '<input type="number" data-f="rate" min="0" step="0.01" placeholder="Rate ₹" value="' + (it.rate === '' || it.rate == null ? '' : CMS.esc(it.rate)) + '">' +
           '<div style="text-align:right"><div class="item-line-total">₹' + CMS.money(lineAmt) + '</div>' + hintHtml + '</div>' +
         '</div>' +
@@ -309,11 +313,48 @@
           renderPreview(true);
         });
       });
+      var decBtn = card.querySelector('.cms-qty-dec');
+      var incBtn = card.querySelector('.cms-qty-inc');
+      var qtyInp = card.querySelector('input[data-f="qty"]');
+      if (decBtn && qtyInp) {
+        decBtn.addEventListener('click', function () {
+          var cur = Math.max(0, Number(CMS.state.items[i].qty) || 0);
+          var next = Math.max(0, cur - 1);
+          CMS.state.items[i].qty = next;
+          qtyInp.value = next;
+          var amt = next * Math.max(0, Number(CMS.state.items[i].rate) || 0);
+          card.querySelector('.item-line-total').textContent = '₹' + CMS.money(amt);
+          renderPreview(true);
+        });
+      }
+      if (incBtn && qtyInp) {
+        incBtn.addEventListener('click', function () {
+          var cur = Math.max(0, Number(CMS.state.items[i].qty) || 0);
+          var next = cur + 1;
+          CMS.state.items[i].qty = next;
+          qtyInp.value = next;
+          var amt = next * Math.max(0, Number(CMS.state.items[i].rate) || 0);
+          card.querySelector('.item-line-total').textContent = '₹' + CMS.money(amt);
+          renderPreview(true);
+        });
+      }
       card.querySelector('.remove-item-btn').addEventListener('click', function () {
-        CMS.state.items.splice(i, 1);
+        var removed = CMS.state.items.splice(i, 1)[0];
+        var hadData = removed && (String(removed.description || '').trim() || Number(removed.rate) > 0);
         if (!CMS.state.items.length) CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
         renderItemEditors();
         renderPreview(true);
+        if (hadData && CMS.showUndoToast) {
+          CMS.showUndoToast('Item removed', function () {
+            if (CMS.state.items.length === 1 && !String(CMS.state.items[0].description || '').trim() && !CMS.state.items[0].rate) {
+              CMS.state.items.splice(0, 1, removed);
+            } else {
+              CMS.state.items.splice(Math.min(i, CMS.state.items.length), 0, removed);
+            }
+            renderItemEditors();
+            renderPreview(true);
+          });
+        }
       });
     });
   }
@@ -333,8 +374,17 @@
       rows += '<div class="totals-row grand"><span>Grand Total</span><span>₹' + CMS.money(calc.netTotal) + '</span></div>';
     }
     $('editorTotalsSummary').innerHTML = rows;
-    if ($('mobStickyAmount')) $('mobStickyAmount').textContent = '₹' + CMS.money(calc.netTotal);
+    if ($('mobStickyAmount')) {
+      var nextTxt = '₹' + CMS.money(calc.netTotal);
+      if ($('mobStickyAmount').textContent !== nextTxt) {
+        $('mobStickyAmount').textContent = nextTxt;
+        $('mobStickyAmount').classList.remove('cms-pop');
+        void $('mobStickyAmount').offsetWidth;
+        $('mobStickyAmount').classList.add('cms-pop');
+      }
+    }
     if ($('mobStickyMeta')) $('mobStickyMeta').textContent = calc.activeItems.length + ' item' + (calc.activeItems.length === 1 ? '' : 's');
+    try { document.dispatchEvent(new CustomEvent('cms:editor-totals', { detail: { netTotal: calc.netTotal, itemCount: calc.activeItems.length } })); } catch (e) {}
   }
 
   function buildPaginatedChunks(activeItems, lastCap) {
@@ -369,9 +419,12 @@
 
   function renderCashMemoSheets(calc) {
     var p = CMS.state.profile;
+    var dCfg = CMS.getDesignForMode ? CMS.getDesignForMode('cash_memo') : (CMS.state.designCfg || {});
+    var showSno = dCfg.showSnoCol !== false;
+    var customMinRows = dCfg.minTableRows != null ? Math.max(4, Math.min(16, Number(dCfg.minTableRows) || 12)) : calc.lastPageRowCapacity;
     var memoNo = $('memoNo').value, memoDate = $('memoDate').value;
     var client = $('clientName').value.trim(), loc = $('location').value.trim(), mobile = $('clientMobile').value.trim();
-    var pages = buildPaginatedChunks(calc.activeItems, calc.lastPageRowCapacity);
+    var pages = buildPaginatedChunks(calc.activeItems, customMinRows);
     var totalPages = pages.length;
     var mb = CMS.getModeBranding ? CMS.getModeBranding('cash_memo') : { showLogo: true, logo: CMS.state.logo, showQr: true, showSig: true, signature: CMS.state.signature };
     var cmLogo = (mb.showLogo && CMS.isSafeImageDataUrl(mb.logo)) ? mb.logo : '';
@@ -394,14 +447,15 @@
       var rowsHtml = '', used = 0;
       pageObj.items.forEach(function (e, i) {
         var q = Math.max(0, Number(e.raw.qty) || 0), r = Math.max(0, Number(e.raw.rate) || 0);
-        rowsHtml += '<tr><td>' + (startIdx + i + 1) + '</td><td' + (e.cls ? ' class="' + e.cls + '"' : '') + '>' + CMS.esc(e.formatted) + '</td><td>' + q + '</td><td>' + CMS.money(r) + '</td><td>' + CMS.money(q * r) + '</td></tr>';
+        rowsHtml += '<tr>' + (showSno ? '<td>' + (startIdx + i + 1) + '</td>' : '') + '<td' + (e.cls ? ' class="' + e.cls + '"' : '') + '>' + CMS.esc(e.formatted) + '</td><td>' + q + '</td><td>' + CMS.money(r) + '</td><td>' + CMS.money(q * r) + '</td></tr>';
         used += e.slots;
       });
-      for (var b = 0; b < Math.max(0, pageObj.capacity - used); b++) rowsHtml += '<tr><td></td><td></td><td></td><td></td><td></td></tr>';
+      for (var b = 0; b < Math.max(0, pageObj.capacity - used); b++) rowsHtml += '<tr>' + (showSno ? '<td></td>' : '') + '<td></td><td></td><td></td><td></td></tr>';
 
+      var wordsColspan = showSno ? 3 : 2;
       var tfootHtml = '';
       if (!isLast) {
-        tfootHtml = '<tr class="sum-sub"><td colspan="3" rowspan="2" class="words-cell"><span class="words-title">Continuation</span><span class="words-value">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + '</span></td><td class="sum-label">PAGE ' + pNum + ' SUBTOTAL:</td><td class="sum-val">₹' + CMS.money(curSub) + '</td></tr>' +
+        tfootHtml = '<tr class="sum-sub"><td colspan="' + wordsColspan + '" rowspan="2" class="words-cell"><span class="words-title">Continuation</span><span class="words-value">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + '</span></td><td class="sum-label">PAGE ' + pNum + ' SUBTOTAL:</td><td class="sum-val">₹' + CMS.money(curSub) + '</td></tr>' +
           '<tr class="sum-grand"><td colspan="2" class="sum-val" style="text-align:center">TO BE CONTINUED…</td></tr>';
       } else {
         var sumRows = totalPages === 1
@@ -419,37 +473,49 @@
         }
         tfootHtml = sumRows.map(function (r, idx) {
           return idx === 0
-            ? '<tr class="' + r.cls + '"><td colspan="3" rowspan="' + sumRows.length + '" class="words-cell"><span class="words-title">' + wTitle + '</span><span class="words-value">' + wText + '</span></td><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>'
+            ? '<tr class="' + r.cls + '"><td colspan="' + wordsColspan + '" rowspan="' + sumRows.length + '" class="words-cell"><span class="words-title">' + wTitle + '</span><span class="words-value">' + wText + '</span></td><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>'
             : '<tr class="' + r.cls + '"><td class="sum-label">' + r.l + '</td><td class="sum-val">' + r.v + '</td></tr>';
         }).join('');
       }
 
+      var upiLogoSvg = '<svg class="upi-logo-svg" viewBox="0 0 21 24" height="17" aria-hidden="true">' +
+        '<polygon points="11,1 20,11 7,23" fill="#138808"/>' +
+        '<polygon points="6,1 15,11 2,23" fill="#F47920"/>' +
+      '</svg>';
       var payHtml = (isLast && mb.showQr && calc.status !== 'paid' && (qrSrc || cmUpi))
         ? '<div class="payment">' + (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '') +
-          '<div><div class="pay-title">SCAN &amp; PAY VIA UPI</div><div class="pay-sub">GPay, PhonePe, Paytm or any UPI app</div>' +
-          (cmUpi ? '<div class="upi-id">UPI: ' + CMS.esc(cmUpi) + '</div>' : '') +
+          '<div><div class="pay-title"><span>SCAN &amp; PAY VIA UPI</span>' + upiLogoSvg + '</div><div class="pay-sub">Scan with GPay, PhonePe, Paytm or any UPI app</div>' +
+          (cmUpi ? '<div class="upi-id">UPI ID: ' + CMS.esc(cmUpi) + '</div>' : '') +
           (p.accountName ? '<div class="account-name">' + CMS.esc(p.accountName.toUpperCase()) + '</div>' : '') + '</div></div>'
         : '';
       var sealHtml = isLast && (calc.status === 'paid' || calc.status === 'unpaid') ? '<div class="status-seal ' + calc.status + '">' + calc.status.toUpperCase() + '</div>' : '';
-      var termsHtml = CMS.state.termsNote ? '<div class="memo-terms-note">Note: ' + CMS.esc(CMS.state.termsNote) + '</div>' : '';
+      var rawTerms = (dCfg.termsNoteOverride && dCfg.termsNoteOverride.trim()) ? dCfg.termsNoteOverride.trim() : CMS.state.termsNote;
+      var termsHtml = (dCfg.showTerms !== false && rawTerms) ? '<div class="memo-terms-note">Note: ' + CMS.esc(rawTerms) + '</div>' : '';
+      var sigLabelText = (dCfg.signatoryLabelOverride && dCfg.signatoryLabelOverride.trim()) ? dCfg.signatoryLabelOverride.trim() : 'AUTHORIZED SIGNATORY';
+      var sigHtml = mb.showSig
+        ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature"></div>' : '</div>') + '<div class="signature-line"></div><div class="sign-label">' + CMS.esc(sigLabelText) + '</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>'
+        : '';
+      var bottomRowHtml = (payHtml || sigHtml) ? '<div class="memo-bottom-row">' + payHtml + sigHtml + '</div>' : '';
+      var memoNoLbl = (dCfg.billNoLabel && dCfg.billNoLabel.trim()) ? dCfg.billNoLabel.trim() : 'Memo No';
+      var itemColLbl = (dCfg.itemColLabel && dCfg.itemColLabel.trim()) ? dCfg.itemColLabel.trim() : 'ITEM CODE / DESCRIPTION';
+      var footerTxt = (dCfg.footerTextOverride && dCfg.footerTextOverride.trim()) ? dCfg.footerTextOverride.trim() : (p.footerText || 'Thank you for your business!');
 
       return '<div class="sheet-scaler"><section class="invoice-sheet" data-doc-mode="cash_memo" data-page="' + pNum + '">' +
         '<div class="top-accent"><svg viewBox="0 0 794 28" preserveAspectRatio="none"><rect width="794" height="28" fill="#e2e9f2"/><polygon points="0,0 474,0 446,28 0,28" fill="#c59b27"/><polygon points="0,0 462,0 434,28 0,28" fill="#081b33"/></svg></div>' +
         '<div class="invoice-content">' +
-          '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
-            (p.shopSub ? '<div class="brand-sub">' + CMS.esc(p.shopSub.toUpperCase()) + '</div>' : '') +
+          '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<div class="header-title-stack"><h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
+            (p.shopSub ? '<div class="brand-sub">' + CMS.esc(p.shopSub.toUpperCase()) + '</div>' : '') + '</div>' +
             '<div class="subtitle-wrap"><span class="subtitle-line"></span><div class="subtitle">' + CMS.esc((p.docTitle || 'CASH MEMO').toUpperCase()) + '</div><span class="subtitle-line right"></span></div></div>' +
           '<div class="info-card"><div class="customer"><h3>BILL TO</h3>' +
             '<div class="client">CLIENT: <span class="' + (client ? '' : 'blank') + '">' + (client ? CMS.esc(client.toUpperCase()) : '----------------------') + '</span></div>' +
             '<div class="location">Location: <span class="' + (loc ? '' : 'blank') + '">' + (loc ? CMS.esc(loc) : '----------------------') + '</span></div>' +
             (mobile ? '<div class="cust-mobile">Mobile: ' + CMS.esc(mobile) + '</div>' : '') + '</div>' +
             '<div class="meta-box">' + (totalPages > 1 ? '<div><span class="page-pill">PAGE ' + pNum + ' OF ' + totalPages + '</span></div>' : '') +
-            '<div class="meta-row">Memo No: <strong>' + CMS.esc(memoNo) + '</strong></div>' +
+            '<div class="meta-row">' + CMS.esc(memoNoLbl) + ': <strong>' + CMS.esc(memoNo) + '</strong></div>' +
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
-          '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
-          termsHtml + payHtml + sealHtml +
-          (mb.showSig ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' : '') +
-          '<div class="footer">' + CMS.esc(p.footerText || 'Thank you for your business!') + '</div>' +
+          '<div class="table-wrap-sheet"><table class="items"><colgroup>' + (showSno ? '<col>' : '') + '<col><col><col><col></colgroup><thead><tr>' + (showSno ? '<th>S.NO.</th>' : '') + '<th>' + CMS.esc(itemColLbl) + '</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
+          termsHtml + sealHtml + bottomRowHtml +
+          '<div class="footer">' + CMS.esc(footerTxt) + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
     }).join('');
   }
@@ -648,6 +714,15 @@
         ? '<tr class="gst-bf-row"><td colspan="' + (visibleColCount - 1) + '" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
         : '';
 
+      var gstSigLbl = (dCfg.signatoryLabelOverride && dCfg.signatoryLabelOverride.trim()) ? dCfg.signatoryLabelOverride.trim() : 'Authorised Signatory';
+      var gstInvNoLbl = (dCfg.billNoLabel && dCfg.billNoLabel.trim()) ? dCfg.billNoLabel.trim() : 'Invoice No';
+      var gstTermsRaw = (dCfg.termsNoteOverride && dCfg.termsNoteOverride.trim()) ? dCfg.termsNoteOverride.trim() : '';
+      var effTermsLines = gstTermsRaw
+        ? gstTermsRaw.split(/\r?\n/).filter(Boolean).slice(0, 4).map(function (t) { return '<div>• ' + CMS.esc(t) + '</div>'; }).join('')
+        : termsLines;
+      var gstDeclTxt = (dCfg.footerTextOverride && dCfg.footerTextOverride.trim())
+        ? CMS.esc(dCfg.footerTextOverride.trim())
+        : '<strong>Declaration:</strong> Certified that the particulars given above are true and correct and represent an actual supply. <span class="gst-comp-gen">• Computer Generated Tax Invoice</span>';
       var footerBlock = isLast
         ? '<div class="gst-footer-dock">' +
             hsnSummaryHtml +
@@ -684,26 +759,26 @@
               '</div>' +
             '</div>' +
             '<div class="gst-terms-sign-row">' +
-              (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (termsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
+              (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (effTermsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
               '<div class="gst-auth-box">' +
                 '<div style="font-weight:800;color:#0f172a">For ' + CMS.esc(supName) + '</div>' +
                 (safeSig ? '<img class="gst-auth-sig-img" src="' + safeSig + '" alt="Signature">' : '<div style="height:34px"></div>') +
-                '<div style="font-weight:700;color:#475569">Authorised Signatory</div>' +
+                '<div style="font-weight:700;color:#475569">' + CMS.esc(gstSigLbl) + '</div>' +
               '</div>' +
             '</div>' +
-            (showDecl ? '<div class="gst-cert-bar"><strong>Declaration:</strong> Certified that the particulars given above are true and correct and represent an actual supply. <span class="gst-comp-gen">• Computer Generated Tax Invoice</span></div>' : '') +
+            (showDecl ? '<div class="gst-cert-bar">' + gstDeclTxt + '</div>' : '') +
             '<div class="gst-bottom-brand-rule"></div>' +
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
       var metaRows = [
-        ['Invoice No', ($('memoNo').value || '')],
+        [gstInvNoLbl, ($('memoNo').value || '')],
         ['Invoice Date', ($('memoDate').value || '')],
         ['Vehicle No', (m.vehicleNo || '')],
         ['Transporter', (m.transporter || '')],
         ['Broker', (m.brokerName || '')],
         ['e-Way Bill', (m.ewayBillNo || '')]
-      ].filter(function (pair) { return String(pair[1]).trim() !== '' || pair[0] === 'Invoice No' || pair[0] === 'Invoice Date'; });
+      ].filter(function (pair) { return String(pair[1]).trim() !== '' || pair[0] === gstInvNoLbl || pair[0] === 'Invoice Date'; });
 
       var metaHtml = metaRows.map(function (pair) {
         return '<div class="gst-meta-line"><span class="gst-meta-key">' + pair[0] + '</span><span class="gst-meta-val">: ' + CMS.esc(pair[1] || '—') + '</span></div>';
@@ -841,12 +916,16 @@
       var qQrBlock = (qQr || qUpi)
         ? '<div class="gst-pay-qr-mini" style="text-align:center">' + (qQr ? '<img src="' + qQr + '" alt="UPI QR">' : '') + (qUpi ? '<div style="font-size:8px;font-weight:700;margin-top:2px">' + CMS.esc(qUpi) + '</div>' : '') + '</div>'
         : '';
+      var qSigLbl = (dCfgQ.signatoryLabelOverride && dCfgQ.signatoryLabelOverride.trim()) ? dCfgQ.signatoryLabelOverride.trim() : 'Authorised Signatory';
+      var qNoLbl = (dCfgQ.billNoLabel && dCfgQ.billNoLabel.trim()) ? dCfgQ.billNoLabel.trim() : 'Quote No';
+      var qItemColLbl = (dCfgQ.itemColLabel && dCfgQ.itemColLabel.trim()) ? dCfgQ.itemColLabel.trim() : 'Item / Description';
+      var qNoteTxt = (dCfgQ.termsNoteOverride && dCfgQ.termsNoteOverride.trim()) ? dCfgQ.termsNoteOverride.trim() : qm.quoteNote;
       var qSigBlock = qMb.showSig
-        ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div>'
+        ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>' + CMS.esc(qSigLbl) + '</div></div>'
         : '';
       var bottomHtml = isLast
-        ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
-            '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
+        ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
+            '<div style="flex:1"><div class="gst-words-box" style="background:transparent;padding:0"><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' + (dCfgQ.showTerms !== false ? '<div class="memo-terms-note" style="margin-top:4px;font-style:normal;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qNoteTxt) + '</div>' : '') + '</div>' +
             qQrBlock + qSigBlock +
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
@@ -876,13 +955,13 @@
               '</div>' +
             '</div>' +
             '<div class="gst-invoice-meta-cell">' +
-              '<div class="gst-meta-line"><span class="gst-meta-key">Quote No</span><span class="gst-meta-val">: ' + CMS.esc($('memoNo').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span class="gst-meta-key">' + CMS.esc(qNoLbl) + '</span><span class="gst-meta-val">: ' + CMS.esc($('memoNo').value) + '</span></div>' +
               '<div class="gst-meta-line"><span class="gst-meta-key">Date</span><span class="gst-meta-val">: ' + CMS.esc($('memoDate').value) + '</span></div>' +
               '<div class="gst-meta-line"><span class="gst-meta-key">Validity</span><span class="gst-meta-val">: ' + CMS.esc(qm.validityDays || '15 Days') + '</span></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">Item / Description</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
+        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">' + CMS.esc(qItemColLbl) + '</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
           qBf + rows + summaryRows + '</tbody></table></div>' +
         bottomHtml +
       '</section></div>';
@@ -1106,15 +1185,25 @@
     return { ok: true, savedPartyRates: savedPartyRates };
   }
 
+  function triggerShake(el) {
+    if (!el) return;
+    el.classList.remove('cms-shake');
+    void el.offsetWidth;
+    el.classList.add('cms-shake');
+    setTimeout(function () { el.classList.remove('cms-shake'); }, 360);
+  }
+
   function saveBillToKhata() {
     var memoNo = $('memoNo').value.trim();
     if (!memoNo) {
+      triggerShake($('memoNo'));
       CMS.showToast('Please enter a bill number before saving.', 'error');
       return false;
     }
     var calc = computeTotals();
     var meaningful = calc.activeItems.length > 0 || $('clientName').value.trim() || $('location').value.trim() || $('clientMobile').value.trim() || calc.freightVal > 0 || calc.discountVal > 0 || calc.status !== 'none';
     if (!meaningful) {
+      triggerShake(document.querySelector('#viewEditor .editor-items-card'));
       CMS.showToast('Add at least one item or customer name before saving to Khata.', 'error');
       return false;
     }
@@ -1124,6 +1213,7 @@
     if (ok) {
       var prCount = (res && res.savedPartyRates) || 0;
       CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata' + (prCount > 0 ? ' • ' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved' : ''));
+      try { document.dispatchEvent(new CustomEvent('cms:bill-saved', { detail: { memoNo: memoNo, wasEditing: wasEditing, status: calc.status, netTotal: calc.netTotal } })); } catch (e) {}
     }
     return ok;
   }
@@ -1305,7 +1395,9 @@
       chain = chain.then(function () {
         var prev = sheet.style.transform;
         sheet.style.transform = 'none';
-        return window.html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff', useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
+        var sheetBg = (window.getComputedStyle && getComputedStyle(sheet).backgroundColor) || '#ffffff';
+        if (sheetBg === 'rgba(0, 0, 0, 0)' || sheetBg === 'transparent') sheetBg = '#ffffff';
+        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
           .then(function (canvas) {
             sheet.style.transform = prev;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';
@@ -1463,6 +1555,13 @@
       CMS.state.items.push({ description: '', hsn: '', unit: '', qty: 1, rate: '' });
       renderItemEditors();
       renderPreview(true);
+      var rows = document.querySelectorAll('#itemEditors .item-row-card');
+      var last = rows.length ? rows[rows.length - 1] : null;
+      if (last) {
+        last.classList.add('cms-focus-glow');
+        setTimeout(function () { last.classList.remove('cms-focus-glow'); }, 900);
+        try { last.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
     });
     $('clearItemsBtn').addEventListener('click', function () {
       CMS.state.items = [{ description: '', hsn: '', unit: '', qty: 1, rate: '' }];
