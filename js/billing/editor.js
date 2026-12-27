@@ -169,7 +169,7 @@
     var balanceDue = status === 'paid' ? 0 : (isPartial ? Math.max(0, netTotal - advanceVal) : netTotal);
 
     var extraLines = (freightVal > 0 ? 1 : 0) + (discountVal > 0 ? 1 : 0) + (isPartial ? 1 : 0);
-    var lastPageRowCapacity = extraLines >= 3 ? 11 : (extraLines > 0 ? 12 : FULL_PAGE_ROWS);
+    var lastPageRowCapacity = extraLines >= 3 ? 9 : (extraLines > 0 ? 10 : 11);
 
     return {
       activeItems: activeItems, itemsSubtotal: itemsSubtotal, freightVal: freightVal,
@@ -476,12 +476,16 @@
 
       var payHtml = (isLast && mb.showQr && calc.status !== 'paid' && (qrSrc || cmUpi))
         ? '<div class="payment">' + (qrSrc ? '<div class="qr-frame"><img src="' + qrSrc + '" alt="UPI QR"></div>' : '') +
-          '<div><div class="pay-title">SCAN &amp; PAY VIA UPI</div><div class="pay-sub">GPay, PhonePe, Paytm or any UPI app</div>' +
-          (cmUpi ? '<div class="upi-id">UPI: ' + CMS.esc(cmUpi) + '</div>' : '') +
+          '<div><div class="pay-title">SCAN &amp; PAY VIA UPI</div><div class="pay-sub">Scan with GPay, PhonePe, Paytm or any UPI app</div>' +
+          (cmUpi ? '<div class="upi-id">UPI ID: ' + CMS.esc(cmUpi) + '</div>' : '') +
           (p.accountName ? '<div class="account-name">' + CMS.esc(p.accountName.toUpperCase()) + '</div>' : '') + '</div></div>'
         : '';
       var sealHtml = isLast && (calc.status === 'paid' || calc.status === 'unpaid') ? '<div class="status-seal ' + calc.status + '">' + calc.status.toUpperCase() + '</div>' : '';
       var termsHtml = CMS.state.termsNote ? '<div class="memo-terms-note">Note: ' + CMS.esc(CMS.state.termsNote) + '</div>' : '';
+      var sigHtml = mb.showSig
+        ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature"></div>' : '</div>') + '<div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>'
+        : '';
+      var bottomRowHtml = (payHtml || sigHtml) ? '<div class="memo-bottom-row">' + payHtml + sigHtml + '</div>' : '';
 
       return '<div class="sheet-scaler"><section class="invoice-sheet" data-doc-mode="cash_memo" data-page="' + pNum + '">' +
         '<div class="top-accent"><svg viewBox="0 0 794 28" preserveAspectRatio="none"><rect width="794" height="28" fill="#e2e9f2"/><polygon points="0,0 474,0 446,28 0,28" fill="#c59b27"/><polygon points="0,0 462,0 434,28 0,28" fill="#081b33"/></svg></div>' +
@@ -497,8 +501,7 @@
             '<div class="meta-row">Memo No: <strong>' + CMS.esc(memoNo) + '</strong></div>' +
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
           '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
-          termsHtml + payHtml + sealHtml +
-          (mb.showSig ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature">' : '') + '</div><div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>' : '') +
+          termsHtml + sealHtml + bottomRowHtml +
           '<div class="footer">' + CMS.esc(p.footerText || 'Thank you for your business!') + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
     }).join('');
