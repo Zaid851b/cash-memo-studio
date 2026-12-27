@@ -131,7 +131,9 @@
       if (!cfg.showSub) sh.classList.add('hide-memo-sub');
       if (cfg.showStamp === false) sh.classList.add('hide-memo-stamp');
       var paperColors = { white: '#ffffff', ivory: '#fbf4df', 'cool-tint': '#e8f2fc', 'cream-ledger': '#f9edc2' };
-      sh.style.backgroundColor = paperColors[cfg.paperBg || 'white'] || '#ffffff';
+      var paperHex = paperColors[cfg.paperBg || 'white'] || '#ffffff';
+      sh.style.setProperty('--paper-bg', paperHex);
+      sh.style.backgroundColor = paperHex;
 
       var content = sh.querySelector('.invoice-content') || sh;
       if (content) {
