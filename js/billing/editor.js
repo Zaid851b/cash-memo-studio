@@ -169,7 +169,7 @@
     var balanceDue = status === 'paid' ? 0 : (isPartial ? Math.max(0, netTotal - advanceVal) : netTotal);
 
     var extraLines = (freightVal > 0 ? 1 : 0) + (discountVal > 0 ? 1 : 0) + (isPartial ? 1 : 0);
-    var lastPageRowCapacity = extraLines >= 3 ? 9 : (extraLines > 0 ? 10 : 11);
+    var lastPageRowCapacity = extraLines >= 3 ? 11 : (extraLines > 0 ? 12 : FULL_PAGE_ROWS);
 
     return {
       activeItems: activeItems, itemsSubtotal: itemsSubtotal, freightVal: freightVal,

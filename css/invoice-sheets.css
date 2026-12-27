@@ -173,7 +173,7 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 }
 .items thead th:nth-child(2) { text-align: left; padding-left: 12px; }
 .items tbody td {
-  height: 34px; border: 1px solid #cbd5e1; padding: 4px 10px;
+  height: 36px; border: 1px solid #cbd5e1; padding: 4px 10px;
   font-size: calc(15.5px * var(--memo-font-scale)); font-weight: 500; color: #0f172a;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
 }
@@ -187,8 +187,8 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 .items tbody td:nth-child(2) { font-weight: 600; padding-left: 12px; }
 .items tbody td.desc-med { font-size: 14px; }
 .items tbody td.desc-sm { font-size: 13px; }
-.items tbody td.desc-wrap-2 { white-space: normal; overflow: visible; font-size: 13px; line-height: 1.22; height: 68px; word-break: break-word; }
-.items tbody td.desc-wrap-3 { white-space: normal; overflow: visible; font-size: 12.8px; line-height: 1.2; height: 102px; word-break: break-word; }
+.items tbody td.desc-wrap-2 { white-space: normal; overflow: visible; font-size: 13px; line-height: 1.22; height: 72px; word-break: break-word; }
+.items tbody td.desc-wrap-3 { white-space: normal; overflow: visible; font-size: 12.8px; line-height: 1.2; height: 108px; word-break: break-word; }
 
 .items tfoot td { border-top: 1.5px solid var(--memo-primary); border-left: 1px solid #b8c5d6; border-right: 1px solid #b8c5d6; vertical-align: middle; }
 .items tfoot td.words-cell { background: rgba(15, 23, 42, 0.03); text-align: left; padding: 10px 14px; border-right: 1.5px solid var(--memo-primary); }
@@ -211,8 +211,7 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
   justify-content: space-between;
   align-items: flex-end;
   gap: 18px;
-  margin-top: auto;
-  padding-top: 20px;
+  margin-top: 20px;
   padding-bottom: 10px;
   position: relative;
   z-index: 2;
@@ -236,7 +235,7 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 .sign-sub { font-size: 10.5px; font-weight: 600; color: #64748b; }
 
 .memo-terms-note { position: relative; margin-top: 10px; font-size: 10.5px; font-weight: 600; color: #475569; font-style: italic; z-index: 2; }
-.footer { position: relative; margin-top: 6px; text-align: center; border-top: 1px solid #cbd5e1; padding-top: 6px; font-family: var(--memo-font-display); font-size: 13px; font-weight: 700; color: var(--memo-primary); }
+.footer { position: relative; margin-top: auto; text-align: center; border-top: 1px solid #cbd5e1; padding-top: 6px; font-family: var(--memo-font-display); font-size: 13px; font-weight: 700; color: var(--memo-primary); }
 
 .memo-watermark-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 1; }
 .memo-watermark-text { font-family: var(--memo-font-display); font-size: 54px; font-weight: 800; letter-spacing: 8px; text-transform: uppercase; color: var(--memo-primary); opacity: 0.045; transform: rotate(-28deg); white-space: nowrap; }
