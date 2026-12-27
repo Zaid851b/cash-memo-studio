@@ -419,9 +419,11 @@
 
   function renderCashMemoSheets(calc) {
     var p = CMS.state.profile;
+    var dCfg = CMS.getDesignForMode ? CMS.getDesignForMode('cash_memo') : (CMS.state.designCfg || {});
+    var customMinRows = dCfg.minTableRows != null ? Math.max(4, Math.min(16, Number(dCfg.minTableRows) || 12)) : calc.lastPageRowCapacity;
     var memoNo = $('memoNo').value, memoDate = $('memoDate').value;
     var client = $('clientName').value.trim(), loc = $('location').value.trim(), mobile = $('clientMobile').value.trim();
-    var pages = buildPaginatedChunks(calc.activeItems, calc.lastPageRowCapacity);
+    var pages = buildPaginatedChunks(calc.activeItems, customMinRows);
     var totalPages = pages.length;
     var mb = CMS.getModeBranding ? CMS.getModeBranding('cash_memo') : { showLogo: true, logo: CMS.state.logo, showQr: true, showSig: true, signature: CMS.state.signature };
     var cmLogo = (mb.showLogo && CMS.isSafeImageDataUrl(mb.logo)) ? mb.logo : '';
@@ -481,28 +483,33 @@
           (p.accountName ? '<div class="account-name">' + CMS.esc(p.accountName.toUpperCase()) + '</div>' : '') + '</div></div>'
         : '';
       var sealHtml = isLast && (calc.status === 'paid' || calc.status === 'unpaid') ? '<div class="status-seal ' + calc.status + '">' + calc.status.toUpperCase() + '</div>' : '';
-      var termsHtml = CMS.state.termsNote ? '<div class="memo-terms-note">Note: ' + CMS.esc(CMS.state.termsNote) + '</div>' : '';
+      var rawTerms = (dCfg.termsNoteOverride && dCfg.termsNoteOverride.trim()) ? dCfg.termsNoteOverride.trim() : CMS.state.termsNote;
+      var termsHtml = (dCfg.showTerms !== false && rawTerms) ? '<div class="memo-terms-note">Note: ' + CMS.esc(rawTerms) + '</div>' : '';
+      var sigLabelText = (dCfg.signatoryLabelOverride && dCfg.signatoryLabelOverride.trim()) ? dCfg.signatoryLabelOverride.trim() : 'AUTHORIZED SIGNATORY';
       var sigHtml = mb.showSig
-        ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature"></div>' : '</div>') + '<div class="signature-line"></div><div class="sign-label">AUTHORIZED SIGNATORY</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>'
+        ? '<div class="signature"><div class="signature-image">' + (cmSig ? '<img src="' + cmSig + '" alt="Signature"></div>' : '</div>') + '<div class="signature-line"></div><div class="sign-label">' + CMS.esc(sigLabelText) + '</div><div class="sign-sub">' + CMS.esc(p.signSub || ('For, ' + (p.shopName || ''))) + '</div></div>'
         : '';
       var bottomRowHtml = (payHtml || sigHtml) ? '<div class="memo-bottom-row">' + payHtml + sigHtml + '</div>' : '';
+      var memoNoLbl = (dCfg.billNoLabel && dCfg.billNoLabel.trim()) ? dCfg.billNoLabel.trim() : 'Memo No';
+      var itemColLbl = (dCfg.itemColLabel && dCfg.itemColLabel.trim()) ? dCfg.itemColLabel.trim() : 'ITEM CODE / DESCRIPTION';
+      var footerTxt = (dCfg.footerTextOverride && dCfg.footerTextOverride.trim()) ? dCfg.footerTextOverride.trim() : (p.footerText || 'Thank you for your business!');
 
       return '<div class="sheet-scaler"><section class="invoice-sheet" data-doc-mode="cash_memo" data-page="' + pNum + '">' +
         '<div class="top-accent"><svg viewBox="0 0 794 28" preserveAspectRatio="none"><rect width="794" height="28" fill="#e2e9f2"/><polygon points="0,0 474,0 446,28 0,28" fill="#c59b27"/><polygon points="0,0 462,0 434,28 0,28" fill="#081b33"/></svg></div>' +
         '<div class="invoice-content">' +
-          '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
-            (p.shopSub ? '<div class="brand-sub">' + CMS.esc(p.shopSub.toUpperCase()) + '</div>' : '') +
+          '<div class="header-block">' + (cmLogo ? '<div class="firm-logo-wrap"><img class="firm-logo-img" src="' + cmLogo + '" alt="Logo"></div>' : '') + '<div class="header-title-stack"><h1 class="brand">' + CMS.esc((p.shopName || 'YOUR SHOP NAME').toUpperCase()) + '</h1>' +
+            (p.shopSub ? '<div class="brand-sub">' + CMS.esc(p.shopSub.toUpperCase()) + '</div>' : '') + '</div>' +
             '<div class="subtitle-wrap"><span class="subtitle-line"></span><div class="subtitle">' + CMS.esc((p.docTitle || 'CASH MEMO').toUpperCase()) + '</div><span class="subtitle-line right"></span></div></div>' +
           '<div class="info-card"><div class="customer"><h3>BILL TO</h3>' +
             '<div class="client">CLIENT: <span class="' + (client ? '' : 'blank') + '">' + (client ? CMS.esc(client.toUpperCase()) : '----------------------') + '</span></div>' +
             '<div class="location">Location: <span class="' + (loc ? '' : 'blank') + '">' + (loc ? CMS.esc(loc) : '----------------------') + '</span></div>' +
             (mobile ? '<div class="cust-mobile">Mobile: ' + CMS.esc(mobile) + '</div>' : '') + '</div>' +
             '<div class="meta-box">' + (totalPages > 1 ? '<div><span class="page-pill">PAGE ' + pNum + ' OF ' + totalPages + '</span></div>' : '') +
-            '<div class="meta-row">Memo No: <strong>' + CMS.esc(memoNo) + '</strong></div>' +
+            '<div class="meta-row">' + CMS.esc(memoNoLbl) + ': <strong>' + CMS.esc(memoNo) + '</strong></div>' +
             '<div class="meta-row">Date: <strong>' + CMS.esc(memoDate) + '</strong></div>' + stampHtml + '</div></div>' +
-          '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>ITEM CODE / DESCRIPTION</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
+          '<div class="table-wrap-sheet"><table class="items"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>S.NO.</th><th>' + CMS.esc(itemColLbl) + '</th><th>QTY</th><th>RATE (₹)</th><th>AMOUNT (₹)</th></tr></thead><tbody>' + rowsHtml + '</tbody><tfoot>' + tfootHtml + '</tfoot></table></div>' +
           termsHtml + sealHtml + bottomRowHtml +
-          '<div class="footer">' + CMS.esc(p.footerText || 'Thank you for your business!') + '</div>' +
+          '<div class="footer">' + CMS.esc(footerTxt) + '</div>' +
         '</div><div class="bottom-accent"></div></section></div>';
     }).join('');
   }
@@ -701,6 +708,15 @@
         ? '<tr class="gst-bf-row"><td colspan="' + (visibleColCount - 1) + '" style="text-align:right">B/F (Previous Pages Subtotal)</td><td style="text-align:right">₹ ' + CMS.money(prevSub) + '</td></tr>'
         : '';
 
+      var gstSigLbl = (dCfg.signatoryLabelOverride && dCfg.signatoryLabelOverride.trim()) ? dCfg.signatoryLabelOverride.trim() : 'Authorised Signatory';
+      var gstInvNoLbl = (dCfg.billNoLabel && dCfg.billNoLabel.trim()) ? dCfg.billNoLabel.trim() : 'Invoice No';
+      var gstTermsRaw = (dCfg.termsNoteOverride && dCfg.termsNoteOverride.trim()) ? dCfg.termsNoteOverride.trim() : '';
+      var effTermsLines = gstTermsRaw
+        ? gstTermsRaw.split(/\r?\n/).filter(Boolean).slice(0, 4).map(function (t) { return '<div>• ' + CMS.esc(t) + '</div>'; }).join('')
+        : termsLines;
+      var gstDeclTxt = (dCfg.footerTextOverride && dCfg.footerTextOverride.trim())
+        ? CMS.esc(dCfg.footerTextOverride.trim())
+        : '<strong>Declaration:</strong> Certified that the particulars given above are true and correct and represent an actual supply. <span class="gst-comp-gen">• Computer Generated Tax Invoice</span>';
       var footerBlock = isLast
         ? '<div class="gst-footer-dock">' +
             hsnSummaryHtml +
@@ -737,26 +753,26 @@
               '</div>' +
             '</div>' +
             '<div class="gst-terms-sign-row">' +
-              (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (termsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
+              (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (effTermsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
               '<div class="gst-auth-box">' +
                 '<div style="font-weight:800;color:#0f172a">For ' + CMS.esc(supName) + '</div>' +
                 (safeSig ? '<img class="gst-auth-sig-img" src="' + safeSig + '" alt="Signature">' : '<div style="height:34px"></div>') +
-                '<div style="font-weight:700;color:#475569">Authorised Signatory</div>' +
+                '<div style="font-weight:700;color:#475569">' + CMS.esc(gstSigLbl) + '</div>' +
               '</div>' +
             '</div>' +
-            (showDecl ? '<div class="gst-cert-bar"><strong>Declaration:</strong> Certified that the particulars given above are true and correct and represent an actual supply. <span class="gst-comp-gen">• Computer Generated Tax Invoice</span></div>' : '') +
+            (showDecl ? '<div class="gst-cert-bar">' + gstDeclTxt + '</div>' : '') +
             '<div class="gst-bottom-brand-rule"></div>' +
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
 
       var metaRows = [
-        ['Invoice No', ($('memoNo').value || '')],
+        [gstInvNoLbl, ($('memoNo').value || '')],
         ['Invoice Date', ($('memoDate').value || '')],
         ['Vehicle No', (m.vehicleNo || '')],
         ['Transporter', (m.transporter || '')],
         ['Broker', (m.brokerName || '')],
         ['e-Way Bill', (m.ewayBillNo || '')]
-      ].filter(function (pair) { return String(pair[1]).trim() !== '' || pair[0] === 'Invoice No' || pair[0] === 'Invoice Date'; });
+      ].filter(function (pair) { return String(pair[1]).trim() !== '' || pair[0] === gstInvNoLbl || pair[0] === 'Invoice Date'; });
 
       var metaHtml = metaRows.map(function (pair) {
         return '<div class="gst-meta-line"><span class="gst-meta-key">' + pair[0] + '</span><span class="gst-meta-val">: ' + CMS.esc(pair[1] || '—') + '</span></div>';
@@ -894,12 +910,16 @@
       var qQrBlock = (qQr || qUpi)
         ? '<div class="gst-pay-qr-mini" style="text-align:center">' + (qQr ? '<img src="' + qQr + '" alt="UPI QR">' : '') + (qUpi ? '<div style="font-size:8px;font-weight:700;margin-top:2px">' + CMS.esc(qUpi) + '</div>' : '') + '</div>'
         : '';
+      var qSigLbl = (dCfgQ.signatoryLabelOverride && dCfgQ.signatoryLabelOverride.trim()) ? dCfgQ.signatoryLabelOverride.trim() : 'Authorised Signatory';
+      var qNoLbl = (dCfgQ.billNoLabel && dCfgQ.billNoLabel.trim()) ? dCfgQ.billNoLabel.trim() : 'Quote No';
+      var qItemColLbl = (dCfgQ.itemColLabel && dCfgQ.itemColLabel.trim()) ? dCfgQ.itemColLabel.trim() : 'Item / Description';
+      var qNoteTxt = (dCfgQ.termsNoteOverride && dCfgQ.termsNoteOverride.trim()) ? dCfgQ.termsNoteOverride.trim() : qm.quoteNote;
       var qSigBlock = qMb.showSig
-        ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>Authorised Signatory</div></div>'
+        ? '<div class="gst-auth-box" style="min-width:155px"><div style="font-weight:800">For ' + CMS.esc(p.shopName) + '</div>' + (qSig ? '<img class="gst-auth-sig-img" src="' + qSig + '" alt="Sig">' : '<div style="height:36px"></div>') + '<div>' + CMS.esc(qSigLbl) + '</div></div>'
         : '';
       var bottomHtml = isLast
         ? '<div class="gst-footer-dock" style="border:1px solid #cbd5e1;border-top:0;padding:8px 11px;font-size:10px;display:flex;justify-content:space-between;align-items:center;gap:12px">' +
-            '<div style="flex:1"><div><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div><div style="margin-top:4px;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qm.quoteNote) + '</div></div>' +
+            '<div style="flex:1"><div class="gst-words-box" style="background:transparent;padding:0"><strong>In Words:</strong> ' + CMS.esc(CMS.amountWords(calc.netTotal)) + '</div>' + (dCfgQ.showTerms !== false ? '<div class="memo-terms-note" style="margin-top:4px;font-style:normal;color:#475569"><strong>Notes &amp; Validity:</strong> ' + CMS.esc(qNoteTxt) + '</div>' : '') + '</div>' +
             qQrBlock + qSigBlock +
           '</div>'
         : '<div class="gst-cert-bar gst-cont-bar">Continued on Page ' + (pNum + 1) + ' of ' + totalPages + ' — ' + (pNum === 1 ? 'Page 1 Subtotal' : 'Carried Forward (P1–P' + pNum + ')') + ': ₹ ' + CMS.money(runningSub) + '</div>';
@@ -929,13 +949,13 @@
               '</div>' +
             '</div>' +
             '<div class="gst-invoice-meta-cell">' +
-              '<div class="gst-meta-line"><span class="gst-meta-key">Quote No</span><span class="gst-meta-val">: ' + CMS.esc($('memoNo').value) + '</span></div>' +
+              '<div class="gst-meta-line"><span class="gst-meta-key">' + CMS.esc(qNoLbl) + '</span><span class="gst-meta-val">: ' + CMS.esc($('memoNo').value) + '</span></div>' +
               '<div class="gst-meta-line"><span class="gst-meta-key">Date</span><span class="gst-meta-val">: ' + CMS.esc($('memoDate').value) + '</span></div>' +
               '<div class="gst-meta-line"><span class="gst-meta-key">Validity</span><span class="gst-meta-val">: ' + CMS.esc(qm.validityDays || '15 Days') + '</span></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">Item / Description</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
+        '<div class="gst-table-wrap"><table class="gst-items-table"><thead><tr><th style="width:46px;text-align:center">Sr.</th><th style="text-align:left">' + CMS.esc(qItemColLbl) + '</th><th style="width:80px;text-align:right">Qty</th><th style="width:105px;text-align:right">Rate</th><th style="width:115px;text-align:right">Amount</th></tr></thead><tbody>' +
           qBf + rows + summaryRows + '</tbody></table></div>' +
         bottomHtml +
       '</section></div>';

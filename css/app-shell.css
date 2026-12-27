@@ -1348,7 +1348,36 @@ body.theme-dark .topbar {
 }
 .des-tabs {
   width: 100%;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+.des-tabs button {
+  font-size: 12px;
+  padding: 6px 4px;
+}
+.des-acc {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: var(--surface);
+}
+.des-acc > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.des-acc > summary::-webkit-details-marker { display: none; }
+.des-acc > summary::after { content: '▾'; font-size: 12px; color: var(--muted); transition: transform 0.16s ease; }
+.des-acc[open] > summary { margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); }
+.des-acc:not([open]) > summary::after { transform: rotate(-90deg); }
+body.theme-dark .des-acc {
+  background: #060608;
+  border-color: rgba(255, 255, 255, 0.15);
 }
 .des-mode-box {
   padding: 12px;
