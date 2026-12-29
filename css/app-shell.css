@@ -2697,59 +2697,7 @@ body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > .cms-seg-indicat
 }
 .cms-search-clear[hidden] { display: none; }
 
-/* Dashboard Ambient Hero Pulse & 7-Day Sparkline */
-.cms-aura-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  padding: 16px 18px;
-  margin-bottom: 14px;
-  border: 1px solid var(--primary-border);
-  background: linear-gradient(135deg, var(--primary-soft) 0%, var(--surface) 70%);
-  box-shadow: var(--shadow-sm);
-}
-.cms-aura-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.cms-aura-greet {
-  font-family: var(--font-display);
-  font-size: 16.5px;
-  font-weight: 800;
-  color: var(--ink);
-}
-.cms-aura-sub {
-  font-size: 12.5px;
-  color: var(--ink-secondary);
-  margin-top: 2px;
-}
-.cms-aura-pct {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
-  background: var(--surface);
-  border: 1px solid var(--primary-border);
-  border-radius: 999px;
-  padding: 4px 10px;
-}
-.cms-aura-progress {
-  height: 6px;
-  border-radius: 99px;
-  background: rgba(15, 23, 42, 0.08);
-  margin-top: 12px;
-  overflow: hidden;
-}
-body.theme-dark .cms-aura-progress { background: rgba(255, 255, 255, 0.08); }
-.cms-aura-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--primary);
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
+/* Dashboard 7-Day Sparkline */
 
 .cms-spark-grid {
   display: grid;
@@ -2874,9 +2822,6 @@ body.theme-dark .cms-scroll-top-btn {
   border-color: var(--border-strong);
   color: var(--ink);
 }
-body.theme-dark .cms-aura-pct {
-  background: rgba(15, 23, 42, 0.72);
-}
 body.theme-dark .empty-state::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3C/svg%3E");
 }
@@ -2957,9 +2902,6 @@ body.theme-dark .cms-chip-btn {
   background: #0a0a0d;
   border-color: rgba(255, 255, 255, 0.18);
 }
-body.theme-dark .cms-aura-progress {
-  background: rgba(255, 255, 255, 0.12);
-}
 body.theme-dark .cloud-status-text,
 body.theme-dark .firm-card strong,
 body.theme-dark .sync-health-grid strong,
@@ -3020,8 +2962,7 @@ body.theme-dark #settingsSigPreview {
   border-color: rgba(255, 255, 255, 0.20);
   color: #a1a1aa;
 }
-body.theme-dark .dash-hero,
-body.theme-dark .cms-aura-hero {
+body.theme-dark .dash-hero {
   background: #050507;
   border: 1px solid rgba(255, 255, 255, 0.16);
 }

@@ -4,7 +4,7 @@
    - Post-Save Quick Share Strip + Paid Celebration
    - Preview Zoom Controls + Floating Total Pill
    - Search Clear (x) + Khata 1-Tap Quick Filter Chips + Quick Peek Timeline
-   - Dashboard Ambient Hero Pulse, Animated KPI Count-Up & 7-Day SVG Chart
+   - Dashboard Animated KPI Count-Up & 7-Day SVG Chart
    - Party Profile Quick Sheet
    ========================================================================== */
 (function () {
@@ -295,7 +295,7 @@
     };
   }
 
-  /* ---------------- 6. DASHBOARD AURA HERO, KPI COUNT-UP & 7-DAY SPARKLINE ---------------- */
+  /* ---------------- 6. DASHBOARD KPI COUNT-UP & 7-DAY SPARKLINE ---------------- */
   function animateCountUps() {
     document.querySelectorAll('#dashKpiGrid .kpi-value').forEach(function (el) {
       var raw = el.textContent.trim();
@@ -327,44 +327,8 @@
       return m && m.memoNo && CMS.getDocType(m) !== 'quotation';
     });
 
-    // Ambient Hero Pulse Strip
-    var todayStr = CMS.today();
-    var todayCount = 0, todayAmt = 0, pendingCount = 0, totalRec = 0, totalDue = 0;
-    memos.forEach(function (m) {
-      var fin = CMS.khata ? CMS.khata.computeBillFinancials(m) : { net: Number(m.netTotal) || 0, rec: 0, due: 0 };
-      totalRec = CMS.round2(totalRec + fin.rec);
-      totalDue = CMS.round2(totalDue + fin.due);
-      if (fin.due > 0.01) pendingCount++;
-      if (m.memoDate === todayStr) {
-        todayCount++;
-        todayAmt = CMS.round2(todayAmt + fin.net);
-      }
-    });
-    var tracked = totalRec + totalDue;
-    var pct = tracked > 0 ? Math.min(100, Math.round((totalRec / tracked) * 100)) : 0;
-
-    var pulse = $('cmsDashAuraPulse');
-    if (!pulse) {
-      pulse = document.createElement('div');
-      pulse.id = 'cmsDashAuraPulse';
-      pulse.className = 'cms-aura-hero';
-      kpiGrid.parentNode.insertBefore(pulse, kpiGrid);
-    }
-    var hr = new Date().getHours();
-    var greet = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
-    var shop = (CMS.state.profile && CMS.state.profile.shopName && CMS.state.profile.shopName !== 'YOUR SHOP NAME')
-      ? CMS.state.profile.shopName : 'Cash Memo Studio';
-
-    pulse.innerHTML =
-      '<div class="cms-aura-top">' +
-        '<div>' +
-          '<div class="cms-aura-greet">' + esc(greet) + ', ' + esc(shop) + '</div>' +
-          '<div class="cms-aura-sub">Today: <strong>' + todayCount + '</strong> bill' + (todayCount === 1 ? '' : 's') +
-            ' • <strong>₹' + CMS.money(todayAmt, 0) + '</strong> • <strong>' + pendingCount + '</strong> pending</div>' +
-        '</div>' +
-        '<span class="cms-aura-pct">' + pct + '% Collected</span>' +
-      '</div>' +
-      '<div class="cms-aura-progress"><span style="width:' + pct + '%"></span></div>';
+    var existingPulse = $('cmsDashAuraPulse');
+    if (existingPulse && existingPulse.parentNode) existingPulse.parentNode.removeChild(existingPulse);
 
     // 7-Day Sales Sparkline Card
     var days = [];
