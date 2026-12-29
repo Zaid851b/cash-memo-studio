@@ -1212,8 +1212,9 @@
     var ok = Boolean(res && (res === true || res.ok));
     if (ok) {
       var prCount = (res && res.savedPartyRates) || 0;
-      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata' + (prCount > 0 ? ' • ' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved' : ''));
       try { document.dispatchEvent(new CustomEvent('cms:bill-saved', { detail: { memoNo: memoNo, wasEditing: wasEditing, status: calc.status, netTotal: calc.netTotal } })); } catch (e) {}
+      startNewBill();
+      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' to Khata • New bill ready' + (prCount > 0 ? ' (' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved)' : ''));
     }
     return ok;
   }
@@ -1491,6 +1492,7 @@
         CMS.saveQrLockPref(this.checked);
         if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !this.checked;
         renderPreview(true);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       });
     }
     if ($('qrAmountOverride')) {
@@ -1682,9 +1684,36 @@
       setMobileMode(isPrev ? 'edit' : 'preview');
     });
     $('mobQuickWaBtn').addEventListener('click', function () { $('shareWhatsappBtn').click(); });
-    $('mobQuickPngBtn').addEventListener('click', function () { $('downloadPngBtn').click(); });
-    $('mobQuickPrintBtn').addEventListener('click', function () { $('printPdfBtn').click(); });
-    $('mobQuickThermalBtn').addEventListener('click', function () { $('openThermalBtn').click(); });
+    $('mobQuickPngBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('downloadPngBtn').click();
+    });
+    $('mobQuickPrintBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('printPdfBtn').click();
+    });
+    $('mobQuickThermalBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('openThermalBtn').click();
+    });
+    if ($('mobStickyMoreBtn') && $('mobStickyMoreMenu')) {
+      $('mobStickyMoreBtn').addEventListener('click', function (e) {
+        e.stopPropagation();
+        var nextOpen = $('mobStickyMoreMenu').hidden;
+        $('mobStickyMoreMenu').hidden = !nextOpen;
+        $('mobStickyMoreBtn').setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        var wrap = $('mobStickyMoreWrap');
+        if (wrap && !wrap.contains(e.target) && !$('mobStickyMoreMenu').hidden) {
+          $('mobStickyMoreMenu').hidden = true;
+          $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
 
     window.addEventListener('resize', fitPreviewSheets);
     CMS.state.isEditingExisting = false;

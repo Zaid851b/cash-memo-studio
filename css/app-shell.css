@@ -645,24 +645,46 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
 
   .mobile-sticky-total {
     display: flex;
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    z-index: 95;
+    position: static;
     background: var(--ink);
     color: var(--surface);
-    border-radius: 14px;
-    padding: 9px 12px;
+    border-radius: 12px;
+    padding: 8px 10px;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    box-shadow: var(--shadow-md);
+    gap: 8px;
+    box-shadow: var(--shadow-sm);
   }
   body.theme-dark .mobile-sticky-total {
     background: rgba(20, 20, 24, 0.95);
     color: #f4f4f5;
     border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  body.mob-editor-edit #viewEditor .editor-draft-actions,
+  body.mob-editor-preview #viewEditor .editor-draft-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    z-index: 96;
+    margin: 0;
+    padding: 6px 10px 8px;
+    border-top: 1px solid var(--border-strong);
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 -8px 24px -10px rgba(15, 23, 42, 0.16);
+    gap: 6px;
+    max-width: none;
+  }
+  body.theme-dark.mob-editor-edit #viewEditor .editor-draft-actions,
+  body.theme-dark.mob-editor-preview #viewEditor .editor-draft-actions {
+    background: rgba(0, 0, 0, 0.95);
+    border-top-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -8px 24px -10px rgba(0, 0, 0, 0.7);
+  }
+  body.mob-editor-preview #viewEditor .draft-btn-row {
+    display: none;
   }
 
   .mobile-bottom-nav {
@@ -707,9 +729,10 @@ details.disclosure[open] summary { margin-bottom: 10px; color: var(--ink); }
     font-weight: 700;
   }
 
-  /* Hide bottom nav & sticky total while mobile keyboard is open */
+  /* Hide bottom nav & sticky dock while mobile keyboard is open */
   body.kb-open .mobile-bottom-nav,
-  body.kb-open .mobile-sticky-total {
+  body.kb-open .mobile-sticky-total,
+  body.kb-open #viewEditor .editor-draft-actions {
     display: none !important;
   }
 }
@@ -1089,6 +1112,57 @@ body.theme-dark .mob-act-icon.is-primary {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 500px;
+}
+
+.mob-sticky-more-wrap {
+  position: relative;
+}
+.mob-sticky-more-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  min-width: 164px;
+  background: rgba(15, 23, 42, 0.98);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 110;
+}
+.mob-sticky-more-menu[hidden] {
+  display: none !important;
+}
+.mob-more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.mob-more-menu-item:hover,
+.mob-more-menu-item:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+.mob-more-menu-item svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  flex-shrink: 0;
 }
 
 .draft-status-row {
@@ -1534,9 +1608,17 @@ details.disclosure[open] > *:not(summary) {
   .mobile-firm-name { font-size: 12.5px; }
   .mobile-firm-switch-trigger { padding: 3px 9px; font-size: 11px; }
 
-  /* Generous scroll clearance below sticky action bar + bottom nav */
+  /* Generous scroll clearance below combined sticky bar + bottom nav */
   #viewEditor {
-    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  }
+  .topbar-left #editorDraftBadge {
+    font-size: 10px;
+    padding: 2px 7px;
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   #viewEditor .editor-col { gap: 9px; }
 
@@ -1832,20 +1914,12 @@ details.disclosure[open] > *:not(summary) {
     display: none !important;
   }
 
-  /* Avoid double fixed bottom bars: in Edit mode, render quick share/total strip inline below Totals */
-  body.mob-editor-edit #viewEditor .mobile-sticky-total {
-    position: static;
-    margin-top: 10px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  /* Preview mode keeps quick share/total capsule floating above bottom nav */
+  /* Both summary bar and Discard/Save buttons live inside #editorDraftActions */
+  body.mob-editor-edit #viewEditor .mobile-sticky-total,
   body.mob-editor-preview #viewEditor .mobile-sticky-total {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(66px + env(safe-area-inset-bottom));
-    z-index: 95;
+    position: static;
+    margin: 0;
+    box-shadow: var(--shadow-sm);
   }
 
   /* Compact Preview Toolbar (no 360px overflow) */

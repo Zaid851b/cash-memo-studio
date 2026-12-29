@@ -94,7 +94,8 @@
     var fid = firmId || activeFirmId();
     if (fid === activeFirmId() && CMS.state && isPlainObject(CMS.state.driveMeta)) {
       Object.assign(CMS.state.driveMeta, patch);
-      if (CMS.saveProfile) CMS.saveProfile();
+      if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+      else if (CMS.saveProfile) CMS.saveProfile({ touchUpdatedAt: false });
       return;
     }
     try {

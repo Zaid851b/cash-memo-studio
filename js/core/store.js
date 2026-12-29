@@ -804,8 +804,11 @@
       signature: isSafeImageDataUrl(rawSig) ? rawSig : '',
       modeBranding: modeBranding,
       theme: firmTheme,
+      themeUpdatedAt: localStorage.getItem(firmKey(firmId, 'themeUpdatedAt')) || '',
       termsNote: localStorage.getItem(firmKey(firmId, 'termsNote')) || '',
+      termsNoteUpdatedAt: localStorage.getItem(firmKey(firmId, 'termsNoteUpdatedAt')) || '',
       qrLockDefault: localStorage.getItem(firmKey(firmId, 'qrLockDefault')) === '1',
+      qrLockDefaultUpdatedAt: localStorage.getItem(firmKey(firmId, 'qrLockDefaultUpdatedAt')) || '',
       pendingSync: localStorage.getItem(firmKey(firmId, 'pendingSync')) === '1'
     };
   }
@@ -1074,15 +1077,29 @@
       }
       return safeSetItem(firmKey(fid, 'modeBranding'), JSON.stringify(this.state.modeBranding || {}));
     },
-    saveTheme: function (mode) {
+    saveTheme: function (mode, opts) {
       var t = mode === 'dark' ? 'dark' : 'light';
       this.state.theme = t;
+      if (!opts || opts.touchUpdatedAt !== false) {
+        this.state.themeUpdatedAt = (opts && opts.updatedAt) || new Date().toISOString();
+      } else if (opts && opts.updatedAt) {
+        this.state.themeUpdatedAt = opts.updatedAt;
+      }
       safeSetItem(KEYS.THEME, t);
+      if (this.state.themeUpdatedAt) {
+        safeSetItem(firmKey(this.state.activeFirmId, 'themeUpdatedAt'), this.state.themeUpdatedAt);
+      }
       return safeSetItem(firmKey(this.state.activeFirmId, 'theme'), t);
     },
-    saveProfile: function () {
+    saveDriveMeta: function () {
       var fid = this.state.activeFirmId;
-      this.state.profile.updatedAt = new Date().toISOString();
+      return safeSetItem(firmKey(fid, 'driveMeta'), JSON.stringify(this.state.driveMeta));
+    },
+    saveProfile: function (opts) {
+      var fid = this.state.activeFirmId;
+      if (!opts || opts.touchUpdatedAt !== false) {
+        this.state.profile.updatedAt = new Date().toISOString();
+      }
       saveGlobalLicenseFromProfile(this.state.profile);
       var ok1 = safeSetItem(firmKey(fid, 'profile'), JSON.stringify(this.state.profile));
       var ok2 = safeSetItem(firmKey(fid, 'driveMeta'), JSON.stringify(this.state.driveMeta));
@@ -1154,14 +1171,30 @@
       this.state.customQr = isSafeImageDataUrl(dataUrl) ? dataUrl : '';
       return this.state.customQr ? safeSetItem(firmKey(fid, 'customQr'), this.state.customQr) : safeRemoveItem(firmKey(fid, 'customQr'));
     },
-    saveTermsNote: function (txt) {
+    saveTermsNote: function (txt, opts) {
       var fid = this.state.activeFirmId;
       this.state.termsNote = String(txt || '');
+      if (!opts || opts.touchUpdatedAt !== false) {
+        this.state.termsNoteUpdatedAt = (opts && opts.updatedAt) || new Date().toISOString();
+      } else if (opts && opts.updatedAt) {
+        this.state.termsNoteUpdatedAt = opts.updatedAt;
+      }
+      if (this.state.termsNoteUpdatedAt) {
+        safeSetItem(firmKey(fid, 'termsNoteUpdatedAt'), this.state.termsNoteUpdatedAt);
+      }
       return this.state.termsNote ? safeSetItem(firmKey(fid, 'termsNote'), this.state.termsNote) : safeRemoveItem(firmKey(fid, 'termsNote'));
     },
-    saveQrLockPref: function (locked) {
+    saveQrLockPref: function (locked, opts) {
       var fid = this.state.activeFirmId;
       this.state.qrLockDefault = Boolean(locked);
+      if (!opts || opts.touchUpdatedAt !== false) {
+        this.state.qrLockDefaultUpdatedAt = (opts && opts.updatedAt) || new Date().toISOString();
+      } else if (opts && opts.updatedAt) {
+        this.state.qrLockDefaultUpdatedAt = opts.updatedAt;
+      }
+      if (this.state.qrLockDefaultUpdatedAt) {
+        safeSetItem(firmKey(fid, 'qrLockDefaultUpdatedAt'), this.state.qrLockDefaultUpdatedAt);
+      }
       return safeSetItem(firmKey(fid, 'qrLockDefault'), this.state.qrLockDefault ? '1' : '0');
     },
     firms: {

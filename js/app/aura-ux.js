@@ -221,23 +221,8 @@
     });
   }
 
-  /* ---------------- 3. MOBILE STICKY SAVE & DESKTOP FLOATING TOTAL PILL ---------------- */
+  /* ---------------- 3. DESKTOP FLOATING TOTAL PILL ---------------- */
   function initEditorStickyEnhancements() {
-    var iconGroup = document.querySelector('#mobStickyTotal .mob-icon-actions');
-    if (iconGroup && !$('mobQuickSaveBtn')) {
-      var saveBtn = document.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'mob-act-icon is-save';
-      saveBtn.id = 'mobQuickSaveBtn';
-      saveBtn.title = 'Save to Khata';
-      saveBtn.setAttribute('aria-label', 'Save to Khata');
-      saveBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
-      saveBtn.addEventListener('click', function () {
-        if ($('saveBillBtn')) $('saveBillBtn').click();
-      });
-      iconGroup.insertBefore(saveBtn, iconGroup.firstChild);
-    }
-
     if (!$('cmsFloatingTotalPill')) {
       var pill = document.createElement('button');
       pill.type = 'button';
