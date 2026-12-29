@@ -1090,13 +1090,16 @@
       badge.classList.remove('is-draft', 'is-saved', 'is-editing');
       if (isEditing) {
         badge.classList.add('is-editing');
-        badge.textContent = hasUnsaved ? 'Editing Saved Bill • Unsaved changes' : 'Editing Saved Bill';
+        badge.textContent = hasUnsaved ? 'Editing • Unsaved' : 'Editing';
+        badge.title = hasUnsaved ? 'Editing Saved Bill • Unsaved changes' : 'Editing Saved Bill';
       } else if (isSavedNew) {
         badge.classList.add('is-saved');
-        badge.textContent = 'Saved in Khata • ' + CMS.state.activeSavedKey;
+        badge.textContent = 'Saved';
+        badge.title = 'Saved in Khata • ' + CMS.state.activeSavedKey;
       } else {
         badge.classList.add('is-draft');
-        badge.textContent = hasUnsaved ? 'Unsaved Draft • Not in Khata' : 'Draft • Not saved to Khata';
+        badge.textContent = hasUnsaved ? 'Unsaved' : 'Draft';
+        badge.title = hasUnsaved ? 'Unsaved Draft • Not in Khata' : 'Draft • Not saved to Khata';
       }
     }
   }

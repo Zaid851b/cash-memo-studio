@@ -264,7 +264,6 @@
     Object.keys(map).forEach(function (k) { $(map[k]).hidden = k !== view; });
     document.querySelectorAll('[data-view]').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
     $('topbarTitle').textContent = TITLES[view] || 'Cash Memo Studio';
-    if ($('editorDraftBadge')) $('editorDraftBadge').hidden = (view !== 'editor');
     if (view === 'dashboard') refreshDashboard();
     else if (view === 'khata') CMS.khata.render();
     else if (view === 'catalog') CMS.catalog.render();

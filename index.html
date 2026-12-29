@@ -129,7 +129,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
           <span id="topFirmLabel">Primary Business</span>
           <span class="firm-pill-caret">▾</span>
         </button>
-        <span class="draft-pill is-draft" id="editorDraftBadge">Draft • Not saved to Khata</span>
       </div>
       <div class="topbar-actions">
         <button type="button" class="search-trigger" id="openCmdPaletteBtn" title="Search bills & actions (Ctrl+K)">
@@ -427,7 +426,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <div class="editor-draft-actions" id="editorDraftActions">
           <div class="mobile-sticky-total" id="mobStickyTotal">
             <div class="mob-sticky-info">
-              <div class="mob-sticky-meta" id="mobStickyMeta">0 items</div>
+              <div class="mob-sticky-meta-row">
+                <span class="mob-sticky-meta" id="mobStickyMeta">0 items</span>
+                <span class="draft-pill-mini is-draft" id="editorDraftBadge" title="Draft • Not saved to Khata">Draft</span>
+              </div>
               <div class="mob-sticky-amount" id="mobStickyAmount">₹0.00</div>
             </div>
             <div class="mob-icon-actions">

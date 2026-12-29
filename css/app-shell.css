@@ -1612,13 +1612,46 @@ details.disclosure[open] > *:not(summary) {
   #viewEditor {
     padding-bottom: calc(108px + env(safe-area-inset-bottom));
   }
-  .topbar-left #editorDraftBadge {
-    font-size: 10px;
-    padding: 2px 7px;
-    max-width: 145px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .mob-sticky-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .draft-pill-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
     white-space: nowrap;
+  }
+  .draft-pill-mini::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .draft-pill-mini.is-draft {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.38);
+  }
+  .draft-pill-mini.is-saved {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.38);
+  }
+  .draft-pill-mini.is-editing {
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.38);
   }
   #viewEditor .editor-col { gap: 9px; }
 
