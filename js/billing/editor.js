@@ -977,7 +977,7 @@
     container.style.alignItems = zoom100 ? 'flex-start' : 'center';
     container.querySelectorAll('.sheet-scaler').forEach(function (sc) {
       sc.style.width = Math.round(794 * scale) + 'px';
-      sc.style.height = Math.round(1058 * scale) + 'px';
+      sc.style.height = Math.round(1123 * scale) + 'px';
       if (sc.firstElementChild) sc.firstElementChild.style.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
     });
   }
@@ -1404,7 +1404,7 @@
         sheet.style.transform = 'none';
         var sheetBg = (window.getComputedStyle && getComputedStyle(sheet).backgroundColor) || '#ffffff';
         if (sheetBg === 'rgba(0, 0, 0, 0)' || sheetBg === 'transparent') sheetBg = '#ffffff';
-        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
+        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 })
           .then(function (canvas) {
             sheet.style.transform = prev;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';

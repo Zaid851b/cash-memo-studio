@@ -25,7 +25,7 @@
   --paper-bg: #ffffff;
 
   width: 794px;
-  height: 1058px;
+  height: 1123px;
   background: var(--paper-bg, #ffffff);
   color: #0f172a;
   position: relative;
@@ -249,13 +249,13 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 /* ================= GST TAX INVOICE SHEET ================= */
 
 /* ==========================================================================
-   v37.0 CORPORATE GST TAX INVOICE REDESIGN (A4 Portrait: 794px x 1058px)
+   v37.0 CORPORATE GST TAX INVOICE REDESIGN (A4 Portrait: 794px x 1123px)
    Deep Navy (#081b33), Pure White (#ffffff), Muted Gold (#c59b27), Slate Grey
    ========================================================================== */
 .gst-sheet-box {
   --paper-bg: #ffffff;
   width: 794px;
-  height: 1058px;
+  height: 1123px;
   background: var(--paper-bg, #ffffff);
   color: #0f172a;
   padding: 22px 26px 18px;
