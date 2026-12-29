@@ -1224,6 +1224,9 @@
 
   function discardDraft() {
     var wasEditing = Boolean(CMS.state.isEditingExisting);
+    if (hasUnsaved && typeof confirm === 'function') {
+      if (!confirm(wasEditing ? 'Discard unsaved edits and keep the original bill?' : 'Discard this unsaved draft?')) return;
+    }
     clearTimeout(saveTimer);
     clearRecoveryDraft();
     hasUnsaved = false;

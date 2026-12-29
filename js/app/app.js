@@ -396,6 +396,11 @@
     if (isOverlayVisible('cmdPaletteModal')) { CMS.closeModal('cmdPaletteModal'); return true; }
     if (isOverlayVisible('bulkModal')) { CMS.closeModal('bulkModal'); return true; }
     if (isOverlayVisible('genericModal')) { CMS.closeModal('genericModal'); return true; }
+    if ($('mobStickyMoreMenu') && !$('mobStickyMoreMenu').hidden) {
+      $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      return true;
+    }
     if (isLicenseModalDismissible()) { CMS.closeModal('licenseModal'); return true; }
     return false;
   }

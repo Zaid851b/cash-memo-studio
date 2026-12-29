@@ -23,7 +23,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/design-system.css?v=38.2.41">
-<link rel="stylesheet" href="./css/app-shell.css?v=38.2.53">
+<link rel="stylesheet" href="./css/app-shell.css?v=38.2.54">
 <link rel="stylesheet" href="./css/invoice-sheets.css?v=38.2.49">
 </head>
 <body class="mob-editor-edit">
@@ -412,19 +412,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                       <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                     <div class="mob-sticky-more-wrap" id="mobStickyMoreWrap">
-                      <button type="button" class="mob-act-icon" id="mobStickyMoreBtn" title="More Actions" aria-label="More Actions" aria-expanded="false">
+                      <button type="button" class="mob-act-icon" id="mobStickyMoreBtn" title="More Actions" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></svg>
                       </button>
-                      <div class="mob-sticky-more-menu" id="mobStickyMoreMenu" hidden>
-                        <button type="button" class="mob-more-menu-item" id="mobQuickPngBtn">
+                      <div class="mob-sticky-more-menu" id="mobStickyMoreMenu" role="menu" hidden>
+                        <button type="button" class="mob-more-menu-item" id="mobQuickPngBtn" role="menuitem">
                           <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                           <span>Save HD PNG</span>
                         </button>
-                        <button type="button" class="mob-more-menu-item" id="mobQuickPrintBtn">
+                        <button type="button" class="mob-more-menu-item" id="mobQuickPrintBtn" role="menuitem">
                           <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                           <span>Print / PDF</span>
                         </button>
-                        <button type="button" class="mob-more-menu-item" id="mobQuickThermalBtn">
+                        <button type="button" class="mob-more-menu-item" id="mobQuickThermalBtn" role="menuitem">
                           <svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
                           <span>80mm Thermal</span>
                         </button>
@@ -1212,12 +1212,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./js/core/pin-lock.js?v=38.2.26"></script>
 <script src="./js/billing/designer.js?v=38.2.51"></script>
 <script src="./js/billing/thermal.js?v=38.2"></script>
-<script src="./js/billing/editor.js?v=38.2.51"></script>
+<script src="./js/billing/editor.js?v=38.2.54"></script>
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
 <script src="./js/app/settings.js?v=38.2.51"></script>
-<script src="./js/app/app.js?v=38.2.52"></script>
+<script src="./js/app/app.js?v=38.2.54"></script>
 <script src="./js/app/tab-swipe.js?v=38.2.31"></script>
 <script src="./js/app/ui-polish.js?v=38.2.51"></script>
 <script src="./js/app/aura-ux.js?v=38.2.52"></script>
