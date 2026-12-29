@@ -393,6 +393,50 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               </details>
 
               <div class="totals-summary-box" id="editorTotalsSummary"></div>
+
+              <!-- Sticky Bottom Container: Summary Bar + Discard / Save to Khata -->
+              <div class="editor-draft-actions" id="editorDraftActions">
+                <div class="mobile-sticky-total" id="mobStickyTotal">
+                  <div class="mob-sticky-info">
+                    <div class="mob-sticky-meta-row">
+                      <span class="mob-sticky-meta" id="mobStickyMeta">0 items</span>
+                      <span class="draft-pill-mini is-draft" id="editorDraftBadge" title="Draft • Not saved to Khata">Draft</span>
+                    </div>
+                    <div class="mob-sticky-amount" id="mobStickyAmount">₹0.00</div>
+                  </div>
+                  <div class="mob-icon-actions">
+                    <button type="button" class="mob-act-icon is-wa" id="mobQuickWaBtn" title="WhatsApp Share" aria-label="WhatsApp Share">
+                      <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    </button>
+                    <button type="button" class="mob-act-icon is-primary" id="mobQuickPreviewBtn" title="Toggle Preview / Edit" aria-label="Toggle Preview">
+                      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <div class="mob-sticky-more-wrap" id="mobStickyMoreWrap">
+                      <button type="button" class="mob-act-icon" id="mobStickyMoreBtn" title="More Actions" aria-label="More Actions" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></svg>
+                      </button>
+                      <div class="mob-sticky-more-menu" id="mobStickyMoreMenu" hidden>
+                        <button type="button" class="mob-more-menu-item" id="mobQuickPngBtn">
+                          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                          <span>Save HD PNG</span>
+                        </button>
+                        <button type="button" class="mob-more-menu-item" id="mobQuickPrintBtn">
+                          <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                          <span>Print / PDF</span>
+                        </button>
+                        <button type="button" class="mob-more-menu-item" id="mobQuickThermalBtn">
+                          <svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+                          <span>80mm Thermal</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="draft-btn-row">
+                  <button type="button" class="btn btn-danger-outline" id="discardBillBtn">Discard / Cancel</button>
+                  <button type="button" class="btn btn-primary" id="saveBillBtn">Save to Khata</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -419,50 +463,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
               </div>
             </div>
             <main class="preview-stage" id="pagesContainer"></main>
-          </div>
-        </div>
-
-        <!-- Sticky Bottom Container: Summary Bar + Discard / Save to Khata -->
-        <div class="editor-draft-actions" id="editorDraftActions">
-          <div class="mobile-sticky-total" id="mobStickyTotal">
-            <div class="mob-sticky-info">
-              <div class="mob-sticky-meta-row">
-                <span class="mob-sticky-meta" id="mobStickyMeta">0 items</span>
-                <span class="draft-pill-mini is-draft" id="editorDraftBadge" title="Draft • Not saved to Khata">Draft</span>
-              </div>
-              <div class="mob-sticky-amount" id="mobStickyAmount">₹0.00</div>
-            </div>
-            <div class="mob-icon-actions">
-              <button type="button" class="mob-act-icon is-wa" id="mobQuickWaBtn" title="WhatsApp Share" aria-label="WhatsApp Share">
-                <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-              </button>
-              <button type="button" class="mob-act-icon is-primary" id="mobQuickPreviewBtn" title="Toggle Preview / Edit" aria-label="Toggle Preview">
-                <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
-              <div class="mob-sticky-more-wrap" id="mobStickyMoreWrap">
-                <button type="button" class="mob-act-icon" id="mobStickyMoreBtn" title="More Actions" aria-label="More Actions" aria-expanded="false">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>
-                </button>
-                <div class="mob-sticky-more-menu" id="mobStickyMoreMenu" hidden>
-                  <button type="button" class="mob-more-menu-item" id="mobQuickPngBtn">
-                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    <span>Save HD PNG</span>
-                  </button>
-                  <button type="button" class="mob-more-menu-item" id="mobQuickPrintBtn">
-                    <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                    <span>Print / PDF</span>
-                  </button>
-                  <button type="button" class="mob-more-menu-item" id="mobQuickThermalBtn">
-                    <svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
-                    <span>80mm Thermal</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="draft-btn-row">
-            <button type="button" class="btn btn-danger-outline" id="discardBillBtn">Discard / Cancel</button>
-            <button type="button" class="btn btn-primary" id="saveBillBtn">Save to Khata</button>
           </div>
         </div>
       </section>
