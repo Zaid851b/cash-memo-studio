@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.58';
+var CACHE_NAME = 'cms-studio-v38.2.59';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -19,7 +19,7 @@ var STATIC_ASSETS = [
   './terms.html',
   './css/design-system.css?v=38.2.41',
   './css/app-shell.css?v=38.2.55',
-  './css/invoice-sheets.css?v=38.2.49',
+  './css/invoice-sheets.css?v=38.2.50',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
   './js/core/store.js?v=38.2.51',
