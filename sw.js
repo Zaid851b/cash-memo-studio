@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.55';
+var CACHE_NAME = 'cms-studio-v38.2.56';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -185,6 +185,52 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+function networkFirstWithTimeout(req, url, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      offlineFallbackFor(req, url).then(function (cachedRes) {
+        if (cachedRes && cachedRes.status === 200) {
+          resolve(cachedRes);
+        } else {
+          settled = false;
+        }
+      }).catch(function () { settled = false; });
+    }, timeoutMs || 2500);
+
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
+        cacheIfOk(req, res);
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          if (req.mode === 'navigate' && res.redirected) {
+            normalizeResponse(res).then(resolve, function () { resolve(res); });
+          } else {
+            resolve(res);
+          }
+        }
+        return;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        offlineFallbackFor(req, url).then(function (cachedRes) {
+          resolve((cachedRes && cachedRes.status === 200) ? cachedRes : res);
+        }).catch(function () { resolve(res); });
+      }
+    }).catch(function (err) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        offlineFallbackFor(req, url).then(resolve, reject);
+      }
+    });
+  });
+}
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
@@ -194,17 +240,7 @@ self.addEventListener('fetch', function (event) {
   if (shouldBypassCache(url)) return;
 
   if (isNetworkFirstRequest(req, url)) {
-    event.respondWith(
-      fetch(req).then(function (res) {
-        cacheIfOk(req, res);
-        if (req.mode === 'navigate' && res && res.redirected) {
-          return normalizeResponse(res);
-        }
-        return res;
-      }).catch(function () {
-        return offlineFallbackFor(req, url);
-      })
-    );
+    event.respondWith(networkFirstWithTimeout(req, url, 2500));
     return;
   }
 
