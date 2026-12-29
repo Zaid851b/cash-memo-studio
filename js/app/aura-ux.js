@@ -45,136 +45,7 @@
     });
   }
 
-  /* ---------------- 2. BILL EDITOR QUICK CHIPS & POST-SAVE STRIP ---------------- */
-  function getTopParties(limit) {
-    var counts = {};
-    var latest = {};
-    Object.values(CMS.state.memos || {}).forEach(function (m) {
-      if (!m || !m.clientName) return;
-      var k = m.clientName.trim().toUpperCase();
-      if (!k) return;
-      counts[k] = (counts[k] || 0) + 1;
-      latest[k] = m;
-    });
-    Object.values(CMS.state.parties || {}).forEach(function (p) {
-      if (!p || !p.name) return;
-      var k = p.name.trim().toUpperCase();
-      if (!counts[k]) counts[k] = 0.5;
-      if (!latest[k]) latest[k] = { clientName: p.name, location: p.location || '', clientMobile: p.mobile || '', buyerGstin: p.gstin || '' };
-    });
-    return Object.keys(counts)
-      .sort(function (a, b) { return counts[b] - counts[a]; })
-      .slice(0, limit || 4)
-      .map(function (k) { return latest[k]; });
-  }
-
-  function getTopItems(limit) {
-    var counts = {};
-    var meta = {};
-    Object.values(CMS.state.memos || {}).forEach(function (m) {
-      if (!m || !Array.isArray(m.items)) return;
-      m.items.forEach(function (it) {
-        var d = String(it && it.description || '').trim();
-        if (!d) return;
-        var k = d.toUpperCase();
-        counts[k] = (counts[k] || 0) + 1;
-        meta[k] = { description: d, rate: it.rate, hsn: it.hsn || '', unit: it.unit || '' };
-      });
-    });
-    Object.values(CMS.state.catalog || {}).forEach(function (c) {
-      if (!c || !c.name) return;
-      var k = c.name.trim().toUpperCase();
-      if (!counts[k]) counts[k] = 0.5;
-      if (!meta[k]) meta[k] = { description: c.name, rate: c.rate, hsn: c.hsn || '', unit: c.unit || '' };
-    });
-    return Object.keys(counts)
-      .sort(function (a, b) { return counts[b] - counts[a]; })
-      .slice(0, limit || 5)
-      .map(function (k) { return meta[k]; });
-  }
-
-  function renderEditorQuickChips() {
-    var clientInp = $('clientName');
-    if (clientInp) {
-      var pHost = $('cmsPartyQuickChips');
-      if (!pHost) {
-        pHost = document.createElement('div');
-        pHost.id = 'cmsPartyQuickChips';
-        pHost.className = 'cms-quick-chips';
-        clientInp.parentNode.appendChild(pHost);
-      }
-      var parties = getTopParties(4);
-      if (!parties.length) {
-        pHost.hidden = true;
-      } else {
-        pHost.hidden = false;
-        pHost.innerHTML = parties.map(function (p, idx) {
-          return '<button type="button" class="cms-chip-btn" data-pchip="' + idx + '">' + esc(p.clientName) + '</button>';
-        }).join('');
-        pHost.querySelectorAll('[data-pchip]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var p = parties[Number(b.dataset.pchip)];
-            if (!p) return;
-            clientInp.value = p.clientName || '';
-            clientInp.dispatchEvent(new Event('input', { bubbles: true }));
-            if ($('location') && p.location) {
-              $('location').value = p.location;
-              $('location').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('clientMobile') && p.clientMobile) {
-              $('clientMobile').value = p.clientMobile;
-              $('clientMobile').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('gstBuyerGstin') && p.buyerGstin) {
-              $('gstBuyerGstin').value = p.buyerGstin;
-              $('gstBuyerGstin').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('applyPartyRatesBtn')) $('applyPartyRatesBtn').click();
-            if (CMS.showToast) CMS.showToast('Selected ' + p.clientName);
-          });
-        });
-      }
-    }
-
-    var itemEditors = $('itemEditors');
-    if (itemEditors) {
-      var iHost = $('cmsItemQuickChips');
-      if (!iHost) {
-        iHost = document.createElement('div');
-        iHost.id = 'cmsItemQuickChips';
-        iHost.className = 'cms-quick-chips';
-        iHost.style.marginBottom = '10px';
-        itemEditors.parentNode.insertBefore(iHost, itemEditors);
-      }
-      var items = getTopItems(5);
-      if (!items.length) {
-        iHost.hidden = true;
-      } else {
-        iHost.hidden = false;
-        iHost.innerHTML = '<span class="cms-chip-label">Quick add:</span>' + items.map(function (it, idx) {
-          return '<button type="button" class="cms-chip-btn" data-ichip="' + idx + '">+ ' + esc(it.description) + '</button>';
-        }).join('');
-        iHost.querySelectorAll('[data-ichip]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var it = items[Number(b.dataset.ichip)];
-            if (!it || !CMS.state || !Array.isArray(CMS.state.items)) return;
-            var arr = CMS.state.items;
-            var target = { description: it.description, hsn: it.hsn || '', unit: it.unit || '', qty: 1, rate: it.rate != null ? it.rate : '' };
-            if (arr.length === 1 && !String(arr[0].description || '').trim() && !arr[0].rate) {
-              arr[0] = target;
-            } else {
-              arr.push(target);
-            }
-            if (CMS.editor && CMS.editor.renderItemEditors && CMS.editor.renderPreview) {
-              CMS.editor.renderItemEditors();
-              CMS.editor.renderPreview(true);
-            }
-            if (CMS.showToast) CMS.showToast('Added ' + it.description);
-          });
-        });
-      }
-    }
-  }
+  /* ---------------- 2. BILL EDITOR POST-SAVE STRIP ---------------- */
 
   function initPostSaveStrip() {
     var actions = $('editorDraftActions');
@@ -224,7 +95,6 @@
       strip.classList.add('cms-focus-glow');
       clearTimeout(hideTimer);
       hideTimer = setTimeout(function () { strip.hidden = true; }, 8000);
-      renderEditorQuickChips();
     });
   }
 
@@ -643,7 +513,6 @@
   function init() {
     attachSearchClear('ledgerSearchInput');
     attachSearchClear('catalogSearchInput');
-    renderEditorQuickChips();
     initPostSaveStrip();
     initEditorStickyEnhancements();
     initPreviewZoom();
