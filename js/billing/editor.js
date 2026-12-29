@@ -1719,6 +1719,7 @@
     }
 
     window.addEventListener('resize', fitPreviewSheets);
+    setMobileMode('edit');
     CMS.state.isEditingExisting = false;
     CMS.state.activeSavedKey = '';
     restoreRecoveryDraftIfAny();

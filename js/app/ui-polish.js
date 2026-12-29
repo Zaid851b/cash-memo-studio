@@ -276,7 +276,7 @@
     var esc = CMS.esc || function (s) { return String(s || '').replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
     var email = dm.connectedEmail || 'Google Drive Connected';
     var pending = Boolean(CMS.state && CMS.state.pendingSync);
-    var lastAt = formatSyncAgo(dm.lastSyncAt);
+    var lastAt = formatSyncAgo(dm.lastSyncedAt || dm.lastSyncAt);
 
     syncPopoverEl.innerHTML =
       '<div class="cms-sp-head">' +

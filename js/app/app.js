@@ -503,14 +503,23 @@
       }
     });
 
-    // Mobile keyboard-aware bottom dock hiding
+    // Mobile keyboard-aware bottom dock hiding (only for text-entry fields, not checkboxes/selects/dates)
+    function isKeyboardInput(el) {
+      if (!el) return false;
+      if (el.tagName === 'TEXTAREA') return true;
+      if (el.tagName === 'INPUT') {
+        var t = (el.type || 'text').toLowerCase();
+        return /^(text|number|tel|email|search|url|password)$/.test(t);
+      }
+      return false;
+    }
     document.addEventListener('focusin', function (e) {
-      if (window.innerWidth <= 960 && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) document.body.classList.add('kb-open');
+      if (window.innerWidth <= 960 && isKeyboardInput(e.target)) document.body.classList.add('kb-open');
     });
     document.addEventListener('focusout', function () {
       setTimeout(function () {
         var ae = document.activeElement;
-        if (!ae || !/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) document.body.classList.remove('kb-open');
+        if (!isKeyboardInput(ae)) document.body.classList.remove('kb-open');
       }, 120);
     });
 
