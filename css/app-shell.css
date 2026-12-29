@@ -2641,7 +2641,8 @@ body.theme-dark #viewEditor #docModeSegment.cms-has-indicator > .cms-seg-indicat
 }
 @media (max-width: 640px) {
   .cms-qty-btn { width: 24px; min-width: 24px; }
-  .cms-scroll-top-btn { bottom: 136px; right: 12px; }
+  .cms-scroll-top-btn { bottom: calc(74px + env(safe-area-inset-bottom)); right: 12px; }
+  body:has(#viewEditor:not([hidden])) .cms-scroll-top-btn { bottom: calc(178px + env(safe-area-inset-bottom)); }
 }
 .cms-qty-btn:active { background: var(--primary-soft); color: var(--primary); }
 

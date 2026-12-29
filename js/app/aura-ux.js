@@ -179,6 +179,8 @@
   function initPostSaveStrip() {
     var actions = $('editorDraftActions');
     if (!actions || $('cmsPostSaveStrip')) return;
+    var lastSavedMemo = '';
+    var hideTimer = null;
     var strip = document.createElement('div');
     strip.id = 'cmsPostSaveStrip';
     strip.className = 'cms-post-save-strip';
@@ -186,30 +188,33 @@
     strip.innerHTML =
       '<div class="cms-ps-badge" id="cmsPsBadge">Saved ✓</div>' +
       '<div class="cms-ps-btns">' +
-        '<button type="button" class="btn btn-sm btn-wa" id="cmsPsWaBtn">WhatsApp</button>' +
-        '<button type="button" class="btn btn-sm" id="cmsPsPngBtn">Save PNG</button>' +
-        '<button type="button" class="btn btn-sm" id="cmsPsPrintBtn">Print</button>' +
-        '<button type="button" class="btn btn-sm btn-primary" id="cmsPsNewBtn">+ New Bill</button>' +
+        '<button type="button" class="btn btn-sm btn-primary" id="cmsPsReopenBtn">Re-open &amp; Share</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" id="cmsPsDismissBtn" aria-label="Dismiss">✕</button>' +
       '</div>';
-    actions.parentNode.insertBefore(strip, actions.nextSibling);
+    actions.parentNode.insertBefore(strip, actions);
 
-    $('cmsPsWaBtn').addEventListener('click', function () { if ($('shareWhatsappBtn')) $('shareWhatsappBtn').click(); });
-    $('cmsPsPngBtn').addEventListener('click', function () { if ($('downloadPngBtn')) $('downloadPngBtn').click(); });
-    $('cmsPsPrintBtn').addEventListener('click', function () { if ($('printPdfBtn')) $('printPdfBtn').click(); });
-    $('cmsPsNewBtn').addEventListener('click', function () {
+    $('cmsPsReopenBtn').addEventListener('click', function () {
       strip.hidden = true;
-      if (CMS.editor && CMS.editor.startNewBill) CMS.editor.startNewBill();
+      clearTimeout(hideTimer);
+      if (lastSavedMemo && CMS.editor && CMS.editor.loadBill) {
+        CMS.editor.loadBill(lastSavedMemo, false);
+      }
+    });
+    $('cmsPsDismissBtn').addEventListener('click', function () {
+      strip.hidden = true;
+      clearTimeout(hideTimer);
     });
 
     document.addEventListener('cms:bill-saved', function (e) {
       var d = (e && e.detail) || {};
+      lastSavedMemo = d.memoNo || '';
       var badge = $('cmsPsBadge');
       if (badge) {
         if (d.status === 'paid') {
-          badge.textContent = 'Paid in Full ✓';
+          badge.textContent = (lastSavedMemo ? lastSavedMemo + ' • ' : '') + 'Paid in Full ✓';
           badge.className = 'cms-ps-badge is-paid';
         } else {
-          badge.textContent = (d.wasEditing ? 'Updated ' : 'Saved ') + (d.memoNo || '') + ' ✓';
+          badge.textContent = (d.wasEditing ? 'Updated ' : 'Saved ') + lastSavedMemo + ' ✓';
           badge.className = 'cms-ps-badge';
         }
       }
@@ -217,6 +222,8 @@
       strip.classList.remove('cms-focus-glow');
       void strip.offsetWidth;
       strip.classList.add('cms-focus-glow');
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () { strip.hidden = true; }, 8000);
       renderEditorQuickChips();
     });
   }
