@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.50';
+var CACHE_NAME = 'cms-studio-v38.2.61';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -18,29 +18,29 @@ var STATIC_ASSETS = [
   './privacy.html',
   './terms.html',
   './css/design-system.css?v=38.2.41',
-  './css/app-shell.css?v=38.2.46',
-  './css/invoice-sheets.css?v=38.2.49',
+  './css/app-shell.css?v=38.2.55',
+  './css/invoice-sheets.css?v=38.2.61',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
-  './js/core/store.js?v=38.2.46',
+  './js/core/store.js?v=38.2.51',
   './js/core/license.js?v=38.2.19',
   './js/core/config.js?v=38.2.19',
-  './js/core/drive-sync.js?v=38.2.23',
-  './js/core/drive-snapshot.js?v=38.2.13',
+  './js/core/drive-sync.js?v=38.2.51',
+  './js/core/drive-snapshot.js?v=38.2.51',
   './js/core/drive-auto-reconnect.js?v=38.2.26',
   './js/core/pin-lock.js?v=38.2.26',
-  './js/billing/designer.js?v=38.2.50',
+  './js/billing/designer.js?v=38.2.51',
   './js/billing/thermal.js?v=38.2',
-  './js/billing/editor.js?v=38.2.50',
+  './js/billing/editor.js?v=38.2.61',
   './js/business/khata.js?v=38.2',
   './js/business/catalog.js?v=38.2',
   './js/business/party-pricing.js?v=38.2',
-  './js/app/settings.js?v=38.2.22',
-  './js/app/app.js?v=38.2.28',
+  './js/app/settings.js?v=38.2.51',
+  './js/app/app.js?v=38.2.54',
   './js/app/tab-swipe.js?v=38.2.31',
-  './js/app/ui-polish.js?v=38.2.37',
-  './js/app/aura-ux.js?v=38.2.50',
-  './js/app/saas-shell.js?v=38.2.7',
+  './js/app/ui-polish.js?v=38.2.51',
+  './js/app/aura-ux.js?v=38.2.56',
+  './js/app/saas-shell.js?v=38.2.8',
   './js/business/bearing-inventory.js?v=38.2.9',
   './js/business/accounting.js?v=38.2.9',
   './js/app/security-backup.js?v=38.2.13'
@@ -185,6 +185,52 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+function networkFirstWithTimeout(req, url, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      offlineFallbackFor(req, url).then(function (cachedRes) {
+        if (cachedRes && cachedRes.status === 200) {
+          resolve(cachedRes);
+        } else {
+          settled = false;
+        }
+      }).catch(function () { settled = false; });
+    }, timeoutMs || 2500);
+
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
+        cacheIfOk(req, res);
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          if (req.mode === 'navigate' && res.redirected) {
+            normalizeResponse(res).then(resolve, function () { resolve(res); });
+          } else {
+            resolve(res);
+          }
+        }
+        return;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        offlineFallbackFor(req, url).then(function (cachedRes) {
+          resolve((cachedRes && cachedRes.status === 200) ? cachedRes : res);
+        }).catch(function () { resolve(res); });
+      }
+    }).catch(function (err) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        offlineFallbackFor(req, url).then(resolve, reject);
+      }
+    });
+  });
+}
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
@@ -194,17 +240,7 @@ self.addEventListener('fetch', function (event) {
   if (shouldBypassCache(url)) return;
 
   if (isNetworkFirstRequest(req, url)) {
-    event.respondWith(
-      fetch(req).then(function (res) {
-        cacheIfOk(req, res);
-        if (req.mode === 'navigate' && res && res.redirected) {
-          return normalizeResponse(res);
-        }
-        return res;
-      }).catch(function () {
-        return offlineFallbackFor(req, url);
-      })
-    );
+    event.respondWith(networkFirstWithTimeout(req, url, 2500));
     return;
   }
 

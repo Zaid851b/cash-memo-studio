@@ -95,7 +95,15 @@
     return 'teal';
   }
 
-  function applyAccent(key) {
+  var _appearanceSyncTimer = null;
+  function queueAppearanceSync() {
+    if (window.CMS && window.CMS.drive && window.CMS.drive.pushIfConnected) {
+      clearTimeout(_appearanceSyncTimer);
+      _appearanceSyncTimer = setTimeout(function () { window.CMS.drive.pushIfConnected(); }, 900);
+    }
+  }
+
+  function applyAccent(key, skipSave) {
     var k = ACCENTS[key] ? key : 'teal';
     var a = ACCENTS[k];
     var isDark = document.body.classList.contains('theme-dark');
@@ -108,7 +116,13 @@
       el.style.setProperty('--primary-soft', 'rgba(' + rgb + ', ' + (isDark ? '0.14' : '0.10') + ')');
       el.style.setProperty('--primary-border', 'rgba(' + rgb + ', ' + (isDark ? '0.32' : '0.25') + ')');
     });
-    try { localStorage.setItem(ACCENT_PREF_KEY, k); } catch (e) {}
+    if (!skipSave) {
+      try {
+        localStorage.setItem(ACCENT_PREF_KEY, k);
+        localStorage.setItem('cms_ui_accent_updated_v1', new Date().toISOString());
+      } catch (e) {}
+      queueAppearanceSync();
+    }
     document.querySelectorAll('#cmsAccentPicker [data-accent]').forEach(function (sw) {
       sw.classList.toggle('active', sw.dataset.accent === k);
     });
@@ -123,13 +137,18 @@
     if (!skipSave) {
       try { localStorage.setItem(THEME_PREF_KEY, m); } catch (e) {}
       if (CMS.saveTheme) CMS.saveTheme(effectiveDark ? 'dark' : 'light');
+      queueAppearanceSync();
     }
     document.querySelectorAll('#cmsThemeModeSeg button').forEach(function (b) {
       b.classList.toggle('active', b.dataset.tmode === m);
     });
     var seg = document.getElementById('cmsThemeModeSeg');
     if (seg) requestAnimationFrame(function () { syncSegIndicator(seg); });
-    applyAccent(getSavedAccent());
+    applyAccent(getSavedAccent(), true);
+  }
+
+  function syncAppearanceFromStorage() {
+    applyThemeMode(getSavedThemeMode(), true);
   }
 
   function initAppearanceControls() {
@@ -257,7 +276,7 @@
     var esc = CMS.esc || function (s) { return String(s || '').replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
     var email = dm.connectedEmail || 'Google Drive Connected';
     var pending = Boolean(CMS.state && CMS.state.pendingSync);
-    var lastAt = formatSyncAgo(dm.lastSyncAt);
+    var lastAt = formatSyncAgo(dm.lastSyncedAt || dm.lastSyncAt);
 
     syncPopoverEl.innerHTML =
       '<div class="cms-sp-head">' +
@@ -307,6 +326,7 @@
     syncSegIndicator: syncSegIndicator,
     applyThemeMode: applyThemeMode,
     applyAccent: applyAccent,
+    syncAppearanceFromStorage: syncAppearanceFromStorage,
     openOrToggleSyncPopover: openOrToggleSyncPopover
   };
 

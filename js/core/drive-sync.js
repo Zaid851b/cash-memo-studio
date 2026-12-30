@@ -236,7 +236,8 @@
                 CMS.state.driveMeta.permanentlyBound = true;
                 CMS.safeSetItem(LAST_EMAIL_KEY, em);
                 saveToken(accessToken, resp.expires_in, em);
-                CMS.saveProfile();
+                if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+                else CMS.saveProfile({ touchUpdatedAt: false });
                 updateSyncBadge('idle');
               }
             }).catch(function () {});
@@ -567,7 +568,7 @@
           merged.docNumbering = CMS.normalizeDocNumbering(merged.docNumbering);
         }
         CMS.state.profile = merged;
-        CMS.saveProfile();
+        CMS.saveProfile({ touchUpdatedAt: false });
 
         // Keep Multi-Firm registry name in sync ONLY when profile still has a default placeholder name
         if (merged.shopName && merged.shopName !== 'YOUR SHOP NAME' && CMS.firms && CMS.firms.updateFirmMeta) {
@@ -626,6 +627,11 @@
             nextMb.updatedAt = safeRemoteBundle.modeBranding.updatedAt || new Date().toISOString();
             CMS.state.modeBranding = nextMb;
             if (CMS.safeSetItem) CMS.safeSetItem(CMS.firmKey(activeFid, 'modeBranding'), JSON.stringify(nextMb));
+            if (nextMb.cash_memo) {
+              if (nextMb.cash_memo.logo && CMS.saveLogo) CMS.saveLogo(nextMb.cash_memo.logo);
+              if (nextMb.cash_memo.signature && CMS.saveSignature) CMS.saveSignature(nextMb.cash_memo.signature);
+              if (nextMb.cash_memo.customQr && CMS.saveCustomQr) CMS.saveCustomQr(nextMb.cash_memo.customQr);
+            }
           }
         }
         if (isPlainObject(safeRemoteBundle.modeDesigns)) {
@@ -684,10 +690,35 @@
           CMS.state.partyPricing = mergedPP;
           if (CMS.savePartyPricing) CMS.savePartyPricing();
         }
-        var remBundleTs2 = parseTs(safeRemoteBundle.updatedAt);
-        var locProfileTs2 = parseTs((CMS.state.profile && CMS.state.profile.updatedAt) || '');
-        if ((safeRemoteBundle.theme === 'dark' || safeRemoteBundle.theme === 'light') && (!CMS.state.theme || remBundleTs2 > locProfileTs2)) {
-          if (CMS.saveTheme) CMS.saveTheme(safeRemoteBundle.theme);
+        var remThemeTs = parseTs(safeRemoteBundle.themeUpdatedAt || safeRemoteBundle.updatedAt);
+        var locThemeTs = parseTs(CMS.state.themeUpdatedAt || '');
+        if ((safeRemoteBundle.theme === 'dark' || safeRemoteBundle.theme === 'light') && (!locThemeTs || (remThemeTs && remThemeTs > locThemeTs))) {
+          if (CMS.saveTheme) CMS.saveTheme(safeRemoteBundle.theme, { touchUpdatedAt: false, updatedAt: safeRemoteBundle.themeUpdatedAt || safeRemoteBundle.updatedAt || '' });
+          if (safeRemoteBundle.themeMode === 'system' || safeRemoteBundle.themeMode === 'light' || safeRemoteBundle.themeMode === 'dark') {
+            try { localStorage.setItem('cms_ui_theme_mode_v1', safeRemoteBundle.themeMode); } catch (e) {}
+          }
+        }
+        if (typeof safeRemoteBundle.accent === 'string' && safeRemoteBundle.accent) {
+          var remAccTs = parseTs(safeRemoteBundle.accentUpdatedAt || safeRemoteBundle.updatedAt);
+          var locAccTs = 0;
+          try { locAccTs = parseTs(localStorage.getItem('cms_ui_accent_updated_v1') || ''); } catch (e) {}
+          if (!locAccTs || (remAccTs && remAccTs > locAccTs)) {
+            try {
+              localStorage.setItem('cms_ui_accent_v1', safeRemoteBundle.accent);
+              if (safeRemoteBundle.accentUpdatedAt || safeRemoteBundle.updatedAt) {
+                localStorage.setItem('cms_ui_accent_updated_v1', safeRemoteBundle.accentUpdatedAt || safeRemoteBundle.updatedAt);
+              }
+            } catch (e) {}
+          }
+        }
+        if (typeof safeRemoteBundle.qrLockDefault === 'boolean') {
+          var remQrTs = parseTs(safeRemoteBundle.qrLockDefaultUpdatedAt || safeRemoteBundle.updatedAt);
+          var locQrTs = parseTs(CMS.state.qrLockDefaultUpdatedAt || '');
+          if (!locQrTs || (remQrTs && remQrTs > locQrTs)) {
+            if (CMS.saveQrLockPref) {
+              CMS.saveQrLockPref(safeRemoteBundle.qrLockDefault, { touchUpdatedAt: false, updatedAt: safeRemoteBundle.qrLockDefaultUpdatedAt || safeRemoteBundle.updatedAt || '' });
+            }
+          }
         }
         if (safeRemoteBundle.pinLockMeta && CMS.pinLock && CMS.pinLock.applyCloudMeta) {
           CMS.pinLock.applyCloudMeta(safeRemoteBundle.pinLockMeta);
@@ -695,9 +726,13 @@
         var remTermsTs = parseTs(safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt);
         var locTermsTs = parseTs(CMS.state.termsNoteUpdatedAt || '');
         if (typeof safeRemoteBundle.termsNote === 'string' && ((!CMS.state.termsNote && safeRemoteBundle.termsNote) || (remTermsTs && remTermsTs >= locTermsTs))) {
-          CMS.state.termsNote = safeRemoteBundle.termsNote;
-          CMS.state.termsNoteUpdatedAt = safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt || '';
-          CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), safeRemoteBundle.termsNote);
+          if (CMS.saveTermsNote) {
+            CMS.saveTermsNote(safeRemoteBundle.termsNote, { touchUpdatedAt: false, updatedAt: safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt || '' });
+          } else {
+            CMS.state.termsNote = safeRemoteBundle.termsNote;
+            CMS.state.termsNoteUpdatedAt = safeRemoteBundle.termsNoteUpdatedAt || safeRemoteBundle.updatedAt || '';
+            CMS.safeSetItem(CMS.firmKey(activeFid, 'termsNote'), safeRemoteBundle.termsNote);
+          }
         }
         if (isPlainObject(safeRemoteBundle.quoteMeta)) {
           var remQTs = parseTs(safeRemoteBundle.quoteMeta.updatedAt || safeRemoteBundle.updatedAt);
@@ -888,6 +923,12 @@
       catalogTombstones: CMS.state.catalogTombstones || {},
       partyTombstones: CMS.state.partyTombstones || {},
       theme: CMS.state.theme || 'light',
+      themeMode: (function () { try { return localStorage.getItem('cms_ui_theme_mode_v1') || ''; } catch (e) { return ''; } })(),
+      themeUpdatedAt: CMS.state.themeUpdatedAt || '',
+      accent: (function () { try { return localStorage.getItem('cms_ui_accent_v1') || ''; } catch (e) { return ''; } })(),
+      accentUpdatedAt: (function () { try { return localStorage.getItem('cms_ui_accent_updated_v1') || ''; } catch (e) { return ''; } })(),
+      qrLockDefault: Boolean(CMS.state.qrLockDefault),
+      qrLockDefaultUpdatedAt: CMS.state.qrLockDefaultUpdatedAt || '',
       termsNote: CMS.state.termsNote || '',
       termsNoteUpdatedAt: CMS.state.termsNoteUpdatedAt || '',
       quoteMeta: CMS.state.quoteMeta || {},
@@ -955,7 +996,8 @@
       if (fid === CMS.state.activeFirmId) {
         CMS.state.driveMeta.lastSyncedAt = new Date().toISOString();
         CMS.state.driveMeta.lastCloudRowCount = Math.max(0, rows.length - 1);
-        CMS.saveProfile();
+        if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+        else CMS.saveProfile({ touchUpdatedAt: false });
         CMS.state.pendingSync = false;
         CMS.saveMemos();
         updateSyncBadge('idle');
@@ -996,7 +1038,8 @@
           if (pendingSheet.spreadsheetName) {
             CMS.state.driveMeta.spreadsheetName = pendingSheet.spreadsheetName;
           }
-          CMS.saveProfile();
+          if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+          else CMS.saveProfile({ touchUpdatedAt: false });
         }
         return pushData(syncFirmId, pendingSheet.spreadsheetId);
       })
@@ -1007,6 +1050,7 @@
         if (syncFirmId === CMS.state.activeFirmId) {
           updateSyncBadge('idle');
           if (CMS.applyProfileToUI) CMS.applyProfileToUI();
+          if (CMS.uiPolish && CMS.uiPolish.syncAppearanceFromStorage) CMS.uiPolish.syncAppearanceFromStorage();
           if (CMS.settings && CMS.settings.syncForms) CMS.settings.syncForms();
           if (CMS.designer && CMS.designer.applyToSheets) CMS.designer.applyToSheets();
           if (CMS.editor && CMS.editor.renderPreview) CMS.editor.renderPreview(false);
@@ -1085,7 +1129,8 @@
     CMS.state.driveMeta.spreadsheetId = '';
     CMS.state.driveMeta.connectedEmail = '';
     CMS.state.driveMeta.permanentlyBound = false;
-    CMS.saveProfile();
+    if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+    else CMS.saveProfile({ touchUpdatedAt: false });
     updateSyncBadge('idle');
     if (CMS.pinLock && CMS.pinLock.onAuthSignedOut) CMS.pinLock.onAuthSignedOut();
   }

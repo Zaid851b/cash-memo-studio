@@ -4,7 +4,7 @@
    - Post-Save Quick Share Strip + Paid Celebration
    - Preview Zoom Controls + Floating Total Pill
    - Search Clear (x) + Khata 1-Tap Quick Filter Chips + Quick Peek Timeline
-   - Dashboard Ambient Hero Pulse, Animated KPI Count-Up & 7-Day SVG Chart
+   - Dashboard Animated KPI Count-Up & 7-Day SVG Chart
    - Party Profile Quick Sheet
    ========================================================================== */
 (function () {
@@ -45,140 +45,13 @@
     });
   }
 
-  /* ---------------- 2. BILL EDITOR QUICK CHIPS & POST-SAVE STRIP ---------------- */
-  function getTopParties(limit) {
-    var counts = {};
-    var latest = {};
-    Object.values(CMS.state.memos || {}).forEach(function (m) {
-      if (!m || !m.clientName) return;
-      var k = m.clientName.trim().toUpperCase();
-      if (!k) return;
-      counts[k] = (counts[k] || 0) + 1;
-      latest[k] = m;
-    });
-    Object.values(CMS.state.parties || {}).forEach(function (p) {
-      if (!p || !p.name) return;
-      var k = p.name.trim().toUpperCase();
-      if (!counts[k]) counts[k] = 0.5;
-      if (!latest[k]) latest[k] = { clientName: p.name, location: p.location || '', clientMobile: p.mobile || '', buyerGstin: p.gstin || '' };
-    });
-    return Object.keys(counts)
-      .sort(function (a, b) { return counts[b] - counts[a]; })
-      .slice(0, limit || 4)
-      .map(function (k) { return latest[k]; });
-  }
-
-  function getTopItems(limit) {
-    var counts = {};
-    var meta = {};
-    Object.values(CMS.state.memos || {}).forEach(function (m) {
-      if (!m || !Array.isArray(m.items)) return;
-      m.items.forEach(function (it) {
-        var d = String(it && it.description || '').trim();
-        if (!d) return;
-        var k = d.toUpperCase();
-        counts[k] = (counts[k] || 0) + 1;
-        meta[k] = { description: d, rate: it.rate, hsn: it.hsn || '', unit: it.unit || '' };
-      });
-    });
-    Object.values(CMS.state.catalog || {}).forEach(function (c) {
-      if (!c || !c.name) return;
-      var k = c.name.trim().toUpperCase();
-      if (!counts[k]) counts[k] = 0.5;
-      if (!meta[k]) meta[k] = { description: c.name, rate: c.rate, hsn: c.hsn || '', unit: c.unit || '' };
-    });
-    return Object.keys(counts)
-      .sort(function (a, b) { return counts[b] - counts[a]; })
-      .slice(0, limit || 5)
-      .map(function (k) { return meta[k]; });
-  }
-
-  function renderEditorQuickChips() {
-    var clientInp = $('clientName');
-    if (clientInp) {
-      var pHost = $('cmsPartyQuickChips');
-      if (!pHost) {
-        pHost = document.createElement('div');
-        pHost.id = 'cmsPartyQuickChips';
-        pHost.className = 'cms-quick-chips';
-        clientInp.parentNode.appendChild(pHost);
-      }
-      var parties = getTopParties(4);
-      if (!parties.length) {
-        pHost.hidden = true;
-      } else {
-        pHost.hidden = false;
-        pHost.innerHTML = parties.map(function (p, idx) {
-          return '<button type="button" class="cms-chip-btn" data-pchip="' + idx + '">' + esc(p.clientName) + '</button>';
-        }).join('');
-        pHost.querySelectorAll('[data-pchip]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var p = parties[Number(b.dataset.pchip)];
-            if (!p) return;
-            clientInp.value = p.clientName || '';
-            clientInp.dispatchEvent(new Event('input', { bubbles: true }));
-            if ($('location') && p.location) {
-              $('location').value = p.location;
-              $('location').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('clientMobile') && p.clientMobile) {
-              $('clientMobile').value = p.clientMobile;
-              $('clientMobile').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('gstBuyerGstin') && p.buyerGstin) {
-              $('gstBuyerGstin').value = p.buyerGstin;
-              $('gstBuyerGstin').dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            if ($('applyPartyRatesBtn')) $('applyPartyRatesBtn').click();
-            if (CMS.showToast) CMS.showToast('Selected ' + p.clientName);
-          });
-        });
-      }
-    }
-
-    var itemEditors = $('itemEditors');
-    if (itemEditors) {
-      var iHost = $('cmsItemQuickChips');
-      if (!iHost) {
-        iHost = document.createElement('div');
-        iHost.id = 'cmsItemQuickChips';
-        iHost.className = 'cms-quick-chips';
-        iHost.style.marginBottom = '10px';
-        itemEditors.parentNode.insertBefore(iHost, itemEditors);
-      }
-      var items = getTopItems(5);
-      if (!items.length) {
-        iHost.hidden = true;
-      } else {
-        iHost.hidden = false;
-        iHost.innerHTML = '<span class="cms-chip-label">Quick add:</span>' + items.map(function (it, idx) {
-          return '<button type="button" class="cms-chip-btn" data-ichip="' + idx + '">+ ' + esc(it.description) + '</button>';
-        }).join('');
-        iHost.querySelectorAll('[data-ichip]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var it = items[Number(b.dataset.ichip)];
-            if (!it || !CMS.state || !Array.isArray(CMS.state.items)) return;
-            var arr = CMS.state.items;
-            var target = { description: it.description, hsn: it.hsn || '', unit: it.unit || '', qty: 1, rate: it.rate != null ? it.rate : '' };
-            if (arr.length === 1 && !String(arr[0].description || '').trim() && !arr[0].rate) {
-              arr[0] = target;
-            } else {
-              arr.push(target);
-            }
-            if (CMS.editor && CMS.editor.renderItemEditors && CMS.editor.renderPreview) {
-              CMS.editor.renderItemEditors();
-              CMS.editor.renderPreview(true);
-            }
-            if (CMS.showToast) CMS.showToast('Added ' + it.description);
-          });
-        });
-      }
-    }
-  }
+  /* ---------------- 2. BILL EDITOR POST-SAVE STRIP ---------------- */
 
   function initPostSaveStrip() {
     var actions = $('editorDraftActions');
     if (!actions || $('cmsPostSaveStrip')) return;
+    var lastSavedMemo = '';
+    var hideTimer = null;
     var strip = document.createElement('div');
     strip.id = 'cmsPostSaveStrip';
     strip.className = 'cms-post-save-strip';
@@ -186,30 +59,33 @@
     strip.innerHTML =
       '<div class="cms-ps-badge" id="cmsPsBadge">Saved ✓</div>' +
       '<div class="cms-ps-btns">' +
-        '<button type="button" class="btn btn-sm btn-wa" id="cmsPsWaBtn">WhatsApp</button>' +
-        '<button type="button" class="btn btn-sm" id="cmsPsPngBtn">Save PNG</button>' +
-        '<button type="button" class="btn btn-sm" id="cmsPsPrintBtn">Print</button>' +
-        '<button type="button" class="btn btn-sm btn-primary" id="cmsPsNewBtn">+ New Bill</button>' +
+        '<button type="button" class="btn btn-sm btn-primary" id="cmsPsReopenBtn">Re-open &amp; Share</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" id="cmsPsDismissBtn" aria-label="Dismiss">✕</button>' +
       '</div>';
-    actions.parentNode.insertBefore(strip, actions.nextSibling);
+    actions.parentNode.insertBefore(strip, actions);
 
-    $('cmsPsWaBtn').addEventListener('click', function () { if ($('shareWhatsappBtn')) $('shareWhatsappBtn').click(); });
-    $('cmsPsPngBtn').addEventListener('click', function () { if ($('downloadPngBtn')) $('downloadPngBtn').click(); });
-    $('cmsPsPrintBtn').addEventListener('click', function () { if ($('printPdfBtn')) $('printPdfBtn').click(); });
-    $('cmsPsNewBtn').addEventListener('click', function () {
+    $('cmsPsReopenBtn').addEventListener('click', function () {
       strip.hidden = true;
-      if (CMS.editor && CMS.editor.startNewBill) CMS.editor.startNewBill();
+      clearTimeout(hideTimer);
+      if (lastSavedMemo && CMS.editor && CMS.editor.loadBill) {
+        CMS.editor.loadBill(lastSavedMemo, false);
+      }
+    });
+    $('cmsPsDismissBtn').addEventListener('click', function () {
+      strip.hidden = true;
+      clearTimeout(hideTimer);
     });
 
     document.addEventListener('cms:bill-saved', function (e) {
       var d = (e && e.detail) || {};
+      lastSavedMemo = d.memoNo || '';
       var badge = $('cmsPsBadge');
       if (badge) {
         if (d.status === 'paid') {
-          badge.textContent = 'Paid in Full ✓';
+          badge.textContent = (lastSavedMemo ? lastSavedMemo + ' • ' : '') + 'Paid in Full ✓';
           badge.className = 'cms-ps-badge is-paid';
         } else {
-          badge.textContent = (d.wasEditing ? 'Updated ' : 'Saved ') + (d.memoNo || '') + ' ✓';
+          badge.textContent = (d.wasEditing ? 'Updated ' : 'Saved ') + lastSavedMemo + ' ✓';
           badge.className = 'cms-ps-badge';
         }
       }
@@ -217,27 +93,13 @@
       strip.classList.remove('cms-focus-glow');
       void strip.offsetWidth;
       strip.classList.add('cms-focus-glow');
-      renderEditorQuickChips();
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () { strip.hidden = true; }, 8000);
     });
   }
 
-  /* ---------------- 3. MOBILE STICKY SAVE & DESKTOP FLOATING TOTAL PILL ---------------- */
+  /* ---------------- 3. DESKTOP FLOATING TOTAL PILL ---------------- */
   function initEditorStickyEnhancements() {
-    var iconGroup = document.querySelector('#mobStickyTotal .mob-icon-actions');
-    if (iconGroup && !$('mobQuickSaveBtn')) {
-      var saveBtn = document.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'mob-act-icon is-save';
-      saveBtn.id = 'mobQuickSaveBtn';
-      saveBtn.title = 'Save to Khata';
-      saveBtn.setAttribute('aria-label', 'Save to Khata');
-      saveBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
-      saveBtn.addEventListener('click', function () {
-        if ($('saveBillBtn')) $('saveBillBtn').click();
-      });
-      iconGroup.insertBefore(saveBtn, iconGroup.firstChild);
-    }
-
     if (!$('cmsFloatingTotalPill')) {
       var pill = document.createElement('button');
       pill.type = 'button';
@@ -433,7 +295,7 @@
     };
   }
 
-  /* ---------------- 6. DASHBOARD AURA HERO, KPI COUNT-UP & 7-DAY SPARKLINE ---------------- */
+  /* ---------------- 6. DASHBOARD KPI COUNT-UP & 7-DAY SPARKLINE ---------------- */
   function animateCountUps() {
     document.querySelectorAll('#dashKpiGrid .kpi-value').forEach(function (el) {
       var raw = el.textContent.trim();
@@ -465,44 +327,8 @@
       return m && m.memoNo && CMS.getDocType(m) !== 'quotation';
     });
 
-    // Ambient Hero Pulse Strip
-    var todayStr = CMS.today();
-    var todayCount = 0, todayAmt = 0, pendingCount = 0, totalRec = 0, totalDue = 0;
-    memos.forEach(function (m) {
-      var fin = CMS.khata ? CMS.khata.computeBillFinancials(m) : { net: Number(m.netTotal) || 0, rec: 0, due: 0 };
-      totalRec = CMS.round2(totalRec + fin.rec);
-      totalDue = CMS.round2(totalDue + fin.due);
-      if (fin.due > 0.01) pendingCount++;
-      if (m.memoDate === todayStr) {
-        todayCount++;
-        todayAmt = CMS.round2(todayAmt + fin.net);
-      }
-    });
-    var tracked = totalRec + totalDue;
-    var pct = tracked > 0 ? Math.min(100, Math.round((totalRec / tracked) * 100)) : 0;
-
-    var pulse = $('cmsDashAuraPulse');
-    if (!pulse) {
-      pulse = document.createElement('div');
-      pulse.id = 'cmsDashAuraPulse';
-      pulse.className = 'cms-aura-hero';
-      kpiGrid.parentNode.insertBefore(pulse, kpiGrid);
-    }
-    var hr = new Date().getHours();
-    var greet = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
-    var shop = (CMS.state.profile && CMS.state.profile.shopName && CMS.state.profile.shopName !== 'YOUR SHOP NAME')
-      ? CMS.state.profile.shopName : 'Cash Memo Studio';
-
-    pulse.innerHTML =
-      '<div class="cms-aura-top">' +
-        '<div>' +
-          '<div class="cms-aura-greet">' + esc(greet) + ', ' + esc(shop) + '</div>' +
-          '<div class="cms-aura-sub">Today: <strong>' + todayCount + '</strong> bill' + (todayCount === 1 ? '' : 's') +
-            ' • <strong>₹' + CMS.money(todayAmt, 0) + '</strong> • <strong>' + pendingCount + '</strong> pending</div>' +
-        '</div>' +
-        '<span class="cms-aura-pct">' + pct + '% Collected</span>' +
-      '</div>' +
-      '<div class="cms-aura-progress"><span style="width:' + pct + '%"></span></div>';
+    var existingPulse = $('cmsDashAuraPulse');
+    if (existingPulse && existingPulse.parentNode) existingPulse.parentNode.removeChild(existingPulse);
 
     // 7-Day Sales Sparkline Card
     var days = [];
@@ -651,7 +477,6 @@
   function init() {
     attachSearchClear('ledgerSearchInput');
     attachSearchClear('catalogSearchInput');
-    renderEditorQuickChips();
     initPostSaveStrip();
     initEditorStickyEnhancements();
     initPreviewZoom();

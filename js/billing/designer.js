@@ -592,6 +592,7 @@
       if (CMS.saveModeDesigns) CMS.saveModeDesigns();
       else CMS.saveDesign();
       rerenderPreview();
+      if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       CMS.showToast('Copied ' + modeLabel + ' design to Cash Memo, GST & Quotation');
     });
 
@@ -605,6 +606,7 @@
       else CMS.saveDesign();
       applyLiveIfVisible(true);
       renderDrawer();
+      if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       CMS.showToast(modeLabel + ' design reset to default');
     });
   }

@@ -172,8 +172,11 @@
   var origSwitch = CMS.switchView;
   CMS.switchView = function (view) {
     closeMobileDrawer();
+    if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+    if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
     if (EXTRA_VIEWS[view]) {
       if (CMS.pinLock && CMS.pinLock.isLocked()) return;
+      if (CMS.editor && CMS.editor.flushSave) CMS.editor.flushSave();
       ['viewDashboard', 'viewEditor', 'viewKhata', 'viewCatalog', 'viewSettings',
        'viewQuotations', 'viewCustomers', 'viewSuppliers', 'viewInventory', 'viewPurchases', 'viewExpenses', 'viewReports'
       ].forEach(function (id) { var el = $(id); if (el) el.hidden = id !== EXTRA_VIEWS[view]; });
@@ -185,6 +188,10 @@
       window.scrollTo(0, 0);
       return;
     }
+    Object.values(EXTRA_VIEWS).forEach(function (id) {
+      var el = $(id);
+      if (el) el.hidden = true;
+    });
     if (origSwitch) origSwitch(view);
   };
 

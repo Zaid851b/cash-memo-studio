@@ -977,7 +977,7 @@
     container.style.alignItems = zoom100 ? 'flex-start' : 'center';
     container.querySelectorAll('.sheet-scaler').forEach(function (sc) {
       sc.style.width = Math.round(794 * scale) + 'px';
-      sc.style.height = Math.round(1058 * scale) + 'px';
+      sc.style.height = Math.round(1123 * scale) + 'px';
       if (sc.firstElementChild) sc.firstElementChild.style.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
     });
   }
@@ -1090,13 +1090,16 @@
       badge.classList.remove('is-draft', 'is-saved', 'is-editing');
       if (isEditing) {
         badge.classList.add('is-editing');
-        badge.textContent = hasUnsaved ? 'Editing Saved Bill • Unsaved changes' : 'Editing Saved Bill';
+        badge.textContent = hasUnsaved ? 'Editing • Unsaved' : 'Editing';
+        badge.title = hasUnsaved ? 'Editing Saved Bill • Unsaved changes' : 'Editing Saved Bill';
       } else if (isSavedNew) {
         badge.classList.add('is-saved');
-        badge.textContent = 'Saved in Khata • ' + CMS.state.activeSavedKey;
+        badge.textContent = 'Saved';
+        badge.title = 'Saved in Khata • ' + CMS.state.activeSavedKey;
       } else {
         badge.classList.add('is-draft');
-        badge.textContent = hasUnsaved ? 'Unsaved Draft • Not in Khata' : 'Draft • Not saved to Khata';
+        badge.textContent = hasUnsaved ? 'Unsaved' : 'Draft';
+        badge.title = hasUnsaved ? 'Unsaved Draft • Not in Khata' : 'Draft • Not saved to Khata';
       }
     }
   }
@@ -1212,14 +1215,18 @@
     var ok = Boolean(res && (res === true || res.ok));
     if (ok) {
       var prCount = (res && res.savedPartyRates) || 0;
-      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' in Khata' + (prCount > 0 ? ' • ' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved' : ''));
       try { document.dispatchEvent(new CustomEvent('cms:bill-saved', { detail: { memoNo: memoNo, wasEditing: wasEditing, status: calc.status, netTotal: calc.netTotal } })); } catch (e) {}
+      startNewBill();
+      CMS.showToast((wasEditing ? 'Updated ' : 'Saved ') + memoNo + ' to Khata • New bill ready' + (prCount > 0 ? ' (' + prCount + ' party rate' + (prCount === 1 ? '' : 's') + ' saved)' : ''));
     }
     return ok;
   }
 
   function discardDraft() {
     var wasEditing = Boolean(CMS.state.isEditingExisting);
+    if (hasUnsaved && typeof confirm === 'function') {
+      if (!confirm(wasEditing ? 'Discard unsaved edits and keep the original bill?' : 'Discard this unsaved draft?')) return;
+    }
     clearTimeout(saveTimer);
     clearRecoveryDraft();
     hasUnsaved = false;
@@ -1397,7 +1404,7 @@
         sheet.style.transform = 'none';
         var sheetBg = (window.getComputedStyle && getComputedStyle(sheet).backgroundColor) || '#ffffff';
         if (sheetBg === 'rgba(0, 0, 0, 0)' || sheetBg === 'transparent') sheetBg = '#ffffff';
-        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1058, windowWidth: 794, windowHeight: 1058, scrollX: 0, scrollY: 0 })
+        return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 })
           .then(function (canvas) {
             sheet.style.transform = prev;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';
@@ -1491,6 +1498,7 @@
         CMS.saveQrLockPref(this.checked);
         if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !this.checked;
         renderPreview(true);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       });
     }
     if ($('qrAmountOverride')) {
@@ -1682,11 +1690,39 @@
       setMobileMode(isPrev ? 'edit' : 'preview');
     });
     $('mobQuickWaBtn').addEventListener('click', function () { $('shareWhatsappBtn').click(); });
-    $('mobQuickPngBtn').addEventListener('click', function () { $('downloadPngBtn').click(); });
-    $('mobQuickPrintBtn').addEventListener('click', function () { $('printPdfBtn').click(); });
-    $('mobQuickThermalBtn').addEventListener('click', function () { $('openThermalBtn').click(); });
+    $('mobQuickPngBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('downloadPngBtn').click();
+    });
+    $('mobQuickPrintBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('printPdfBtn').click();
+    });
+    $('mobQuickThermalBtn').addEventListener('click', function () {
+      if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      $('openThermalBtn').click();
+    });
+    if ($('mobStickyMoreBtn') && $('mobStickyMoreMenu')) {
+      $('mobStickyMoreBtn').addEventListener('click', function (e) {
+        e.stopPropagation();
+        var nextOpen = $('mobStickyMoreMenu').hidden;
+        $('mobStickyMoreMenu').hidden = !nextOpen;
+        $('mobStickyMoreBtn').setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        var wrap = $('mobStickyMoreWrap');
+        if (wrap && !wrap.contains(e.target) && !$('mobStickyMoreMenu').hidden) {
+          $('mobStickyMoreMenu').hidden = true;
+          $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
 
     window.addEventListener('resize', fitPreviewSheets);
+    setMobileMode('edit');
     CMS.state.isEditingExisting = false;
     CMS.state.activeSavedKey = '';
     restoreRecoveryDraftIfAny();

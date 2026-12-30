@@ -384,6 +384,10 @@
     if ($('setQuoteValidity')) $('setQuoteValidity').value = qm.validityDays || '15 Days';
     if ($('setQuoteNote')) $('setQuoteNote').value = qm.quoteNote || '';
     if ($('setQuoteTerms')) $('setQuoteTerms').value = CMS.state.termsNote || '';
+    if ($('lockQrAmount')) {
+      $('lockQrAmount').checked = Boolean(CMS.state.qrLockDefault);
+      if ($('qrAmountOverrideWrap')) $('qrAmountOverrideWrap').hidden = !CMS.state.qrLockDefault;
+    }
 
     syncBrandingForm();
     renderFirmsList();
@@ -482,9 +486,12 @@
         qm.updatedAt = new Date().toISOString();
         CMS.state.quoteMeta = qm;
         if ($('setQuoteTerms')) {
-          CMS.state.termsNote = $('setQuoteTerms').value;
-          CMS.state.termsNoteUpdatedAt = new Date().toISOString();
-          CMS.safeSetItem(CMS.firmKey(CMS.state.activeFirmId, 'termsNote'), CMS.state.termsNote);
+          if (CMS.saveTermsNote) CMS.saveTermsNote($('setQuoteTerms').value);
+          else {
+            CMS.state.termsNote = $('setQuoteTerms').value;
+            CMS.state.termsNoteUpdatedAt = new Date().toISOString();
+            CMS.safeSetItem(CMS.firmKey(CMS.state.activeFirmId, 'termsNote'), CMS.state.termsNote);
+          }
         }
         CMS.saveGstCfg();
         if (CMS.editor && CMS.editor.renderPreview) CMS.editor.renderPreview(false);
@@ -606,6 +613,7 @@
         CMS.getModeBranding(activeBrandMode).showLogo = Boolean(this.checked);
         CMS.saveModeBranding();
         CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       });
     }
     if ($('brandShowQr')) {
@@ -613,6 +621,7 @@
         CMS.getModeBranding(activeBrandMode).showQr = Boolean(this.checked);
         CMS.saveModeBranding();
         CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       });
     }
     if ($('brandShowSig')) {
@@ -620,8 +629,10 @@
         CMS.getModeBranding(activeBrandMode).showSig = Boolean(this.checked);
         CMS.saveModeBranding();
         CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       });
     }
+    var _brandUpiSyncTimer = null;
     if ($('brandModeUpi')) {
       $('brandModeUpi').addEventListener('input', function () {
         var val = this.value.trim();
@@ -638,6 +649,10 @@
         CMS.saveModeBranding();
         syncBrandingForm();
         CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) {
+          clearTimeout(_brandUpiSyncTimer);
+          _brandUpiSyncTimer = setTimeout(function () { CMS.drive.pushIfConnected(); }, 900);
+        }
       });
     }
     if ($('logoUpload')) {
@@ -652,6 +667,7 @@
             if (activeBrandMode === 'cash_memo') CMS.saveLogo(opt);
             $('logoUpload').value = '';
             syncBrandingForm(); CMS.editor.renderPreview(false);
+            if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
             CMS.showToast('Logo saved for ' + MODE_LABELS[activeBrandMode]);
           });
         };
@@ -665,6 +681,7 @@
         if (activeBrandMode === 'cash_memo') CMS.saveLogo('');
         if ($('logoUpload')) $('logoUpload').value = '';
         syncBrandingForm(); CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
         CMS.showToast('Logo removed for ' + MODE_LABELS[activeBrandMode]);
       });
     }
@@ -675,6 +692,7 @@
         CMS.saveModeBranding();
         CMS.saveLogo(src);
         syncBrandingForm(); CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
         CMS.showToast('Logo applied to Cash Memo, GST & Quotation');
       });
     }
@@ -690,6 +708,7 @@
           if (activeBrandMode === 'cash_memo') CMS.saveCustomQr(opt);
           $('qrUpload').value = '';
           syncBrandingForm(); CMS.editor.renderPreview(false);
+          if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
           CMS.showToast('Custom QR saved for ' + MODE_LABELS[activeBrandMode]);
         });
       };
@@ -701,6 +720,7 @@
       if (activeBrandMode === 'cash_memo') CMS.saveCustomQr('');
       $('qrUpload').value = '';
       syncBrandingForm(); CMS.editor.renderPreview(false);
+      if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       CMS.showToast('Custom QR removed for ' + MODE_LABELS[activeBrandMode]);
     });
 
@@ -715,6 +735,7 @@
           if (activeBrandMode === 'cash_memo') CMS.saveSignature(opt);
           $('signatureUpload').value = '';
           syncBrandingForm(); CMS.editor.renderPreview(false);
+          if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
           CMS.showToast('Signature saved for ' + MODE_LABELS[activeBrandMode]);
         });
       };
@@ -726,6 +747,7 @@
       if (activeBrandMode === 'cash_memo') CMS.saveSignature('');
       $('signatureUpload').value = '';
       syncBrandingForm(); CMS.editor.renderPreview(false);
+      if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       CMS.showToast('Signature removed for ' + MODE_LABELS[activeBrandMode]);
     });
     if ($('copySigAllModesBtn')) {
@@ -735,6 +757,7 @@
         CMS.saveModeBranding();
         CMS.saveSignature(src);
         syncBrandingForm(); CMS.editor.renderPreview(false);
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
         CMS.showToast('Signature applied to Cash Memo, GST & Quotation');
       });
     }

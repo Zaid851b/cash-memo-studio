@@ -264,6 +264,8 @@
     Object.keys(map).forEach(function (k) { $(map[k]).hidden = k !== view; });
     document.querySelectorAll('[data-view]').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
     $('topbarTitle').textContent = TITLES[view] || 'Cash Memo Studio';
+    if ($('mobStickyMoreMenu')) $('mobStickyMoreMenu').hidden = true;
+    if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
     if (view === 'dashboard') refreshDashboard();
     else if (view === 'khata') CMS.khata.render();
     else if (view === 'catalog') CMS.catalog.render();
@@ -394,6 +396,11 @@
     if (isOverlayVisible('cmdPaletteModal')) { CMS.closeModal('cmdPaletteModal'); return true; }
     if (isOverlayVisible('bulkModal')) { CMS.closeModal('bulkModal'); return true; }
     if (isOverlayVisible('genericModal')) { CMS.closeModal('genericModal'); return true; }
+    if ($('mobStickyMoreMenu') && !$('mobStickyMoreMenu').hidden) {
+      $('mobStickyMoreMenu').hidden = true;
+      if ($('mobStickyMoreBtn')) $('mobStickyMoreBtn').setAttribute('aria-expanded', 'false');
+      return true;
+    }
     if (isLicenseModalDismissible()) { CMS.closeModal('licenseModal'); return true; }
     return false;
   }
@@ -503,14 +510,23 @@
       }
     });
 
-    // Mobile keyboard-aware bottom dock hiding
+    // Mobile keyboard-aware bottom dock hiding (only for text-entry fields, not checkboxes/selects/dates)
+    function isKeyboardInput(el) {
+      if (!el) return false;
+      if (el.tagName === 'TEXTAREA') return true;
+      if (el.tagName === 'INPUT') {
+        var t = (el.type || 'text').toLowerCase();
+        return /^(text|number|tel|email|search|url|password)$/.test(t);
+      }
+      return false;
+    }
     document.addEventListener('focusin', function (e) {
-      if (window.innerWidth <= 960 && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) document.body.classList.add('kb-open');
+      if (window.innerWidth <= 960 && isKeyboardInput(e.target)) document.body.classList.add('kb-open');
     });
     document.addEventListener('focusout', function () {
       setTimeout(function () {
         var ae = document.activeElement;
-        if (!ae || !/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) document.body.classList.remove('kb-open');
+        if (!isKeyboardInput(ae)) document.body.classList.remove('kb-open');
       }, 120);
     });
 
