@@ -11,6 +11,8 @@
  * - Uses atomic SQLite UPSERT ... RETURNING for rate limiting (no TOCTOU race).
  */
 
+import { handlePlayVerify, handlePlayRestore, handlePlayStatus } from './play-billing.mjs';
+
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PAYMENT_REF_RE = /^[A-Z0-9][A-Z0-9\-_]{5,47}$/;
 const LICENSE_CODE_RE = /^CMSL-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -553,6 +555,40 @@ export default {
         }
 
         return jsonResponse({ error: 'Not found' }, 404, headers);
+      }
+
+      // ==================== PLAY BILLING VERIFY / RESTORE / STATUS ====================
+      if (path === '/api/v1/play/verify') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `pver:${ipHash}`, 20, 60);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayVerify({ env, body, ipHash });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
+      if (path === '/api/v1/play/restore') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `prst:${ipHash}`, 10, 300);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayRestore({ env, body, ipHash });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
+      if (path === '/api/v1/play/status') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `psts:${ipHash}`, 30, 60);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayStatus({ env, body });
+        return jsonResponse(res.body, res.status, headers);
       }
 
       // ==================== PUBLIC VERIFY / RESTORE ROUTES ====================

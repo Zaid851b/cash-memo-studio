@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const STORE_JS = fs.readFileSync(new URL('../../js/core/store.js', import.meta.url), 'utf8');
+const PLAY_BILLING_JS = fs.readFileSync(new URL('../../js/core/play-billing.js', import.meta.url), 'utf8');
 const LICENSE_JS = fs.readFileSync(new URL('../../js/core/license.js', import.meta.url), 'utf8');
 const DRIVE_SYNC_JS = fs.readFileSync(new URL('../../js/core/drive-sync.js', import.meta.url), 'utf8');
 const CONFIG_JS = fs.readFileSync(new URL('../../js/core/config.js', import.meta.url), 'utf8');
@@ -91,32 +92,31 @@ function createMockApp({ licenseBackendUrl = '', fetchImpl = null } = {}) {
   // Ensure explicit test override wins over Object.assign default
   ctx.window.CMS_CONFIG.LICENSE_BACKEND_URL = licenseBackendUrl;
   vm.runInContext(STORE_JS, ctx, { filename: 'store.js' });
+  vm.runInContext(PLAY_BILLING_JS, ctx, { filename: 'play-billing.js' });
   vm.runInContext(LICENSE_JS, ctx, { filename: 'license.js' });
   vm.runInContext(DRIVE_SYNC_JS, ctx, { filename: 'drive-sync.js' });
 
   return { ctx, CMS: ctx.CMS, localStorage, storage, consoleLogs };
 }
 
-test('P7B-1. client-side licensing secrets are removed and neither PRO-* nor CMSL-* is validated locally', () => {
+test('P7B-1. client-side licensing secrets and CMSL/7-day trial prompts are removed', () => {
   const { CMS } = createMockApp();
   CMS.state.profile = {
     buyerDeviceId: 'CMS-ABC234',
-    trialStartedAt: new Date().toISOString(),
+    trialStartedAt: new Date(Date.now() - 30 * 86400000).toISOString(),
     maxSeenClockMs: Date.now()
   };
   assert.equal(typeof CMS.license.expectedBuyerCode, 'undefined');
+  assert.equal(typeof CMS.license.isValidCode, 'undefined');
   assert.ok(!LICENSE_JS.includes('_SEC_PEP'));
   assert.ok(!LICENSE_JS.includes('_MASTER_DIGESTS'));
-  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
-
-  const serverCode = 'CMSL-ABCD-EFGH-1234-5678';
-  assert.equal(CMS.license.isServerCodeFormat(serverCode), true);
-  assert.equal(CMS.license.isValidCode(serverCode), false);
+  assert.ok(!LICENSE_JS.includes('TRIAL_MS'));
+  assert.equal(CMS.license.evaluate().status, 'free');
 });
 
-test('P7B-2. verifyServerCode fails closed when URL unconfigured or network offline', async () => {
+test('P7B-2. playBilling fails closed when backend URL unconfigured or network offline', async () => {
   const uncfg = createMockApp({ licenseBackendUrl: '' });
-  const r1 = await uncfg.CMS.license.verifyServerCode('CMSL-ABCD-EFGH-1234-5678', 'CMS-ABC234');
+  const r1 = await uncfg.CMS.playBilling.verifyPurchaseWithBackend('CMS-ABC234', 'pro_monthly', 'tok_1234567890abcdef');
   assert.equal(r1.ok, false);
   assert.equal(r1.reason, 'server_unconfigured');
 
@@ -124,279 +124,145 @@ test('P7B-2. verifyServerCode fails closed when URL unconfigured or network offl
     licenseBackendUrl: 'https://cms-licensing.example.workers.dev',
     fetchImpl: async () => { throw new Error('Failed to fetch'); }
   });
-  const r2 = await offline.CMS.license.verifyServerCode('CMSL-ABCD-EFGH-1234-5678', 'CMS-ABC234');
+  const r2 = await offline.CMS.playBilling.verifyPurchaseWithBackend('CMS-ABC234', 'pro_monthly', 'tok_1234567890abcdef');
   assert.equal(r2.ok, false);
   assert.equal(r2.reason, 'network_unavailable');
-  // Never leaks code into console logs
-  assert.ok(!offline.consoleLogs.some(([, m]) => m.includes('CMSL-ABCD-EFGH-1234-5678')));
+  assert.ok(!offline.consoleLogs.some(([, m]) => m.includes('tok_1234567890abcdef')));
 });
 
-test('P7B-3. verifyServerCode maps valid, revoked, buyer_mismatch, not_found, rate_limited cleanly', async () => {
-  const validId = '11111111-1111-4111-8111-111111111111';
+test('P7B-3. playBilling maps backend verification errors cleanly', async () => {
   const cases = [
-    [200, { valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-ABC234', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, true, null],
-    [200, { valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-WRONG1', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, false, 'invalid_response'],
-    [200, { valid: true, status: 'revoked', licenseId: validId, buyerId: 'CMS-ABC234', codeMasked: 'CMSL-****-5678', keyId: 'k1' }, false, 'invalid_response'],
-    [200, { valid: true }, false, 'invalid_response'],
-    [403, { valid: false, reason: 'revoked' }, false, 'revoked'],
-    [403, { valid: false, reason: 'buyer_mismatch' }, false, 'buyer_mismatch'],
-    [404, { valid: false, reason: 'not_found' }, false, 'not_found'],
-    [403, { valid: false, reason: 'key_retired' }, false, 'key_retired'],
-    [429, { valid: false, reason: 'rate_limited' }, false, 'rate_limited'],
-    [500, { error: 'boom' }, false, 'http_500']
+    [200, { ok: true, entitled: true, planType: 'monthly', status: 'active' }, true, null],
+    [403, { ok: false, reason: 'invalid_token' }, false, 'invalid_token'],
+    [409, { ok: false, reason: 'token_already_bound' }, false, 'token_already_bound'],
+    [429, { ok: false, reason: 'rate_limited' }, false, 'rate_limited'],
+    [503, { ok: false, reason: 'play_billing_unconfigured' }, false, 'play_billing_unconfigured']
   ];
   for (const [status, body, expOk, expReason] of cases) {
     const app = createMockApp({
       licenseBackendUrl: 'https://cms-licensing.example.workers.dev/',
       fetchImpl: async (url) => {
-        assert.equal(url, 'https://cms-licensing.example.workers.dev/api/v1/licenses/verify');
+        assert.equal(url, 'https://cms-licensing.example.workers.dev/api/v1/play/verify');
         return { ok: status >= 200 && status < 300, status, json: async () => body };
       }
     });
-    const res = await app.CMS.license.verifyServerCode('CMSL-ABCD-EFGH-1234-5678', 'CMS-ABC234');
+    const res = await app.CMS.playBilling.verifyPurchaseWithBackend('CMS-ABC234', 'pro_monthly', 'tok_1234567890abcdef');
     assert.equal(res.ok, expOk);
     if (!expOk) assert.equal(res.reason, expReason);
   }
 });
 
-test('P7B-4. evaluate() distinguishes legacy, server, revoked, unverified, trial, expired', () => {
+test('P7B-4. evaluate() distinguishes free, pro (monthly/yearly/lifetime), expired, and revoked', () => {
   const { CMS } = createMockApp();
-  const now = new Date().toISOString();
+  const future = Date.now() + 30 * 86400000;
+  const past = Date.now() - 1000;
 
-  // Trial
-  CMS.state.profile = { trialStartedAt: now, maxSeenClockMs: Date.now(), buyerDeviceId: 'CMS-ABC234', licenseActivated: false };
-  assert.equal(CMS.license.evaluate().status, 'trial');
+  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', freeUsageCount: 10 };
+  assert.equal(CMS.license.evaluate().status, 'free');
+  assert.equal(CMS.license.evaluate().entitled, false);
 
-  // Expired
-  CMS.state.profile = { trialStartedAt: new Date(Date.now() - 8 * 86400000).toISOString(), maxSeenClockMs: Date.now(), buyerDeviceId: 'CMS-ABC234', licenseActivated: false };
-  assert.equal(CMS.license.evaluate().status, 'expired');
+  CMS.state.profile.playEntitlement = { planType: 'monthly', purchaseType: 'subscription', status: 'active', expiresAtMs: future };
+  assert.equal(CMS.license.evaluate().status, 'pro');
+  assert.equal(CMS.license.evaluate().entitled, true);
 
-  // Legacy active (already-activated profile preserved without client-side secrets)
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'PRO-ABCD-EFGH', licenseType: 'legacy', licenseStatus: 'active' };
-  const legInfo = CMS.license.evaluate();
-  assert.equal(legInfo.status, 'activated');
-  assert.equal(legInfo.licenseType, 'legacy');
+  CMS.state.profile.playEntitlement = { planType: 'yearly', purchaseType: 'subscription', status: 'expired', expiresAtMs: past };
+  assert.equal(CMS.license.evaluate().entitled, false);
 
-  // Server verified
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD', licenseType: 'server', licenseStatus: 'active', licenseVerifiedAt: now };
-  const srvInfo = CMS.license.evaluate();
-  assert.equal(srvInfo.status, 'activated');
-  assert.equal(srvInfo.licenseType, 'server');
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0 };
+  assert.equal(CMS.license.evaluate().status, 'pro');
+  assert.equal(CMS.license.evaluate().entitled, true);
 
-  // Server unverified (missing licenseVerifiedAt) MUST NOT bypass expired trial lock
-  CMS.state.profile = {
-    buyerDeviceId: 'CMS-ABC234', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
-    licenseType: 'server', licenseStatus: 'pending', licenseVerifiedAt: '',
-    trialStartedAt: new Date(Date.now() - 8 * 86400000).toISOString(), maxSeenClockMs: Date.now()
-  };
-  const unvExp = CMS.license.evaluate();
-  assert.equal(unvExp.status, 'unverified');
-  assert.equal(unvExp.expired, true);
-
-  // Server unverified while trial is still active keeps remaining trial days
-  CMS.state.profile.trialStartedAt = now;
-  const unvTrial = CMS.license.evaluate();
-  assert.equal(unvTrial.status, 'unverified');
-  assert.equal(unvTrial.expired, false);
-
-  // Server revoked
-  CMS.state.profile = { buyerDeviceId: 'CMS-ABC234', licenseActivated: false, activatedCode: '', licenseType: 'server', licenseStatus: 'revoked' };
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'revoked', expiresAtMs: 0 };
   assert.equal(CMS.license.evaluate().status, 'revoked');
-  assert.equal(CMS.license.evaluate().expired, true);
+  assert.equal(CMS.license.evaluate().entitled, false);
 });
 
-test('P7B-5. drive-sync Buyer ID restore preserves identity safely and handles reinstall/revoked/legacy', () => {
-  const mkSync = (localProfile, activeFirmId = 'firm_default_01') => {
-    const app = createMockApp();
-    app.CMS.state.activeFirmId = activeFirmId;
-    app.CMS.state.profile = Object.assign({
-      setupDone: false, shopName: 'YOUR SHOP NAME', buyerDeviceId: '',
-      licenseActivated: false, activatedCode: '', licenseType: '', licenseStatus: '',
-      licenseVerifiedAt: '', licenseId: '', licenseCodeMasked: '',
-      trialStartedAt: new Date().toISOString(), maxSeenClockMs: Date.now(), updatedAt: '2026-12-24T10:00:00Z'
-    }, localProfile);
-    app.CMS.state.memos = {};
-    return app;
+test('P7B-5. drive-sync preserves monotonic freeUsageCount and playEntitlement across reinstall', () => {
+  const app = createMockApp();
+  app.CMS.state.activeFirmId = 'firm_default_01';
+  app.CMS.state.profile = {
+    setupDone: false, shopName: 'YOUR SHOP NAME', buyerDeviceId: 'CMS-NEW111',
+    freeUsageCount: 5, freeUsageKeys: ['firm_default_01::MEMO-1'],
+    updatedAt: '2026-12-24T10:00:00Z'
   };
-
-  // (a) Reinstall on fresh device adopts remote Buyer ID + license atomically
-  const a = mkSync({ buyerDeviceId: 'CMS-NEW111', licenseActivated: false, setupDone: false });
-  a.CMS.drive._mergeRemoteData([], {
+  app.CMS.state.memos = {};
+  app.CMS.drive._mergeRemoteData([], {
     firmId: 'firm_default_01', setupDone: true, shopName: 'Bastawala Stores',
-    buyerDeviceId: 'CMS-OLD999', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
-    licenseType: 'server', licenseStatus: 'active', licenseId: 'lic-1',
-    licenseCodeMasked: 'CMSL-****-DDDD', licenseVerifiedAt: '2026-12-24T09:00:00Z',
-    updatedAt: '2026-12-24T09:00:00Z'
+    buyerDeviceId: 'CMS-OLD999', freeUsageCount: 42, freeUsageKeys: ['firm_default_01::MEMO-42'],
+    playEntitlement: { planType: 'yearly', purchaseType: 'subscription', status: 'active', expiresAtMs: Date.now() + 86400000, lastVerifiedAt: '2026-12-30T10:00:00Z' },
+    updatedAt: '2026-12-30T10:00:00Z'
   }, 'firm_default_01', null);
-  assert.equal(a.CMS.state.profile.buyerDeviceId, 'CMS-OLD999');
-  assert.equal(a.CMS.state.profile.licenseActivated, true);
-  assert.equal(a.CMS.state.profile.licenseId, 'lic-1');
-  assert.equal(a.CMS.state.profile.licenseCodeMasked, 'CMSL-****-DDDD');
-
-  // (b) Old backup lacking buyerDeviceId cannot clobber active local Buyer ID
-  const b = mkSync({
-    setupDone: true, shopName: 'My Shop', buyerDeviceId: 'CMS-LOC222',
-    licenseActivated: true, activatedCode: 'PRO-1111-2222', licenseType: 'legacy', licenseStatus: 'active'
-  });
-  b.CMS.drive._mergeRemoteData([], {
-    firmId: 'firm_default_01', setupDone: true, shopName: 'My Shop',
-    updatedAt: '2026-12-25T10:00:00Z'
-  }, 'firm_default_01', null);
-  assert.equal(b.CMS.state.profile.buyerDeviceId, 'CMS-LOC222');
-  assert.equal(b.CMS.state.profile.licenseActivated, true);
-  assert.equal(b.CMS.state.profile.activatedCode, 'PRO-1111-2222');
-
-  // (c) Invalid remote Buyer ID rejected
-  const c = mkSync({ setupDone: true, shopName: 'My Shop', buyerDeviceId: 'CMS-LOC333', licenseActivated: false });
-  c.CMS.drive._mergeRemoteData([], {
-    firmId: 'firm_default_01', setupDone: true, shopName: 'My Shop',
-    buyerDeviceId: 'INVALID<script>', updatedAt: '2026-12-25T10:00:00Z'
-  }, 'firm_default_01', null);
-  assert.equal(c.CMS.state.profile.buyerDeviceId, 'CMS-LOC333');
-
-  // (d) Unrelated firm backup is ignored completely
-  const d = mkSync({ setupDone: true, shopName: 'Owner Shop', buyerDeviceId: 'CMS-OWN444', licenseActivated: true, activatedCode: 'PRO-AAAA-BBBB' });
-  d.CMS.drive._mergeRemoteData([], {
-    firmId: 'firm_other_99', setupDone: true, shopName: 'Other Shop',
-    buyerDeviceId: 'CMS-OTH999', licenseActivated: false, licenseStatus: 'revoked'
-  }, 'firm_default_01', null);
-  assert.equal(d.CMS.state.profile.buyerDeviceId, 'CMS-OWN444');
-  assert.equal(d.CMS.state.profile.licenseActivated, true);
-
-  // (e) Remote revoked propagates for same server licenseId
-  const e = mkSync({
-    setupDone: true, shopName: 'My Shop', buyerDeviceId: 'CMS-REV555',
-    licenseActivated: true, activatedCode: 'CMSL-1111-2222-3333-4444',
-    licenseType: 'server', licenseStatus: 'active', licenseId: 'lic-rev-1'
-  });
-  e.CMS.drive._mergeRemoteData([], {
-    firmId: 'firm_default_01', setupDone: true, shopName: 'My Shop',
-    buyerDeviceId: 'CMS-REV555', licenseActivated: false, activatedCode: '',
-    licenseType: 'server', licenseStatus: 'revoked', licenseId: 'lic-rev-1'
-  }, 'firm_default_01', null);
-  assert.equal(e.CMS.state.profile.licenseActivated, false);
-  assert.equal(e.CMS.state.profile.licenseStatus, 'revoked');
-
-  // (f) Local newly-activated license is NOT overwritten by older remote backup even when isLocalFresh=true
-  const f = mkSync({
-    setupDone: false, shopName: 'YOUR SHOP NAME', buyerDeviceId: 'CMS-NEW666',
-    licenseActivated: true, activatedCode: 'CMSL-NEWW-CODE-1111-2222',
-    licenseType: 'server', licenseStatus: 'active', licenseId: 'lic-new-2'
-  });
-  f.CMS.drive._mergeRemoteData([], {
-    firmId: 'firm_default_01', setupDone: true, shopName: 'Old Shop',
-    buyerDeviceId: 'CMS-OLD666', licenseActivated: true, activatedCode: 'PRO-0000-1111',
-    licenseType: 'legacy', licenseStatus: 'active'
-  }, 'firm_default_01', null);
-  assert.equal(f.CMS.state.profile.buyerDeviceId, 'CMS-NEW666');
-  assert.equal(f.CMS.state.profile.licenseId, 'lic-new-2');
+  assert.equal(app.CMS.state.profile.freeUsageCount, 42);
+  assert.equal(app.CMS.state.profile.playEntitlement.planType, 'yearly');
 });
 
-test('P7B-6. store.js GlobalLicense persistence preserves server fields and propagates revocation', () => {
+test('P7B-6. store.js GlobalLicense persistence preserves freeUsageCount and playEntitlement', () => {
   const { CMS, localStorage } = createMockApp();
-  // Store.js initialized active firm on load; mutate profile & persist via CMS.saveProfile
   CMS.state.profile.buyerDeviceId = 'CMS-GLB777';
-  CMS.state.profile.licenseActivated = true;
-  CMS.state.profile.activatedCode = 'CMSL-AAAA-BBBB-CCCC-DDDD';
-  CMS.state.profile.licenseType = 'server';
-  CMS.state.profile.licenseStatus = 'active';
-  CMS.state.profile.licenseId = 'lic-glb-1';
-  CMS.state.profile.licenseCodeMasked = 'CMSL-****-DDDD';
-  CMS.state.profile.licenseVerifiedAt = '2026-12-24T12:00:00Z';
+  CMS.state.profile.freeUsageCount = 12;
+  CMS.state.profile.freeUsageKeys = ['firm_default_01::MEMO-1'];
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0, lastVerifiedAt: '2026-12-30T12:00:00Z' };
   CMS.saveProfile();
 
   const saved = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
   assert.equal(saved.buyerDeviceId, 'CMS-GLB777');
-  assert.equal(saved.licenseType, 'server');
-  assert.equal(saved.licenseStatus, 'active');
-  assert.equal(saved.licenseId, 'lic-glb-1');
-  assert.equal(saved.licenseCodeMasked, 'CMSL-****-DDDD');
-
-  // Revocation persists globally
-  CMS.state.profile.licenseActivated = false;
-  CMS.state.profile.activatedCode = '';
-  CMS.state.profile.licenseStatus = 'revoked';
-  CMS.saveProfile();
-  const revSaved = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
-  assert.equal(revSaved.licenseActivated, false);
-  assert.equal(revSaved.licenseStatus, 'revoked');
-  assert.equal(revSaved.activatedCode, '');
+  assert.equal(saved.freeUsageCount, 12);
+  assert.equal(saved.playEntitlement.planType, 'lifetime');
 });
 
-test('P7B-7. customer invoice UPI QR and seller config remain intact', () => {
+test('P7B-7. customer invoice UPI QR remains intact and no admin secrets leak', () => {
   assert.ok(EDITOR_JS.includes('upi://pay?'));
-  assert.ok(LICENSE_JS.includes('upi://pay?pa='));
-  assert.ok(LICENSE_JS.includes('https://wa.me/'));
   assert.ok(!CONFIG_JS.includes('ADMIN_API_TOKEN'));
   assert.ok(!CONFIG_JS.includes('LICENSE_SECRET'));
   assert.ok(!LICENSE_JS.includes('ADMIN_API_TOKEN'));
 });
 
-test('P7D-1. reverifyActiveServerLicense handles ok, offline preserve, not_found, and revoked safely', async () => {
-  const validId = '22222222-2222-4222-8222-222222222222';
+test('P7D-1. reverifyPlayEntitlement preserves state when offline and updates on server response', async () => {
   let mode = 'offline';
   const app = createMockApp({
     licenseBackendUrl: 'https://cms-licensing.example.workers.dev',
     fetchImpl: async () => {
       if (mode === 'offline') throw new Error('offline');
-      if (mode === 'revoked') return { ok: false, status: 403, json: async () => ({ valid: false, reason: 'revoked' }) };
-      if (mode === 'not_found') return { ok: false, status: 404, json: async () => ({ valid: false, reason: 'not_found' }) };
-      return { ok: true, status: 200, json: async () => ({ valid: true, status: 'active', licenseId: validId, buyerId: 'CMS-RVY123', codeMasked: 'CMSL-****-DDDD' }) };
+      return {
+        ok: true, status: 200,
+        json: async () => ({ ok: true, entitled: false, activeEntitlement: { planType: 'monthly', purchaseType: 'subscription', status: 'revoked', expiresAtMs: 0 } })
+      };
     }
   });
   app.CMS.state.profile = {
-    buyerDeviceId: 'CMS-RVY123', licenseActivated: true, activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
-    licenseType: 'server', licenseStatus: 'active', licenseId: validId,
-    licenseCodeMasked: 'CMSL-****-DDDD', licenseVerifiedAt: '2026-12-20T00:00:00Z',
-    trialStartedAt: new Date(Date.now() - 10 * 86400000).toISOString(), maxSeenClockMs: Date.now()
+    buyerDeviceId: 'CMS-RVY123',
+    playEntitlement: { planType: 'monthly', purchaseType: 'subscription', status: 'active', expiresAtMs: Date.now() + 86400000, lastVerifiedAt: '2026-12-20T00:00:00Z' }
   };
 
-  // Offline outage MUST preserve already-verified license
-  const rOff = await app.CMS.license.reverifyActiveServerLicense(true);
+  const rOff = await app.CMS.license.reverifyPlayEntitlement(true);
   assert.equal(rOff.reason, 'network_unavailable');
-  assert.equal(app.CMS.state.profile.licenseActivated, true);
-  assert.equal(app.CMS.state.profile.licenseStatus, 'active');
+  assert.equal(app.CMS.license.evaluate().entitled, true);
 
-  // Server OK refreshes timestamp
-  mode = 'ok';
-  const rOk = await app.CMS.license.reverifyActiveServerLicense(true);
-  assert.equal(rOk.ok, true);
-  assert.notEqual(app.CMS.state.profile.licenseVerifiedAt, '2026-12-20T00:00:00Z');
-
-  // not_found clears activation to unverified
-  mode = 'not_found';
-  const rNf = await app.CMS.license.reverifyActiveServerLicense(true);
-  assert.equal(rNf.reason, 'not_found');
-  assert.equal(app.CMS.state.profile.licenseActivated, false);
-  assert.equal(app.CMS.state.profile.licenseStatus, 'unverified');
-
-  // Restore active state, then revoked locks permanently
-  app.CMS.state.profile.licenseActivated = true;
-  app.CMS.state.profile.activatedCode = 'CMSL-AAAA-BBBB-CCCC-DDDD';
-  app.CMS.state.profile.licenseStatus = 'active';
-  app.CMS.state.profile.licenseVerifiedAt = new Date().toISOString();
   mode = 'revoked';
-  const rRev = await app.CMS.license.reverifyActiveServerLicense(true);
-  assert.equal(rRev.reason, 'revoked');
-  assert.equal(app.CMS.state.profile.licenseActivated, false);
-  assert.equal(app.CMS.state.profile.licenseStatus, 'revoked');
-  assert.equal(app.CMS.license.evaluate().expired, true);
+  const rRev = await app.CMS.license.reverifyPlayEntitlement(true);
+  assert.equal(rRev.ok, true);
+  assert.equal(app.CMS.license.evaluate().status, 'revoked');
+  assert.equal(app.CMS.license.evaluate().entitled, false);
 });
 
-test('P7D-2. index.html accepts CMSL placeholders and config.js points only to approved licensing Worker', () => {
+test('P7D-2. index.html shows new pricing tiers (₹99/₹999/₹2,000) without 7-day trial or CMSL prompts', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX"'));
+  assert.ok(!html.includes('7-Day Free Trial'));
+  assert.ok(!html.includes('CMSL-XXXX'));
+  assert.ok(html.includes('₹99'));
+  assert.ok(html.includes('₹999'));
+  assert.ok(html.includes('₹2,000'));
+  assert.ok(html.includes('Restore Purchases'));
   assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
   assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));
   assert.ok(!CONFIG_JS.includes('http://'));
 });
 
-test('P7D-3. license.js never validates fake CMSL codes, PRO codes, or Master Code bypasses locally', () => {
+test('P7D-3. license.js removes legacy CMSL/PRO local code bypasses', () => {
   const { CMS } = createMockApp();
-  CMS.state.profile = { buyerDeviceId: 'CMS-TST123', trialStartedAt: new Date().toISOString(), maxSeenClockMs: Date.now() };
-  assert.equal(CMS.license.isValidCode('CMSL-0000-0000-0000-0000'), false);
-  assert.equal(CMS.license.isValidCode('PRO-0000-0000'), false);
-  assert.equal(CMS.license.isValidCode('PRO-ABCD-EFGH'), false);
+  CMS.state.profile = { buyerDeviceId: 'CMS-TST123' };
+  assert.equal(typeof CMS.license.isValidCode, 'undefined');
+  assert.equal(CMS.license.isPro(), false);
 });
 
 test('P7D-4. mergeRemoteData restores cloud profile even when remote firmId differs from fresh local firm', () => {

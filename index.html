@@ -111,7 +111,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <div class="sidebar-footer">
       <button type="button" class="btn btn-sm btn-full" id="sidebarInstallBtn" hidden>📲 Install App</button>
       <button type="button" class="license-pill is-trial" id="sidebarLicenseBtn">
-        <span id="sidebarLicenseLabel">7-Day Free Trial</span>
+        <span id="sidebarLicenseLabel">Free: 0/50 Bills</span>
         <span>›</span>
       </button>
     </div>
@@ -945,16 +945,16 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <!-- License & Account -->
         <div class="card settings-panel" id="stab_account" hidden style="max-width:760px">
           <div class="card-head">
-            <div class="card-title">License &amp; Account</div>
-            <span class="badge badge-warning" id="settingsLicenseBadge">7-Day Trial</span>
+            <div class="card-title">Plan &amp; Billing</div>
+            <span class="badge badge-warning" id="settingsLicenseBadge">Free Plan</span>
           </div>
           <div class="totals-summary-box" style="margin-bottom:16px">
             <div class="totals-row">
-              <span id="settingsLicenseText">Free Trial Active</span>
-              <button type="button" class="btn btn-sm btn-primary" id="settingsOpenLicenseBtn">Activate Code</button>
+              <span id="settingsLicenseText">Free Plan (50 Cash Memos/GST Invoices • Quotations unlimited)</span>
+              <button type="button" class="btn btn-sm btn-primary" id="settingsOpenLicenseBtn">Upgrade to Pro</button>
             </div>
             <div class="totals-row">
-              <span>Your Buyer Device ID</span>
+              <span>Account Device ID</span>
               <strong class="mono" id="settingsBuyerIdText">CMS-000000</strong>
             </div>
           </div>
@@ -1086,18 +1086,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div class="modal-panel">
     <div class="modal-head">
       <h3>Welcome to Cash Memo Studio</h3>
-      <span class="badge badge-primary">7-Day Free Trial</span>
+      <span class="badge badge-primary">Free Plan • 50 Bills</span>
     </div>
     <div class="modal-body">
-      <p class="muted" style="margin-bottom:14px">Set up your shop header, UPI, and optional Google Drive sync in 1 minute.</p>
-      <div class="seller-box">
-        <div class="seller-qr"><img id="wizSellerQr" alt="UPI QR"><div style="font-size:9.5px;font-weight:700;margin-top:3px">₹500 Lifetime</div></div>
-        <div>
-          <div style="font-size:12.5px;font-weight:700">Buyer ID: <span class="mono" id="wizBuyerId">CMS-000000</span></div>
-          <div class="muted" style="font-size:12px;margin:3px 0 8px">WhatsApp: <span id="wizSellerWaText">+91 94082 00297</span></div>
-          <a class="btn btn-sm btn-wa" id="wizSellerWaLink" href="#" target="_blank" rel="noopener">WhatsApp Support</a>
-        </div>
-      </div>
+      <p class="muted" style="margin-bottom:14px">Set up your shop header, UPI, and optional Google Drive sync in 1 minute. Start free with 50 Cash Memos &amp; GST Invoices plus unlimited Quotations.</p>
 
       <button type="button" class="btn btn-full" id="wizConnectDriveBtn" style="margin-bottom:14px">Connect Google Drive (Auto-Setup)</button>
 
@@ -1106,7 +1098,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <div class="field"><label for="wizShopSub">City &amp; Mobile</label><input id="wizShopSub" type="text" placeholder="Bhavnagar • 9876543210"></div>
         <div class="field"><label for="wizUpiId">Your UPI ID</label><input id="wizUpiId" type="text" placeholder="yourshop@upi"></div>
       </div>
-      <div class="field"><label for="wizAccessCode">Seller Access Code (Optional — leave blank for 7-day trial)</label><input id="wizAccessCode" type="text" placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></div>
       <div id="wizErrorMsg" style="color:var(--danger);font-size:12.5px;font-weight:600;margin-top:8px"></div>
     </div>
     <div class="modal-foot">
@@ -1116,31 +1107,54 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   </div>
 </div>
 
-<!-- License Activation Modal -->
+<!-- Pro Plan & Google Play Billing Modal -->
 <div class="modal-backdrop" id="licenseModal" hidden>
-  <div class="modal-panel modal-sm">
+  <div class="modal-panel">
     <div class="modal-head">
-      <h3 id="licenseModalTitle">Activate Lifetime License</h3>
+      <h3 id="licenseModalTitle">Cash Memo Studio Plans</h3>
       <button type="button" class="btn btn-icon btn-ghost" id="closeLicenseModalBtn">×</button>
     </div>
     <div class="modal-body">
-      <p class="muted" id="licenseModalSub" style="margin-bottom:12px">Pay ₹500 once and enter your unique Seller Access Code to unlock lifetime access.</p>
-      <div class="seller-box">
-        <div class="seller-qr"><img id="lockSellerQr" alt="UPI QR"></div>
-        <div>
-          <div style="font-size:12px;font-weight:700">Buyer ID: <span class="mono" id="lockBuyerId">CMS-000000</span></div>
-          <div class="muted" style="font-size:11.5px;margin:3px 0 8px">WhatsApp: <span id="lockSellerWaText">+91 94082 00297</span></div>
-          <a class="btn btn-sm btn-wa" id="lockSellerWaLink" href="#" target="_blank" rel="noopener">Send Screenshot</a>
+      <p class="muted" id="upgradeUsageText" style="margin-bottom:12px">Free usage: 0 / 50 combined Cash Memos &amp; GST Invoices used. Quotations are unlimited.</p>
+      <div class="totals-summary-box" style="margin-bottom:12px">
+        <div class="totals-row">
+          <div>
+            <strong>Free Plan</strong>
+            <div class="muted" style="font-size:12px">50 combined Cash Memos &amp; GST Invoices (lifetime) • Unlimited Quotations</div>
+          </div>
+          <span class="badge">Current Base</span>
         </div>
       </div>
-      <div class="field">
-        <label for="licenseCodeInput">Seller Access Code</label>
-        <input id="licenseCodeInput" type="text" placeholder="CMSL-XXXX-XXXX-XXXX-XXXX or PRO-XXXX-XXXX" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-weight:700">
+      <div class="grid-2" style="gap:10px;margin-bottom:12px">
+        <div class="card" style="padding:12px">
+          <div style="font-weight:700;font-size:14px">Pro Monthly</div>
+          <div style="font-size:20px;font-weight:800;margin:4px 0">₹99 <span class="muted" style="font-size:12px;font-weight:500">/ month</span></div>
+          <div class="muted" style="font-size:11.5px;margin-bottom:10px">Unlimited Cash Memos, GST Invoices &amp; Quotations. Auto-renews monthly; cancel anytime in Google Play.</div>
+          <button type="button" class="btn btn-primary btn-full btn-sm" id="buyPro_monthly">Subscribe ₹99/mo</button>
+        </div>
+        <div class="card" style="padding:12px">
+          <div style="font-weight:700;font-size:14px">Pro Yearly</div>
+          <div style="font-size:20px;font-weight:800;margin:4px 0">₹999 <span class="muted" style="font-size:12px;font-weight:500">/ year</span></div>
+          <div class="muted" style="font-size:11.5px;margin-bottom:10px">Unlimited Cash Memos, GST Invoices &amp; Quotations. Auto-renews yearly; cancel anytime in Google Play.</div>
+          <button type="button" class="btn btn-primary btn-full btn-sm" id="buyPro_yearly">Subscribe ₹999/yr</button>
+        </div>
       </div>
-      <div id="licenseErrorMsg" style="color:var(--danger);font-size:12.5px;font-weight:600;margin-top:8px"></div>
+      <div class="card" style="padding:12px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <div style="font-weight:700;font-size:14px">Pro Lifetime</div>
+            <div class="muted" style="font-size:12px">₹2,000 one-time purchase • Unlimited Cash Memos, GST Invoices &amp; Quotations forever.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="buyPro_lifetime">Buy Lifetime ₹2,000</button>
+        </div>
+      </div>
+      <div class="muted" style="font-size:11.5px;margin-bottom:8px">
+        Account ID: <span class="mono" id="upgradeAccountId">CMS-000000</span> • Purchases are processed and verified via Google Play Billing. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period in Google Play Subscriptions.
+      </div>
+      <div id="licenseErrorMsg" style="color:var(--danger);font-size:12.5px;font-weight:600;margin-top:6px"></div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn btn-primary btn-full" id="verifyLicenseBtn">Verify &amp; Unlock</button>
+      <button type="button" class="btn btn-ghost" id="restorePlayPurchasesBtn">Restore Purchases</button>
     </div>
   </div>
 </div>
@@ -1204,16 +1218,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.51"></script>
-<script src="./js/core/license.js?v=38.2.19"></script>
-<script src="./js/core/config.js?v=38.2.19"></script>
-<script src="./js/core/drive-sync.js?v=38.2.51"></script>
+<script src="./js/core/store.js?v=38.2.62"></script>
+<script src="./js/core/config.js?v=38.2.62"></script>
+<script src="./js/core/play-billing.js?v=38.2.62"></script>
+<script src="./js/core/license.js?v=38.2.62"></script>
+<script src="./js/core/drive-sync.js?v=38.2.62"></script>
 <script src="./js/core/drive-snapshot.js?v=38.2.51"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2.26"></script>
 <script src="./js/core/pin-lock.js?v=38.2.26"></script>
 <script src="./js/billing/designer.js?v=38.2.51"></script>
 <script src="./js/billing/thermal.js?v=38.2"></script>
-<script src="./js/billing/editor.js?v=38.2.61"></script>
+<script src="./js/billing/editor.js?v=38.2.62"></script>
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>

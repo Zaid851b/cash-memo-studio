@@ -206,6 +206,9 @@
     signSub: '',
     footerText: 'Thank you for your business!',
     docNumbering: Object.assign({}, DEFAULT_DOC_NUMBERING),
+    freeUsageCount: 0,
+    freeUsageKeys: [],
+    playEntitlement: null,
     trialStartedAt: '',
     maxSeenClockMs: 0,
     buyerDeviceId: '',
@@ -643,7 +646,9 @@
     if (saved && typeof saved === 'object') return saved;
     var fp = fallbackProfile || {};
     var lic = {
-      trialStartedAt: fp.trialStartedAt || '',
+      freeUsageCount: Math.max(0, Number(fp.freeUsageCount || 0) || 0),
+      freeUsageKeys: Array.isArray(fp.freeUsageKeys) ? fp.freeUsageKeys.slice(0, 200) : [],
+      playEntitlement: fp.playEntitlement && typeof fp.playEntitlement === 'object' ? Object.assign({}, fp.playEntitlement) : null,
       maxSeenClockMs: Number(fp.maxSeenClockMs || 0),
       buyerDeviceId: fp.buyerDeviceId || '',
       licenseActivated: Boolean(fp.licenseActivated),
@@ -660,9 +665,18 @@
 
   function saveGlobalLicenseFromProfile(prof) {
     if (!prof) return;
+    var prev = safeJsonParse(localStorage.getItem(KEYS.GLOBAL_LICENSE), {}, KEYS.GLOBAL_LICENSE) || {};
+    var mergedKeys = [];
+    var seen = {};
+    (Array.isArray(prev.freeUsageKeys) ? prev.freeUsageKeys : []).concat(Array.isArray(prof.freeUsageKeys) ? prof.freeUsageKeys : []).forEach(function (k) {
+      var s = String(k || '').trim();
+      if (s && !seen[s]) { seen[s] = true; mergedKeys.push(s); }
+    });
     var lic = {
-      trialStartedAt: prof.trialStartedAt || '',
-      maxSeenClockMs: Number(prof.maxSeenClockMs || 0),
+      freeUsageCount: Math.max(0, Number(prev.freeUsageCount || 0) || 0, Number(prof.freeUsageCount || 0) || 0, mergedKeys.length),
+      freeUsageKeys: mergedKeys.slice(-200),
+      playEntitlement: (prof.playEntitlement && typeof prof.playEntitlement === 'object') ? Object.assign({}, prof.playEntitlement) : (prev.playEntitlement || null),
+      maxSeenClockMs: Math.max(Number(prev.maxSeenClockMs || 0), Number(prof.maxSeenClockMs || 0)),
       buyerDeviceId: prof.buyerDeviceId || '',
       licenseActivated: Boolean(prof.licenseActivated),
       activatedCode: prof.activatedCode || '',
@@ -694,7 +708,19 @@
       prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
     }
     if (lic.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(lic.buyerDeviceId)) prof.buyerDeviceId = lic.buyerDeviceId;
-    if (lic.trialStartedAt) prof.trialStartedAt = lic.trialStartedAt;
+    var mergedKeys = [];
+    var seen = {};
+    (Array.isArray(lic.freeUsageKeys) ? lic.freeUsageKeys : []).concat(Array.isArray(prof.freeUsageKeys) ? prof.freeUsageKeys : []).forEach(function (k) {
+      var s = String(k || '').trim();
+      if (s && !seen[s]) { seen[s] = true; mergedKeys.push(s); }
+    });
+    prof.freeUsageKeys = mergedKeys.slice(-200);
+    prof.freeUsageCount = Math.max(0, Number(prof.freeUsageCount || 0) || 0, Number(lic.freeUsageCount || 0) || 0, prof.freeUsageKeys.length);
+    if (lic.playEntitlement && typeof lic.playEntitlement === 'object') {
+      var lpTs = Date.parse((prof.playEntitlement && prof.playEntitlement.lastVerifiedAt) || '') || 0;
+      var gpTs = Date.parse(lic.playEntitlement.lastVerifiedAt || '') || 0;
+      if (!prof.playEntitlement || gpTs >= lpTs) prof.playEntitlement = Object.assign({}, lic.playEntitlement);
+    }
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
     return prof;
   }

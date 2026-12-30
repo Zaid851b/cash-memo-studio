@@ -1153,12 +1153,23 @@
 
     delete CMS.state.deletedTombstones[memoNo];
     var wasEditingOld = Boolean(CMS.state.isEditingExisting);
+    if (!wasEditingOld && CMS.state.docMode !== 'quotation' && CMS.license && CMS.license.canCreateBill) {
+      var gate = CMS.license.canCreateBill(CMS.state.docMode);
+      if (!gate.allowed) {
+        CMS.showToast('Free limit reached (50/50 Cash Memos & GST Invoices). Upgrade to Pro for unlimited billing.', 'error');
+        if (CMS.license.openLicenseModal) CMS.license.openLicenseModal(true);
+        return false;
+      }
+    }
     CMS.state.memos[memoNo] = snap;
     CMS.state.activeSavedKey = memoNo;
     CMS.state.pendingSync = true;
     hasUnsaved = false;
     clearRecoveryDraft();
     CMS.saveMemos();
+    if (!wasEditingOld && CMS.state.docMode !== 'quotation' && CMS.license && CMS.license.recordBillCreated) {
+      CMS.license.recordBillCreated(CMS.state.docMode, memoNo);
+    }
     if (!wasEditingOld) {
       advanceSeriesAfterSave(CMS.state.docMode, memoNo);
     }

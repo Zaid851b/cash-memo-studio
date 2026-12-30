@@ -501,7 +501,8 @@
         var licSkip = {
           setupDone: true, licenseActivated: true, activatedCode: true, buyerDeviceId: true,
           licenseType: true, licenseStatus: true, licenseVerifiedAt: true, licenseId: true,
-          licenseCodeMasked: true, trialStartedAt: true, maxSeenClockMs: true
+          licenseCodeMasked: true, trialStartedAt: true, maxSeenClockMs: true,
+          freeUsageCount: true, freeUsageKeys: true, playEntitlement: true
         };
         var merged = preferRemote
           ? mergeNonEmptyFields(lp, safeRemoteProfile, licSkip)
@@ -553,15 +554,23 @@
           merged.buyerDeviceId = (isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || '');
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(safeRemoteProfile.maxSeenClockMs || 0));
-        // Anti-trial-reset: always keep the EARLIEST valid trialStartedAt between local & cloud
-        var ltStart = parseTs(lp.trialStartedAt);
-        var rtStart = parseTs(safeRemoteProfile.trialStartedAt);
-        if (ltStart && rtStart) {
-          merged.trialStartedAt = ltStart <= rtStart ? lp.trialStartedAt : safeRemoteProfile.trialStartedAt;
-        } else if (rtStart) {
-          merged.trialStartedAt = safeRemoteProfile.trialStartedAt;
-        } else if (ltStart) {
-          merged.trialStartedAt = lp.trialStartedAt;
+        // Monotonic free usage counter & deduplicated keys (never reset on reinstall/logout)
+        var mergedUsageKeys = [];
+        var seenUsage = {};
+        (Array.isArray(lp.freeUsageKeys) ? lp.freeUsageKeys : []).concat(Array.isArray(safeRemoteProfile.freeUsageKeys) ? safeRemoteProfile.freeUsageKeys : []).forEach(function (uk) {
+          var s = String(uk || '').trim();
+          if (s && !seenUsage[s]) { seenUsage[s] = true; mergedUsageKeys.push(s); }
+        });
+        merged.freeUsageKeys = mergedUsageKeys.slice(-200);
+        merged.freeUsageCount = Math.max(0, Number(lp.freeUsageCount || 0) || 0, Number(safeRemoteProfile.freeUsageCount || 0) || 0, merged.freeUsageKeys.length);
+        // Merge Play Billing entitlement by latest verification timestamp
+        var localPlay = (lp.playEntitlement && typeof lp.playEntitlement === 'object') ? lp.playEntitlement : null;
+        var remotePlay = (safeRemoteProfile.playEntitlement && typeof safeRemoteProfile.playEntitlement === 'object') ? safeRemoteProfile.playEntitlement : null;
+        if (localPlay && remotePlay) {
+          merged.playEntitlement = (parseTs(remotePlay.lastVerifiedAt) >= parseTs(localPlay.lastVerifiedAt)) ? Object.assign({}, remotePlay) : Object.assign({}, localPlay);
+        } else {
+          merged.playEntitlement = Object.assign({}, remotePlay || localPlay || {});
+          if (!remotePlay && !localPlay) merged.playEntitlement = null;
         }
         if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;
         if (CMS.normalizeDocNumbering) {

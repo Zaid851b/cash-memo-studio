@@ -13,5 +13,10 @@
 window.CMS_CONFIG = Object.assign({
   PIN_BACKEND_URL: 'https://cms-pin-lock.zdbastawala.workers.dev',
   LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev',
-  GOOGLE_CLIENT_ID: '' // Optional override for isolated staging; empty uses production default
+  GOOGLE_CLIENT_ID: '', // Optional override for isolated staging; empty uses production default
+  PLAY_PRODUCTS: {
+    monthly: '',
+    yearly: '',
+    lifetime: ''
+  }
 }, window.CMS_CONFIG || {});
