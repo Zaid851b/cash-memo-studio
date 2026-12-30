@@ -18,5 +18,9 @@ window.CMS_CONFIG = Object.assign({
     monthly: '',
     yearly: '',
     lifetime: ''
+  },
+  PLAY_BASE_PLANS: {
+    monthly: '',
+    yearly: ''
   }
 }, window.CMS_CONFIG || {});

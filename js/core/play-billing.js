@@ -18,6 +18,12 @@
     return id || '';
   }
 
+  function getBasePlanId(planType) {
+    var map = (window.CMS_CONFIG && window.CMS_CONFIG.PLAY_BASE_PLANS) || {};
+    var id = String(map[planType] || '').trim();
+    return id || '';
+  }
+
   function isPlayBillingSupported() {
     return typeof window.getDigitalGoodsService === 'function' && typeof window.PaymentRequest === 'function';
   }
@@ -57,16 +63,19 @@
     });
   }
 
-  function verifyPurchaseWithBackend(buyerId, productId, purchaseToken) {
-    return postJson('/api/v1/play/verify', {
+  function verifyPurchaseWithBackend(buyerId, productId, purchaseToken, basePlanId) {
+    var payload = {
       buyerId: buyerId,
       productId: productId,
       purchaseToken: purchaseToken
-    });
+    };
+    if (basePlanId) payload.basePlanId = basePlanId;
+    return postJson('/api/v1/play/verify', payload);
   }
 
   function purchasePlan(planType, buyerId) {
     var productId = getProductId(planType);
+    var basePlanId = getBasePlanId(planType);
     if (!productId) {
       return Promise.resolve({
         ok: false,
@@ -90,8 +99,10 @@
       if (!details || !details.length) {
         throw { reason: 'product_not_found', message: 'Product "' + productId + '" was not found in Google Play.' };
       }
+      var methodData = { sku: productId };
+      if (basePlanId) methodData.basePlanId = basePlanId;
       var req = new window.PaymentRequest(
-        [{ supportedMethods: PLAY_METHOD, data: { sku: productId } }],
+        [{ supportedMethods: PLAY_METHOD, data: methodData }],
         { total: { label: details[0].title || 'Cash Memo Studio Pro', amount: details[0].price || { currency: 'INR', value: '0' } } }
       );
       return req.show();
@@ -101,7 +112,7 @@
       if (!token) {
         throw { reason: 'missing_token', message: 'Google Play did not return a purchase token.' };
       }
-      return verifyPurchaseWithBackend(buyerId, productId, token);
+      return verifyPurchaseWithBackend(buyerId, productId, token, basePlanId);
     }).then(function (verifyRes) {
       if (paymentResponseRef && typeof paymentResponseRef.complete === 'function') {
         try { paymentResponseRef.complete(verifyRes.ok ? 'success' : 'fail'); } catch (e) {}
@@ -150,6 +161,7 @@
   CMS.playBilling = {
     isSupported: isPlayBillingSupported,
     getProductId: getProductId,
+    getBasePlanId: getBasePlanId,
     verifyPurchaseWithBackend: verifyPurchaseWithBackend,
     purchasePlan: purchasePlan,
     restorePurchases: restorePurchases
