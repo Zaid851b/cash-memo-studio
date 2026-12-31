@@ -313,3 +313,121 @@ test('M5. Backend prevents duplicate binding, rejects invalid tokens, and suppor
   assert.equal(rst.json.entitled, true);
   assert.equal(rst.json.activeEntitlement.planType, 'lifetime');
 });
+
+test('M6. Grandfathered valid CMSL and legacy PRO licenses preserve Pro access without new activation', () => {
+  const { CMS } = createFrontendApp();
+  const validUuid = '11111111-1111-4111-8111-111111111111';
+
+  // Valid server-verified CMSL customer
+  CMS.state.profile = {
+    buyerDeviceId: 'CMS-OLD001',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: 'CMSL-ABCD-EFGH-1234-5678',
+    licenseId: validUuid,
+    licenseVerifiedAt: '2026-12-25T10:00:00Z',
+    freeUsageCount: 60
+  };
+  const cmslEval = CMS.license.evaluate();
+  assert.equal(cmslEval.status, 'pro');
+  assert.equal(cmslEval.entitled, true);
+  assert.equal(cmslEval.source, 'cmsl_grandfathered');
+  assert.equal(CMS.license.canCreateBill('cash_memo').allowed, true);
+
+  // Valid legacy PRO-* customer
+  CMS.state.profile = {
+    buyerDeviceId: 'CMS-LEG001',
+    licenseActivated: true,
+    licenseType: 'legacy',
+    licenseStatus: 'active',
+    activatedCode: 'PRO-ABCD-EFGH',
+    freeUsageCount: 60
+  };
+  const legEval = CMS.license.evaluate();
+  assert.equal(legEval.status, 'pro');
+  assert.equal(legEval.entitled, true);
+  assert.equal(legEval.source, 'legacy_grandfathered');
+  assert.equal(CMS.license.canCreateBill('gst').allowed, true);
+});
+
+test('M7. Manual profile.licenseActivated tampering is rejected and background CMSL reverify revokes forged/revoked codes', async () => {
+  const { CMS } = createFrontendApp();
+
+  // Bare licenseActivated=true edit in localStorage MUST NOT grant Pro
+  CMS.state.profile = { buyerDeviceId: 'CMS-TMP001', licenseActivated: true, freeUsageCount: 50 };
+  assert.equal(CMS.license.evaluate().entitled, false);
+  assert.equal(CMS.license.canCreateBill('cash_memo').allowed, false);
+
+  // Missing licenseId UUID or licenseVerifiedAt MUST NOT grant Pro
+  CMS.state.profile = {
+    buyerDeviceId: 'CMS-TMP002',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseId: 'not-a-uuid',
+    licenseVerifiedAt: ''
+  };
+  assert.equal(CMS.license.evaluate().entitled, false);
+
+  // Revoked status MUST block Pro
+  CMS.state.profile = {
+    buyerDeviceId: 'CMS-TMP003',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'revoked',
+    activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseId: '11111111-1111-4111-8111-111111111111',
+    licenseVerifiedAt: '2026-12-25T10:00:00Z'
+  };
+  assert.equal(CMS.license.evaluate().status, 'revoked');
+  assert.equal(CMS.license.evaluate().entitled, false);
+
+  // Background reverify preserves offline, revokes on server 'not_found'
+  const storage = new Map();
+  const localStorage = {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k),
+    key: i => Array.from(storage.keys())[i] || null,
+    get length() { return storage.size; }
+  };
+  let mode = 'offline';
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: true },
+    TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    fetch: async () => {
+      if (mode === 'offline') throw new Error('offline');
+      return { ok: false, status: 404, json: async () => ({ valid: false, reason: 'not_found' }) };
+    },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.state.profile = {
+    buyerDeviceId: 'CMS-FRG001',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: 'CMSL-FAKE-0000-0000-0000',
+    licenseId: '11111111-1111-4111-8111-111111111111',
+    licenseVerifiedAt: '2026-12-25T10:00:00Z'
+  };
+  const offRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
+  assert.equal(offRes.reason, 'network_unavailable');
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+
+  mode = 'not_found';
+  const nfRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
+  assert.equal(nfRes.reason, 'not_found');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+});
