@@ -297,7 +297,7 @@ jobs:
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
               .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", dbId) +
               `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
-            if (!wOut.includes('database_name = "cms-licensing-db-staging"') || wOut.includes('cms-licensing-db"')) {
+            if (!wOut.includes("database_name = \"cms-licensing-db-staging\"") || wOut.includes("cms-licensing-db\"")) {
               throw new Error("Refusing non-staging D1 database configuration.");
             }
             fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
