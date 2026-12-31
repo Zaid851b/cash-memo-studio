@@ -518,3 +518,100 @@ test('M8. Temporary network outage preserves verified proof, while server revoca
   assert.equal(ctx.CMS.license.evaluate().entitled, false);
   assert.equal(ctx.CMS.state.profile.entitlementProof, '');
 });
+
+test('M9. Client rejects missing, malformed, inconsistent expiry claims, and licenseId mismatch', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signPayload = async (pl) => {
+    const msg = `CMSP1.${b64u(JSON.stringify(pl))}`;
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(msg));
+    return `${msg}.${b64u(sig)}`;
+  };
+
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  const buyerId = 'CMS-CLM001';
+  const lid = '33333333-3333-4333-8333-333333333333';
+  ctx.CMS.state.profile = { buyerDeviceId: buyerId, licenseId: lid };
+
+  // Missing exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now() }), buyerId), false);
+  // Negative exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: -1 }), buyerId), false);
+  // exp = 0 on non-lifetime (monthly) -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'monthly', iat: Date.now(), exp: 0 }), buyerId), false);
+  // lifetime with non-zero exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: Date.now() + 99999 }), buyerId), false);
+  // licenseId mismatch -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid: '44444444-4444-4444-8444-444444444444', src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), false);
+  // Invalid src -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'forged_src', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), false);
+  // Valid lifetime exp=0 -> accepted
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), true);
+});
+
+test('M10. Proof replay across Buyer IDs is rejected and ECDSA key rotation via kid works', async () => {
+  const kp1 = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const kp2 = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pub1 = await crypto.subtle.exportKey('jwk', kp1.publicKey);
+  const pub2 = await crypto.subtle.exportKey('jwk', kp2.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signWith = async (key, pl) => {
+    const msg = `CMSP1.${b64u(JSON.stringify(pl))}`;
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(msg));
+    return `${msg}.${b64u(sig)}`;
+  };
+
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWKS: { ep1: pub1, ep2: pub2 }, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = { ep1: pub1, ep2: pub2 };
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  const lid = '55555555-5555-4555-8555-555555555555';
+  const proofEp1 = await signWith(kp1.privateKey, { v: 1, kid: 'ep1', sub: 'CMS-DEV001', lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 });
+  const proofEp2 = await signWith(kp2.privateKey, { v: 1, kid: 'ep2', sub: 'CMS-DEV001', lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 });
+
+  // Cross-device replay on CMS-DEV002 -> rejected
+  ctx.CMS.state.profile = { buyerDeviceId: 'CMS-DEV002', licenseId: lid };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV002'), false);
+
+  // Key rotation: both ep1 and ep2 accepted for CMS-DEV001 while both are in JWKS
+  ctx.CMS.state.profile = { buyerDeviceId: 'CMS-DEV001', licenseId: lid };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV001'), true);
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp2, 'CMS-DEV001'), true);
+
+  // Retiring ep1 from JWKS rejects ep1 while keeping ep2 valid
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = { ep2: pub2 };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV001'), false);
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp2, 'CMS-DEV001'), true);
+});

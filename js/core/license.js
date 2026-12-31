@@ -27,9 +27,16 @@
     return out;
   }
 
-  function getEntitlementPublicJwk() {
+  function getEntitlementPublicJwk(kid) {
+    var jwks = window.CMS_CONFIG && window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS;
+    if (jwks && typeof jwks === 'object' && kid && jwks[kid]) {
+      var k = jwks[kid];
+      return (k && typeof k === 'object' && k.kty === 'EC' && k.crv === 'P-256' && k.x && k.y) ? k : null;
+    }
     var jwk = window.CMS_CONFIG && window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK;
-    return (jwk && typeof jwk === 'object' && jwk.kty === 'EC' && jwk.crv === 'P-256' && jwk.x && jwk.y) ? jwk : null;
+    if (!jwk || typeof jwk !== 'object' || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.x || !jwk.y) return null;
+    if (kid && jwk.kid && jwk.kid !== kid) return null;
+    return jwk;
   }
 
   function clearVerifiedProof() {
@@ -38,10 +45,11 @@
 
   function verifySignedProof(proofStr, buyerId) {
     var proof = String(proofStr || '').trim();
-    var expectedBid = normalizeBuyerId(buyerId || ((CMS.state && CMS.state.profile && CMS.state.profile.buyerDeviceId) || ''));
-    var jwk = getEntitlementPublicJwk();
+    var profile = (CMS.state && CMS.state.profile) || {};
+    var expectedBid = normalizeBuyerId(buyerId || profile.buyerDeviceId || '');
+    var expectedLid = String(profile.licenseId || '').trim().toLowerCase();
     var subtle = window.crypto && window.crypto.subtle;
-    if (!proof || !expectedBid || !jwk || !subtle || typeof subtle.importKey !== 'function') {
+    if (!proof || !expectedBid || !subtle || typeof subtle.importKey !== 'function') {
       clearVerifiedProof();
       return Promise.resolve(false);
     }
@@ -58,12 +66,35 @@
       clearVerifiedProof();
       return Promise.resolve(false);
     }
-    if (!payload || payload.v !== 1 || normalizeBuyerId(payload.sub) !== expectedBid || !UUID_RE.test(String(payload.lid || '').toLowerCase())) {
+    var lid = String((payload && payload.lid) || '').toLowerCase();
+    var src = String((payload && payload.src) || '');
+    var plan = String((payload && payload.plan) || '');
+    var kid = String((payload && payload.kid) || '');
+    var validSrc = src === 'cmsl' || src === 'legacy_migrated' || src === 'play';
+    var validPlan = plan === 'lifetime' || plan === 'monthly' || plan === 'yearly';
+    if (
+      !payload || payload.v !== 1 ||
+      normalizeBuyerId(payload.sub) !== expectedBid ||
+      !UUID_RE.test(lid) ||
+      (expectedLid && lid !== expectedLid) ||
+      !validSrc || !validPlan ||
+      typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || payload.iat <= 0 ||
+      typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp < 0
+    ) {
       clearVerifiedProof();
       return Promise.resolve(false);
     }
-    var exp = Number(payload.exp || 0);
-    if (exp > 0 && exp <= Date.now()) {
+    // exp === 0 is accepted ONLY for explicitly authorized lifetime plans
+    if (plan === 'lifetime' && payload.exp !== 0) {
+      clearVerifiedProof();
+      return Promise.resolve(false);
+    }
+    if (plan !== 'lifetime' && (payload.exp === 0 || payload.exp <= Date.now())) {
+      clearVerifiedProof();
+      return Promise.resolve(false);
+    }
+    var jwk = getEntitlementPublicJwk(kid);
+    if (!jwk) {
       clearVerifiedProof();
       return Promise.resolve(false);
     }
@@ -85,10 +116,10 @@
       _verifiedProof = {
         proof: proof,
         sub: expectedBid,
-        lid: String(payload.lid).toLowerCase(),
-        src: String(payload.src || 'cmsl'),
-        plan: String(payload.plan || 'lifetime'),
-        exp: exp,
+        lid: lid,
+        src: src,
+        plan: plan,
+        exp: payload.exp,
         valid: true
       };
       refreshUI();
@@ -320,6 +351,11 @@
         lbl.textContent = formatPlanName(info.planType) + ' Active';
       } else if (info.status === 'revoked') {
         lbl.textContent = 'Purchase Revoked';
+      } else if (info.legacyMigrationPending) {
+        setBadge.className = 'badge badge-warning';
+        setBadge.textContent = 'Migration Needed';
+        setText.textContent = 'Legacy PRO code requires one-time server migration — contact support with Account ID ' + getOrCreateBuyerId() + '.';
+        if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'View Plans'; }
       } else if (info.limitReached) {
         lbl.textContent = 'Free ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' • Upgrade';
       } else {
@@ -346,6 +382,11 @@
         setBadge.textContent = 'Expired';
         setText.textContent = 'Subscription expired. Free quota: ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' bills used.';
         if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'Renew Pro'; }
+      } else if (info.legacyMigrationPending) {
+        setBadge.className = 'badge badge-warning';
+        setBadge.textContent = 'Migration Needed';
+        setText.textContent = 'Legacy PRO code requires one-time server migration — contact support with Account ID ' + getOrCreateBuyerId() + '.';
+        if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'View Plans'; }
       } else if (info.limitReached) {
         setBadge.className = 'badge badge-unpaid';
         setBadge.textContent = info.freeUsed + '/' + FREE_BILL_LIMIT + ' Limit';

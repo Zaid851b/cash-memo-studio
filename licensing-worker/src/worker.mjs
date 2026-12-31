@@ -68,7 +68,8 @@ async function signEntitlementProof(env, { sub, lid, src, plan = 'lifetime', exp
     false,
     ['sign']
   );
-  const payload = { v: 1, sub, lid, src, plan, iat: Date.now(), exp: Number(exp || 0) };
+  const kid = String((env && env.ENTITLEMENT_KEY_ID) || jwk.kid || 'ep1').trim();
+  const payload = { v: 1, kid, sub, lid, src, plan, iat: Date.now(), exp: Number(exp || 0) };
   const bodyB64 = toB64Url(JSON.stringify(payload));
   const msg = `CMSP1.${bodyB64}`;
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(msg));
