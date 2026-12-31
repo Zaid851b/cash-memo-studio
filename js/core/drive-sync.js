@@ -501,7 +501,7 @@
         var licSkip = {
           setupDone: true, licenseActivated: true, activatedCode: true, buyerDeviceId: true,
           licenseType: true, licenseStatus: true, licenseVerifiedAt: true, licenseId: true,
-          licenseCodeMasked: true, trialStartedAt: true, maxSeenClockMs: true,
+          licenseCodeMasked: true, entitlementProof: true, trialStartedAt: true, maxSeenClockMs: true,
           freeUsageCount: true, freeUsageKeys: true, playEntitlement: true
         };
         var merged = preferRemote
@@ -529,6 +529,7 @@
           merged.licenseType = safeRemoteProfile.licenseType || lp.licenseType || 'server';
           merged.licenseId = safeRemoteProfile.licenseId || lp.licenseId || '';
           merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || lp.licenseCodeMasked || '';
+          merged.entitlementProof = '';
           merged.buyerDeviceId = remoteBid || localBid || '';
         } else if (safeRemoteProfile.licenseActivated && !lp.licenseActivated) {
           // Reinstall / second device: adopt remote Buyer ID + license atomically so buyer-bound codes keep working
@@ -539,6 +540,7 @@
           merged.licenseVerifiedAt = safeRemoteProfile.licenseVerifiedAt || '';
           merged.licenseId = safeRemoteProfile.licenseId || '';
           merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || '';
+          merged.entitlementProof = safeRemoteProfile.entitlementProof || '';
           merged.buyerDeviceId = remoteBid || localBid || '';
         } else if (lp.licenseActivated) {
           // Preserve active local license identity atomically (old backups lacking buyerDeviceId cannot clobber it)
@@ -549,6 +551,7 @@
           merged.licenseVerifiedAt = lp.licenseVerifiedAt || '';
           merged.licenseId = lp.licenseId || '';
           merged.licenseCodeMasked = lp.licenseCodeMasked || '';
+          merged.entitlementProof = lp.entitlementProof || safeRemoteProfile.entitlementProof || '';
           merged.buyerDeviceId = localBid || remoteBid || '';
         } else {
           merged.buyerDeviceId = (isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || '');

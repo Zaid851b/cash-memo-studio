@@ -219,6 +219,7 @@
     licenseVerifiedAt: '',
     licenseId: '',
     licenseCodeMasked: '',
+    entitlementProof: '',
     updatedAt: ''
   };
 
@@ -657,7 +658,8 @@
       licenseStatus: fp.licenseStatus || '',
       licenseVerifiedAt: fp.licenseVerifiedAt || '',
       licenseId: fp.licenseId || '',
-      licenseCodeMasked: fp.licenseCodeMasked || ''
+      licenseCodeMasked: fp.licenseCodeMasked || '',
+      entitlementProof: fp.entitlementProof || ''
     };
     safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
     return lic;
@@ -684,7 +686,8 @@
       licenseStatus: prof.licenseStatus || '',
       licenseVerifiedAt: prof.licenseVerifiedAt || '',
       licenseId: prof.licenseId || '',
-      licenseCodeMasked: prof.licenseCodeMasked || ''
+      licenseCodeMasked: prof.licenseCodeMasked || '',
+      entitlementProof: prof.entitlementProof || ''
     };
     safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
   }
@@ -697,6 +700,7 @@
       prof.licenseType = lic.licenseType || 'server';
       prof.licenseId = lic.licenseId || prof.licenseId || '';
       prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
+      prof.entitlementProof = '';
       prof.activatedCode = '';
     } else if (lic.licenseActivated) {
       prof.licenseActivated = true;
@@ -706,6 +710,7 @@
       prof.licenseVerifiedAt = lic.licenseVerifiedAt || prof.licenseVerifiedAt || '';
       prof.licenseId = lic.licenseId || prof.licenseId || '';
       prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
+      prof.entitlementProof = lic.entitlementProof || prof.entitlementProof || '';
     }
     if (lic.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(lic.buyerDeviceId)) prof.buyerDeviceId = lic.buyerDeviceId;
     var mergedKeys = [];
