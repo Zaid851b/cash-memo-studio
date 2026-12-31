@@ -22,5 +22,7 @@ window.CMS_CONFIG = Object.assign({
   PLAY_BASE_PLANS: {
     monthly: '',
     yearly: ''
-  }
+  },
+  ENTITLEMENT_PUBLIC_JWK: null,
+  ENTITLEMENT_PUBLIC_JWKS: null
 }, window.CMS_CONFIG || {});

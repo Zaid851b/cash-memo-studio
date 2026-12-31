@@ -313,3 +313,381 @@ test('M5. Backend prevents duplicate binding, rejects invalid tokens, and suppor
   assert.equal(rst.json.entitled, true);
   assert.equal(rst.json.activeEntitlement.planType, 'lifetime');
 });
+
+test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that preserves offline Pro access', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+
+  // Use Worker /api/v1/licenses/verify with a real D1-like mock + ECDSA signing key
+  const buyerId = 'CMS-LEG101';
+  const licId = '11111111-1111-4111-8111-111111111111';
+  const keyId = 'k1';
+  const secret = 'b'.repeat(48);
+  const nonce = 'ABCDEFGH';
+  const macBuf = await crypto.subtle.sign(
+    'HMAC',
+    await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+    new TextEncoder().encode(`CMSL|${keyId}|${licId}|${buyerId}|${nonce}`)
+  );
+  const macHex = Array.from(new Uint8Array(macBuf), b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const cmslCode = `CMSL-${nonce.slice(0, 4)}-${nonce.slice(4, 8)}-${macHex.slice(0, 4)}-${macHex.slice(4, 8)}`;
+  const codeHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cmslCode))), b => b.toString(16).padStart(2, '0')).join('');
+
+  const mockDb = {
+    rateLimits: new Map(),
+    prepare(sql) {
+      return {
+        _args: [],
+        bind(...a) { this._args = a; return this; },
+        async first() {
+          if (sql.includes('rate_limits')) return { bucket_key: this._args[0], window_start: this._args[1], count: 1 };
+          if (sql.includes('FROM licenses WHERE code_hash')) {
+            if (this._args[0] === codeHash) {
+              return { id: licId, code_hash: codeHash, code_masked: `CMSL-****-${cmslCode.slice(-4)}`, key_id: keyId, buyer_id: buyerId, issued_buyer_id: buyerId, status: 'active' };
+            }
+          }
+          return null;
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  const env = {
+    DB: mockDb,
+    ADMIN_API_TOKEN: 'a'.repeat(48),
+    LICENSE_SECRET_CURRENT: secret,
+    LICENSE_KEY_ID: keyId,
+    IP_HASH_SALT: 'salt_value_123456',
+    PUBLIC_ALLOWED_ORIGINS: 'https://zaid851b.github.io',
+    ENTITLEMENT_SIGNING_PRIVATE_JWK: JSON.stringify(privJwk)
+  };
+  const verifyRes = await callWorker(env, '/api/v1/licenses/verify', { licenseCode: cmslCode, buyerId });
+  assert.equal(verifyRes.status, 200);
+  assert.equal(verifyRes.json.valid, true);
+  assert.ok(verifyRes.json.entitlementProof.startsWith('CMSP1.'));
+
+  // Load offline client with pinned public JWK
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    fetch: async () => { throw new Error('offline'); },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  ctx.CMS.state.profile = {
+    buyerDeviceId: buyerId,
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: cmslCode,
+    licenseId: licId,
+    entitlementProof: verifyRes.json.entitlementProof,
+    freeUsageCount: 60
+  };
+  const ok = await ctx.CMS.license.verifySignedProof(verifyRes.json.entitlementProof, buyerId);
+  assert.equal(ok, true);
+  assert.equal(ctx.CMS.license.evaluate().status, 'pro');
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+  assert.equal(ctx.CMS.license.canCreateBill('cash_memo').allowed, true);
+});
+
+test('M7. Forged localStorage CMSL and legacy PRO data cannot grant Pro offline', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  // 1. Forged CMSL profile fields (UUID + code + timestamp, no cryptographic proof) -> DENIED offline
+  ctx.CMS.state.profile = {
+    buyerDeviceId: 'CMS-FRG111',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseId: '11111111-1111-4111-8111-111111111111',
+    licenseVerifiedAt: new Date().toISOString(),
+    freeUsageCount: 50
+  };
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  assert.equal(ctx.CMS.license.canCreateBill('cash_memo').allowed, false);
+
+  // 2. Forged ECDSA proof -> DENIED
+  const forgedProof = 'CMSP1.' + btoa(JSON.stringify({ v: 1, sub: 'CMS-FRG111', lid: '11111111-1111-4111-8111-111111111111', exp: 0 })).replace(/=+$/, '') + '.ZmFrZXNpZw';
+  ctx.CMS.state.profile.entitlementProof = forgedProof;
+  assert.equal(await ctx.CMS.license.verifySignedProof(forgedProof, 'CMS-FRG111'), false);
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+
+  // 3. Unmigrated legacy PRO-* in localStorage -> DENIED offline, marked legacyMigrationPending
+  ctx.CMS.state.profile = {
+    buyerDeviceId: 'CMS-LEG999',
+    licenseActivated: true,
+    licenseType: 'legacy',
+    licenseStatus: 'active',
+    activatedCode: 'PRO-ABCD-EFGH',
+    freeUsageCount: 50
+  };
+  const legEval = ctx.CMS.license.evaluate();
+  assert.equal(legEval.entitled, false);
+  assert.equal(legEval.legacyMigrationPending, true);
+});
+
+test('M8. Temporary network outage preserves verified proof, while server revocation clears it', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const privKey = kp.privateKey;
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const buyerId = 'CMS-OUT001';
+  const payload = { v: 1, sub: buyerId, lid: '22222222-2222-4222-8222-222222222222', src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 };
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const msg = `CMSP1.${b64u(JSON.stringify(payload))}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privKey, new TextEncoder().encode(msg));
+  const proof = `${msg}.${b64u(sig)}`;
+
+  let mode = 'offline';
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: true },
+    fetch: async () => {
+      if (mode === 'offline') throw new Error('network timeout');
+      return { ok: false, status: 403, json: async () => ({ valid: false, reason: 'revoked' }) };
+    },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  ctx.CMS.state.profile = {
+    buyerDeviceId: buyerId,
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    activatedCode: 'CMSL-AAAA-BBBB-CCCC-DDDD',
+    licenseId: '22222222-2222-4222-8222-222222222222',
+    entitlementProof: proof
+  };
+  await ctx.CMS.license.verifySignedProof(proof, buyerId);
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+
+  // Network outage preserves verified entitlement
+  const offRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
+  assert.equal(offRes.reason, 'network_unavailable');
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+
+  // Server revocation clears proof and locks Pro
+  mode = 'revoked';
+  const revRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
+  assert.equal(revRes.reason, 'revoked');
+  assert.equal(ctx.CMS.license.evaluate().status, 'revoked');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  assert.equal(ctx.CMS.state.profile.entitlementProof, '');
+});
+
+test('M9. Client rejects missing, malformed, inconsistent expiry claims, and licenseId mismatch', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signPayload = async (pl) => {
+    const msg = `CMSP1.${b64u(JSON.stringify(pl))}`;
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(msg));
+    return `${msg}.${b64u(sig)}`;
+  };
+
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  const buyerId = 'CMS-CLM001';
+  const lid = '33333333-3333-4333-8333-333333333333';
+  ctx.CMS.state.profile = { buyerDeviceId: buyerId, licenseId: lid };
+
+  // Missing exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now() }), buyerId), false);
+  // Negative exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: -1 }), buyerId), false);
+  // exp = 0 on non-lifetime (monthly) -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'monthly', iat: Date.now(), exp: 0 }), buyerId), false);
+  // lifetime with non-zero exp -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: Date.now() + 99999 }), buyerId), false);
+  // licenseId mismatch -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid: '44444444-4444-4444-8444-444444444444', src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), false);
+  // Invalid src -> rejected
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'forged_src', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), false);
+  // Valid lifetime exp=0 -> accepted
+  assert.equal(await ctx.CMS.license.verifySignedProof(await signPayload({ v: 1, kid: 'ep1', sub: buyerId, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 }), buyerId), true);
+});
+
+test('M10. Proof replay across Buyer IDs is rejected and ECDSA key rotation via kid works', async () => {
+  const kp1 = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const kp2 = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pub1 = await crypto.subtle.exportKey('jwk', kp1.publicKey);
+  const pub2 = await crypto.subtle.exportKey('jwk', kp2.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signWith = async (key, pl) => {
+    const msg = `CMSP1.${b64u(JSON.stringify(pl))}`;
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(msg));
+    return `${msg}.${b64u(sig)}`;
+  };
+
+  const storage = new Map();
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+    navigator: { onLine: false },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWKS: { ep1: pub1, ep2: pub2 }, PLAY_PRODUCTS: {} },
+    CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = { ep1: pub1, ep2: pub2 };
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+
+  const lid = '55555555-5555-4555-8555-555555555555';
+  const proofEp1 = await signWith(kp1.privateKey, { v: 1, kid: 'ep1', sub: 'CMS-DEV001', lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 });
+  const proofEp2 = await signWith(kp2.privateKey, { v: 1, kid: 'ep2', sub: 'CMS-DEV001', lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 });
+
+  // Cross-device replay on CMS-DEV002 -> rejected
+  ctx.CMS.state.profile = { buyerDeviceId: 'CMS-DEV002', licenseId: lid };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV002'), false);
+
+  // Key rotation: both ep1 and ep2 accepted for CMS-DEV001 while both are in JWKS
+  ctx.CMS.state.profile = { buyerDeviceId: 'CMS-DEV001', licenseId: lid };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV001'), true);
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp2, 'CMS-DEV001'), true);
+
+  // Retiring ep1 from JWKS rejects ep1 while keeping ep2 valid
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = { ep2: pub2 };
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV001'), false);
+  assert.equal(await ctx.CMS.license.verifySignedProof(proofEp2, 'CMS-DEV001'), true);
+});
+
+test('M11. Proof portability check: rejected on distinct device ID, portable only if full tuple cloned', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const lid = '66666666-6666-4666-8666-666666666666';
+  const victimBid = 'CMS-VIC001';
+  const payload = { v: 1, kid: 'ep1', sub: victimBid, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 };
+  const msg = `CMSP1.${b64u(JSON.stringify(payload))}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(msg));
+  const validProof = `${msg}.${b64u(sig)}`;
+
+  const makeDevice = () => {
+    const storage = new Map();
+    const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+    const sandbox = {
+      console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+      document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+      location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+      navigator: { onLine: false },
+      CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+      CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+    };
+    sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(CONFIG_JS, ctx);
+    ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+    vm.runInContext(STORE_JS, ctx);
+    vm.runInContext(PLAY_BILLING_JS, ctx);
+    vm.runInContext(LICENSE_JS, ctx);
+    return ctx.CMS;
+  };
+
+  // Case A: Copied proof + licenseId to another device with its own buyerDeviceId -> REJECTED
+  const otherDevice = makeDevice();
+  otherDevice.state.profile = {
+    buyerDeviceId: 'CMS-OTH999',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    licenseId: lid,
+    entitlementProof: validProof
+  };
+  assert.equal(await otherDevice.license.verifySignedProof(validProof, 'CMS-OTH999'), false);
+  assert.equal(otherDevice.license.evaluate().entitled, false);
+
+  // Case B: Full tuple cloned (buyerDeviceId + licenseId + entitlementProof) -> verifies as account-portable bearer proof
+  const clonedDevice = makeDevice();
+  clonedDevice.state.profile = {
+    buyerDeviceId: victimBid,
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    licenseId: lid,
+    entitlementProof: validProof
+  };
+  assert.equal(await clonedDevice.license.verifySignedProof(validProof, victimBid), true);
+  assert.equal(clonedDevice.license.evaluate().entitled, true);
+});
+
+test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, and PIN_BACKEND_URL', () => {
+  const pubJwk = { kty: 'EC', crv: 'P-256', x: '51y1syE4C7oDH5Z3JJBVDyzdEA4GpPuthqhUaugrD3o', y: 'kwJSgSx4S9TQMIyup1nwCMIppof-rSdP7OmoCifi6Xs', kid: 'ep1-staging' };
+  const overrideJs = `\nwindow.CMS_CONFIG = Object.assign(window.CMS_CONFIG || {}, ${JSON.stringify({
+    LICENSE_BACKEND_URL: 'https://cms-licensing-staging.zdbastawala.workers.dev',
+    ENTITLEMENT_PUBLIC_JWKS: { 'ep1-staging': pubJwk }
+  })});\n`;
+  const ctx = { window: {} };
+  ctx.window = ctx;
+  vm.runInNewContext(CONFIG_JS + overrideJs, ctx);
+  const cfg = ctx.window.CMS_CONFIG;
+  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && 'lifetime' in cfg.PLAY_PRODUCTS);
+  assert.ok(cfg.PLAY_BASE_PLANS && 'monthly' in cfg.PLAY_BASE_PLANS && 'yearly' in cfg.PLAY_BASE_PLANS);
+  assert.ok('PIN_BACKEND_URL' in cfg);
+  assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
+  assert.equal(cfg.ENTITLEMENT_PUBLIC_JWKS['ep1-staging'].kid, 'ep1-staging');
+});

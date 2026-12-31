@@ -43,6 +43,39 @@ async function sha256Hex(str) {
   return toHex(digest);
 }
 
+function toB64Url(input) {
+  const bytes = typeof input === 'string' ? encoder.encode(input) : new Uint8Array(input);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function signEntitlementProof(env, { sub, lid, src, plan = 'lifetime', exp = 0 }) {
+  if (!env || !env.ENTITLEMENT_SIGNING_PRIVATE_JWK) return '';
+  let jwk;
+  try {
+    jwk = typeof env.ENTITLEMENT_SIGNING_PRIVATE_JWK === 'string'
+      ? JSON.parse(env.ENTITLEMENT_SIGNING_PRIVATE_JWK)
+      : env.ENTITLEMENT_SIGNING_PRIVATE_JWK;
+  } catch {
+    return '';
+  }
+  if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d) return '';
+  const key = await crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  );
+  const kid = String((env && env.ENTITLEMENT_KEY_ID) || jwk.kid || 'ep1').trim();
+  const payload = { v: 1, kid, sub, lid, src, plan, iat: Date.now(), exp: Number(exp || 0) };
+  const bodyB64 = toB64Url(JSON.stringify(payload));
+  const msg = `CMSP1.${bodyB64}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(msg));
+  return `${msg}.${toB64Url(sig)}`;
+}
+
 async function hmacSha256Hex(secret, message) {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -631,14 +664,23 @@ export default {
         }
 
         await buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_ok', actor: 'public', newBuyerId: buyerId, ipHash }).run();
-        return jsonResponse({
+        const entitlementProof = await signEntitlementProof(env, {
+          sub: row.buyer_id,
+          lid: row.id,
+          src: row.is_legacy_migration ? 'legacy_migrated' : 'cmsl',
+          plan: 'lifetime',
+          exp: 0
+        });
+        const resp = {
           valid: true,
           licenseId: row.id,
           codeMasked: row.code_masked,
           buyerId: row.buyer_id,
           status: row.status,
           keyId: row.key_id
-        }, 200, headers);
+        };
+        if (entitlementProof) resp.entitlementProof = entitlementProof;
+        return jsonResponse(resp, 200, headers);
       }
 
       if (path === '/api/v1/licenses/restore') {
