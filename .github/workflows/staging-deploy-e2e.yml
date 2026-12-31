@@ -39,6 +39,7 @@ jobs:
           HAS_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN != '' }}
           HAS_LIC_SECRET: ${{ secrets.LICENSE_SECRET_CURRENT != '' }}
           HAS_IP_SALT: ${{ secrets.IP_HASH_SALT != '' }}
+          HAS_ENTITLEMENT_PRIV: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK != '' }}
           HAS_OWNER_EMAIL: ${{ (inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST) != '' }}
         run: |
           set +x
@@ -49,12 +50,37 @@ jobs:
           [ "$HAS_ADMIN_TOKEN" = "true" ] || missing+=("ADMIN_API_TOKEN")
           [ "$HAS_LIC_SECRET" = "true" ] || missing+=("LICENSE_SECRET_CURRENT")
           [ "$HAS_IP_SALT" = "true" ] || missing+=("IP_HASH_SALT")
+          [ "$HAS_ENTITLEMENT_PRIV" = "true" ] || missing+=("ENTITLEMENT_SIGNING_PRIVATE_JWK")
           [ "$HAS_OWNER_EMAIL" = "true" ] || missing+=("STAGING_OWNER_EMAIL_ALLOWLIST (or workflow_dispatch owner_email)")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required staging secret(s)/input(s): ${missing[*]}"
             exit 1
           fi
           echo "Base staging secrets and owner email are present."
+
+      - name: Validate ENTITLEMENT_SIGNING_PRIVATE_JWK format & kid (no secret printed)
+        shell: bash
+        env:
+          ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK }}
+        run: |
+          set +x
+          set -euo pipefail
+          node -e '
+            let jwk;
+            try { jwk = JSON.parse(process.env.ENTITLEMENT_SIGNING_PRIVATE_JWK || ""); } catch {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK is not valid JSON.");
+              process.exit(1);
+            }
+            if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" || typeof jwk.d !== "string" || !jwk.d || !jwk.x || !jwk.y) {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK must be a valid ECDSA P-256 private JWK.");
+              process.exit(1);
+            }
+            if (jwk.kid && jwk.kid !== "ep1-staging") {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK kid mismatch (expected ep1-staging).");
+              process.exit(1);
+            }
+            console.log("Validated staging ECDSA P-256 private JWK (kid=ep1-staging).");
+          '
 
       - name: Install Wrangler CLI
         shell: bash
@@ -235,6 +261,9 @@ jobs:
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
               .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", dbId) +
               `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
+            if (!wOut.includes('database_name = "cms-licensing-db-staging"') || wOut.includes('cms-licensing-db"')) {
+              throw new Error("Refusing non-staging D1 database configuration.");
+            }
             fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
 
             if (domain && aud) {
@@ -271,6 +300,7 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           LICENSE_SECRET_CURRENT: ${{ secrets.LICENSE_SECRET_CURRENT }}
           IP_HASH_SALT: ${{ secrets.IP_HASH_SALT }}
+          ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set +x
@@ -287,6 +317,7 @@ jobs:
           printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
           printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
           printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
+          printf '%s' "$ENTITLEMENT_SIGNING_PRIVATE_JWK" | wrangler secret put ENTITLEMENT_SIGNING_PRIVATE_JWK --config "$CFG" >/dev/null
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
 
       - name: Deploy cms-licensing-admin-staging Worker and secret

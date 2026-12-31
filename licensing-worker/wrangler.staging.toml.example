@@ -9,6 +9,7 @@ compatibility_date = "2026-12-01"
 [vars]
 LICENSE_KEY_ID = "k1-staging"
 LICENSE_PREV_KEY_ID = ""
+ENTITLEMENT_KEY_ID = "ep1-staging"
 MAX_SELF_SERVICE_MIGRATIONS = "5"
 ADMIN_ALLOWED_ORIGINS = ""
 PUBLIC_ALLOWED_ORIGINS = "https://cash-memo-studio-staging.pages.dev,https://zaid851b.github.io"
