@@ -15,13 +15,13 @@ window.CMS_CONFIG = Object.assign({
   LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev',
   GOOGLE_CLIENT_ID: '', // Optional override for isolated staging; empty uses production default
   PLAY_PRODUCTS: {
-    monthly: '',
-    yearly: '',
-    lifetime: ''
+    monthly: 'cms_pro_monthly',
+    yearly: 'cms_pro_yearly',
+    lifetime: 'cms_pro_lifetime'
   },
   PLAY_BASE_PLANS: {
-    monthly: '',
-    yearly: ''
+    monthly: 'monthly-base',
+    yearly: 'yearly-base'
   },
   ENTITLEMENT_PUBLIC_JWK: null,
   ENTITLEMENT_PUBLIC_JWKS: null
