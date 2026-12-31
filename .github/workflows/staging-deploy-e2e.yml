@@ -300,6 +300,13 @@ jobs:
             if (!wOut.includes("database_name = \"cms-licensing-db-staging\"") || wOut.includes("cms-licensing-db\"")) {
               throw new Error("Refusing non-staging D1 database configuration.");
             }
+            if (
+              !wOut.includes('PLAY_PACKAGE_NAME = "io.github.zaid851b.cashmemostudio"') ||
+              !wOut.includes('PLAY_PRODUCT_IDS_JSON = \'{"monthly":"cms_pro_monthly","yearly":"cms_pro_yearly","lifetime":"cms_pro_lifetime"}\'') ||
+              !wOut.includes('PLAY_BASE_PLANS_JSON = \'{"monthly":"monthly-base","yearly":"yearly-base"}\'')
+            ) {
+              throw new Error("Missing expected staging Play Billing vars in generated Wrangler config.");
+            }
             fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
 
             if (domain && aud) {
@@ -337,6 +344,7 @@ jobs:
           LICENSE_SECRET_CURRENT: ${{ secrets.LICENSE_SECRET_CURRENT }}
           IP_HASH_SALT: ${{ secrets.IP_HASH_SALT }}
           ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set +x
@@ -354,6 +362,12 @@ jobs:
           printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
           printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
           printf '%s' "$ENTITLEMENT_SIGNING_PRIVATE_JWK" | wrangler secret put ENTITLEMENT_SIGNING_PRIVATE_JWK --config "$CFG" >/dev/null
+          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON --config "$CFG" >/dev/null
+            echo "Pushed GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to cms-licensing-staging."
+          else
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set in staging environment; live Play verify will remain unconfigured."
+          fi
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
 
       - name: Deploy cms-licensing-admin-staging Worker and secret
