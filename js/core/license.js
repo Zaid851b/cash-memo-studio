@@ -7,7 +7,34 @@
   var $ = CMS.$;
   var FREE_BILL_LIMIT = 50;
   var ENTITLED_STATUSES = { active: true, grace: true, cancelled: true };
+  var LEGACY_CODE_RE = /^PRO-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+  var SERVER_CODE_RE = /^CMSL-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
   var _lastReverifyAtMs = 0;
+
+  function normalizeCode(code) {
+    return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+  }
+
+  function hasValidGrandfatheredCmsl(p) {
+    if (!p || p.licenseActivated !== true || p.licenseType !== 'server' || p.licenseStatus !== 'active') return false;
+    var code = normalizeCode(p.activatedCode);
+    var bid = normalizeBuyerId(p.buyerDeviceId);
+    var lid = String(p.licenseId || '').trim().toLowerCase();
+    var verAt = String(p.licenseVerifiedAt || '').trim();
+    return Boolean(
+      SERVER_CODE_RE.test(code) &&
+      BUYER_ID_RE.test(bid) &&
+      UUID_RE.test(lid) &&
+      verAt && !isNaN(Date.parse(verAt))
+    );
+  }
+
+  function hasValidGrandfatheredLegacy(p) {
+    if (!p || p.licenseActivated !== true || p.licenseType !== 'legacy' || p.licenseStatus === 'revoked') return false;
+    return LEGACY_CODE_RE.test(normalizeCode(p.activatedCode));
+  }
 
   function normalizeBuyerId(code) {
     return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -59,12 +86,12 @@
     }
     var effectiveNow = Math.max(nowMs, Number(p.maxSeenClockMs || 0));
 
-    if (ent && ent.status === 'revoked') {
+    if (p.licenseStatus === 'revoked' || (ent && ent.status === 'revoked')) {
       return {
         status: 'revoked',
         entitled: false,
-        planType: ent.planType || '',
-        expiresAtMs: Number(ent.expiresAtMs || 0),
+        planType: (ent && ent.planType) || '',
+        expiresAtMs: Number((ent && ent.expiresAtMs) || 0),
         freeUsed: usage.used,
         freeLimit: FREE_BILL_LIMIT,
         freeRemaining: usage.remaining,
@@ -79,6 +106,7 @@
         return {
           status: 'pro',
           entitled: true,
+          source: 'play',
           planType: ent.planType || 'monthly',
           playStatus: ent.status,
           autoRenewing: Boolean(ent.autoRenewing),
@@ -98,6 +126,34 @@
         freeLimit: FREE_BILL_LIMIT,
         freeRemaining: usage.remaining,
         limitReached: usage.limitReached
+      };
+    }
+
+    if (hasValidGrandfatheredCmsl(p)) {
+      return {
+        status: 'pro',
+        entitled: true,
+        source: 'cmsl_grandfathered',
+        planType: 'lifetime',
+        expiresAtMs: 0,
+        freeUsed: usage.used,
+        freeLimit: FREE_BILL_LIMIT,
+        freeRemaining: usage.remaining,
+        limitReached: false
+      };
+    }
+
+    if (hasValidGrandfatheredLegacy(p)) {
+      return {
+        status: 'pro',
+        entitled: true,
+        source: 'legacy_grandfathered',
+        planType: 'lifetime',
+        expiresAtMs: 0,
+        freeUsed: usage.used,
+        freeLimit: FREE_BILL_LIMIT,
+        freeRemaining: usage.remaining,
+        limitReached: false
       };
     }
 
@@ -287,8 +343,54 @@
     });
   }
 
+  function reverifyGrandfatheredCmsl(force) {
+    var p = (CMS.state && CMS.state.profile) || {};
+    if (!hasValidGrandfatheredCmsl(p)) return Promise.resolve({ skipped: true });
+    var cfg = (window.CMS_CONFIG && window.CMS_CONFIG.LICENSE_BACKEND_URL) || '';
+    var backend = String(cfg).trim().replace(/\/+$/, '');
+    if (!backend || backend.indexOf('https://') !== 0 || typeof fetch !== 'function') {
+      return Promise.resolve({ skipped: true });
+    }
+    var nowMs = Date.now();
+    if (!force && _lastReverifyAtMs && (nowMs - _lastReverifyAtMs) < 60000) {
+      return Promise.resolve({ skipped: true, throttled: true });
+    }
+    _lastReverifyAtMs = nowMs;
+    return fetch(backend + '/api/v1/licenses/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        licenseCode: normalizeCode(p.activatedCode),
+        buyerId: normalizeBuyerId(p.buyerDeviceId)
+      })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok && data && data.valid === true && data.status === 'active') {
+          p.licenseVerifiedAt = new Date().toISOString();
+          CMS.saveProfile();
+          refreshUI();
+          return { ok: true, data: data };
+        }
+        var reason = (data && data.reason) || ('http_' + res.status);
+        if (reason === 'revoked' || reason === 'buyer_mismatch' || reason === 'invalid_signature' || reason === 'key_retired' || reason === 'not_found') {
+          p.licenseActivated = false;
+          p.activatedCode = '';
+          p.licenseStatus = reason === 'revoked' ? 'revoked' : 'unverified';
+          CMS.saveProfile();
+          refreshUI();
+        }
+        return { ok: false, reason: reason };
+      });
+    }).catch(function () {
+      return { ok: false, reason: 'network_unavailable' };
+    });
+  }
+
   function reverifyPlayEntitlement(force) {
     var p = (CMS.state && CMS.state.profile) || {};
+    if (hasValidGrandfatheredCmsl(p) && (!p.playEntitlement || !p.playEntitlement.entitled)) {
+      return reverifyGrandfatheredCmsl(force);
+    }
     if (!p.playEntitlement || !CMS.playBilling) return Promise.resolve({ skipped: true });
     var nowMs = Date.now();
     if (!force && _lastReverifyAtMs && (nowMs - _lastReverifyAtMs) < 60000) {
@@ -428,6 +530,7 @@
     recordBillCreated: recordBillCreated,
     applyPlayEntitlement: applyPlayEntitlement,
     reverifyPlayEntitlement: reverifyPlayEntitlement,
+    reverifyGrandfatheredCmsl: reverifyGrandfatheredCmsl,
     getOrCreateBuyerId: getOrCreateBuyerId,
     refreshUI: refreshUI,
     openLicenseModal: openLicenseModal,
