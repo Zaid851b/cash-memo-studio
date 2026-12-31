@@ -20,6 +20,7 @@ jobs:
   staging-deploy-and-e2e:
     name: deploy-staging-and-verify
     runs-on: ubuntu-latest
+    environment: staging
     timeout-minutes: 15
 
     steps:
@@ -96,15 +97,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRESET_DB_ID: ${{ secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID }}
+          PROD_DB_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
         run: |
           set +x
           set -euo pipefail
-          if [ -n "$PRESET_DB_ID" ]; then
-            echo "Using configured STAGING_D1_DATABASE_ID."
-            echo "db_id=$PRESET_DB_ID" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           LIST_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database")"
           EXISTING_ID="$(echo "$LIST_RES" | node -e '
@@ -114,7 +110,33 @@ jobs:
             if (hit) console.log(hit.uuid);
           ')"
 
+          if [ -n "$PRESET_DB_ID" ]; then
+            if ! [[ "$PRESET_DB_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+              echo "::error::Invalid STAGING_D1_DATABASE_ID UUID format."
+              exit 1
+            fi
+            if [ -n "$PROD_DB_ID" ] && [ "$PRESET_DB_ID" = "$PROD_DB_ID" ]; then
+              echo "::error::Refusing STAGING_D1_DATABASE_ID: matches PROD_D1_DATABASE_ID!"
+              exit 1
+            fi
+            if [ -n "$EXISTING_ID" ] && [ "$PRESET_DB_ID" != "$EXISTING_ID" ]; then
+              echo "::error::STAGING_D1_DATABASE_ID does not match cms-licensing-db-staging UUID from Cloudflare API!"
+              exit 1
+            fi
+            if [ -z "$EXISTING_ID" ]; then
+              echo "::error::Cannot verify STAGING_D1_DATABASE_ID because cms-licensing-db-staging was not found."
+              exit 1
+            fi
+            echo "Verified STAGING_D1_DATABASE_ID matches cms-licensing-db-staging."
+            echo "db_id=$EXISTING_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ -n "$EXISTING_ID" ]; then
+            if [ -n "$PROD_DB_ID" ] && [ "$EXISTING_ID" = "$PROD_DB_ID" ]; then
+              echo "::error::Resolved staging D1 UUID unexpectedly matches PROD_D1_DATABASE_ID!"
+              exit 1
+            fi
             echo "Found existing cms-licensing-db-staging."
             echo "db_id=$EXISTING_ID" >> "$GITHUB_OUTPUT"
             exit 0
@@ -235,6 +257,7 @@ jobs:
         shell: bash
         env:
           STAGING_D1_DATABASE_ID: ${{ steps.d1.outputs.db_id }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
           CF_ACCESS_TEAM_DOMAIN: ${{ steps.access.outputs.team_domain }}
           CF_ACCESS_AUD: ${{ steps.access.outputs.access_aud }}
           STAGING_OWNER_EMAIL_ALLOWLIST: ${{ inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST }}
@@ -253,6 +276,13 @@ jobs:
             const workerSrc = fs.readFileSync("licensing-worker/wrangler.staging.toml.example", "utf8");
             const adminSrc = fs.readFileSync("licensing-admin/wrangler.staging.toml.example", "utf8");
             const dbId = process.env.STAGING_D1_DATABASE_ID.trim();
+            const prodDbId = (process.env.PROD_D1_DATABASE_ID || "").trim();
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(dbId)) {
+              throw new Error("Invalid staging D1 UUID.");
+            }
+            if (prodDbId && dbId === prodDbId) {
+              throw new Error("Refusing staging Wrangler config: D1 UUID matches production.");
+            }
             const domain = process.env.CF_ACCESS_TEAM_DOMAIN.trim();
             const aud = process.env.CF_ACCESS_AUD.trim();
             const email = process.env.STAGING_OWNER_EMAIL_ALLOWLIST.trim();

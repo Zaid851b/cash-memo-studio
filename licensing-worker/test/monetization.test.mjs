@@ -674,3 +674,20 @@ test('M11. Proof portability check: rejected on distinct device ID, portable onl
   assert.equal(await clonedDevice.license.verifySignedProof(validProof, victimBid), true);
   assert.equal(clonedDevice.license.evaluate().entitled, true);
 });
+
+test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, and PIN_BACKEND_URL', () => {
+  const pubJwk = { kty: 'EC', crv: 'P-256', x: '51y1syE4C7oDH5Z3JJBVDyzdEA4GpPuthqhUaugrD3o', y: 'kwJSgSx4S9TQMIyup1nwCMIppof-rSdP7OmoCifi6Xs', kid: 'ep1-staging' };
+  const overrideJs = `\nwindow.CMS_CONFIG = Object.assign(window.CMS_CONFIG || {}, ${JSON.stringify({
+    LICENSE_BACKEND_URL: 'https://cms-licensing-staging.zdbastawala.workers.dev',
+    ENTITLEMENT_PUBLIC_JWKS: { 'ep1-staging': pubJwk }
+  })});\n`;
+  const ctx = { window: {} };
+  ctx.window = ctx;
+  vm.runInNewContext(CONFIG_JS + overrideJs, ctx);
+  const cfg = ctx.window.CMS_CONFIG;
+  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && 'lifetime' in cfg.PLAY_PRODUCTS);
+  assert.ok(cfg.PLAY_BASE_PLANS && 'monthly' in cfg.PLAY_BASE_PLANS && 'yearly' in cfg.PLAY_BASE_PLANS);
+  assert.ok('PIN_BACKEND_URL' in cfg);
+  assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
+  assert.equal(cfg.ENTITLEMENT_PUBLIC_JWKS['ep1-staging'].kid, 'ep1-staging');
+});
