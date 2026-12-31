@@ -14,6 +14,7 @@ ADMIN_ALLOWED_ORIGINS = ""
 PUBLIC_ALLOWED_ORIGINS = "https://cash-memo-studio-staging.pages.dev,https://zaid851b.github.io"
 PLAY_PACKAGE_NAME = "io.github.zaid851b.cashmemostudio.staging"
 PLAY_PRODUCT_IDS_JSON = "{}"
+PLAY_BASE_PLANS_JSON = "{}"
 
 [[d1_databases]]
 binding = "DB"
