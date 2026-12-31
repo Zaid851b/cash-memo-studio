@@ -615,3 +615,62 @@ test('M10. Proof replay across Buyer IDs is rejected and ECDSA key rotation via 
   assert.equal(await ctx.CMS.license.verifySignedProof(proofEp1, 'CMS-DEV001'), false);
   assert.equal(await ctx.CMS.license.verifySignedProof(proofEp2, 'CMS-DEV001'), true);
 });
+
+test('M11. Proof portability check: rejected on distinct device ID, portable only if full tuple cloned', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pubJwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const lid = '66666666-6666-4666-8666-666666666666';
+  const victimBid = 'CMS-VIC001';
+  const payload = { v: 1, kid: 'ep1', sub: victimBid, lid, src: 'cmsl', plan: 'lifetime', iat: Date.now(), exp: 0 };
+  const msg = `CMSP1.${b64u(JSON.stringify(payload))}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(msg));
+  const validProof = `${msg}.${b64u(sig)}`;
+
+  const makeDevice = () => {
+    const storage = new Map();
+    const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
+    const sandbox = {
+      console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+      document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+      location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
+      navigator: { onLine: false },
+      CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', ENTITLEMENT_PUBLIC_JWK: pubJwk, PLAY_PRODUCTS: {} },
+      CMS: { $: () => null, state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' }, getDocType: () => 'cash_memo', showToast: () => {}, saveProfile: () => {}, saveMemos: () => {}, normalizeDocNumbering: x => x }
+    };
+    sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(CONFIG_JS, ctx);
+    ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+    vm.runInContext(STORE_JS, ctx);
+    vm.runInContext(PLAY_BILLING_JS, ctx);
+    vm.runInContext(LICENSE_JS, ctx);
+    return ctx.CMS;
+  };
+
+  // Case A: Copied proof + licenseId to another device with its own buyerDeviceId -> REJECTED
+  const otherDevice = makeDevice();
+  otherDevice.state.profile = {
+    buyerDeviceId: 'CMS-OTH999',
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    licenseId: lid,
+    entitlementProof: validProof
+  };
+  assert.equal(await otherDevice.license.verifySignedProof(validProof, 'CMS-OTH999'), false);
+  assert.equal(otherDevice.license.evaluate().entitled, false);
+
+  // Case B: Full tuple cloned (buyerDeviceId + licenseId + entitlementProof) -> verifies as account-portable bearer proof
+  const clonedDevice = makeDevice();
+  clonedDevice.state.profile = {
+    buyerDeviceId: victimBid,
+    licenseActivated: true,
+    licenseType: 'server',
+    licenseStatus: 'active',
+    licenseId: lid,
+    entitlementProof: validProof
+  };
+  assert.equal(await clonedDevice.license.verifySignedProof(validProof, victimBid), true);
+  assert.equal(clonedDevice.license.evaluate().entitled, true);
+});
