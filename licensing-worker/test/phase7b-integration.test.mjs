@@ -792,7 +792,7 @@ test('P7D-13. Reload / pull-to-refresh preserves active Drive vault (zd never re
   assert.equal(reloadSandbox.CMS.state.profile.shopName, 'ZD ENTERPRISE');
 });
 
-test('P7D-14. Canonical sheet title is locked to Cash Memo Studio Database for new accounts', async () => {
+test('P7D-14. Canonical sheet title is locked to Cash_Memo_Studio_Database for new accounts', async () => {
   const createdTitles = [];
   const { CMS, ctx } = createMockApp({
     fetchImpl: async (url, opts) => {
@@ -822,7 +822,7 @@ test('P7D-14. Canonical sheet title is locked to Cash Memo Studio Database for n
     }
   };
   await CMS.drive.connectAndSync(true);
-  assert.deepEqual(createdTitles, ['Cash Memo Studio Database']);
-  assert.equal(CMS.drive.getActiveSheetName(), 'Cash Memo Studio Database');
-  assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash Memo Studio Database');
+  assert.deepEqual(createdTitles, ['Cash_Memo_Studio_Database']);
+  assert.equal(CMS.drive.getActiveSheetName(), 'Cash_Memo_Studio_Database');
+  assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash_Memo_Studio_Database');
 });

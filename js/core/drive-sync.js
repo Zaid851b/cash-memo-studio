@@ -119,11 +119,11 @@
     scrubLegacyTokenStorage(fid);
   }
 
-  var CANONICAL_SHEET_NAME = 'Cash Memo Studio Database';
+  var CANONICAL_SHEET_NAME = 'Cash_Memo_Studio_Database';
 
   function getActiveSheetName() {
     var dm = CMS.state.driveMeta || {};
-    if (dm.spreadsheetName && dm.spreadsheetName.indexOf('Cash_Memo_Studio_Firm_Primary_Business_') !== 0) {
+    if (dm.spreadsheetName && dm.spreadsheetName.indexOf('Cash_Memo_Studio_Firm_Primary_Business_') !== 0 && (dm.spreadsheetId || dm.spreadsheetName !== 'Cash Memo Studio Database')) {
       return dm.spreadsheetName;
     }
     return CANONICAL_SHEET_NAME;
@@ -413,7 +413,7 @@
             ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
             : null;
           var dbMatch = files.find(function (f) {
-            return f && (f.name === CANONICAL_SHEET_NAME || f.name === 'Cash_Memo_Studio_Database');
+            return f && (f.name === CANONICAL_SHEET_NAME || f.name === 'Cash Memo Studio Database');
           }) || null;
           var legacyMatch = (!suffixMatch && !dbMatch && ((CMS.state && CMS.state.activeFirmId === 'firm_default_01') || isPlaceholderWorkspace))
             ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })

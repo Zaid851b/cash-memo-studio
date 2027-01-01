@@ -687,7 +687,7 @@
     return 'firm_' + slug + '_' + Date.now().toString(36).slice(-4) + rand;
   }
 
-  var CANONICAL_SHEET_NAME = 'Cash Memo Studio Database';
+  var CANONICAL_SHEET_NAME = 'Cash_Memo_Studio_Database';
 
   function makeSafeSheetName() {
     return CANONICAL_SHEET_NAME;
@@ -1236,7 +1236,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.05-V38.2.86-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.06-V38.2.87-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
