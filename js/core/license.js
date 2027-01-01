@@ -412,6 +412,7 @@
     var activePlan = info.entitled ? (info.planType || '') : '';
     var isPlaySub = activePlan === 'monthly' || activePlan === 'yearly';
     var isLifetime = activePlan === 'lifetime';
+    var isTwaPlay = Boolean(CMS.playBilling && typeof CMS.playBilling.isSupported === 'function' && CMS.playBilling.isSupported());
     var defaultLabels = {
       monthly: 'Subscribe ₹99/mo',
       yearly: 'Subscribe ₹999/yr',
@@ -421,6 +422,17 @@
     if ($('freePlanBadge')) {
       $('freePlanBadge').textContent = info.entitled ? 'Base Plan' : 'Current Plan';
       $('freePlanBadge').className = info.entitled ? 'badge' : 'badge badge-paid';
+    }
+
+    if ($('browserPlayUnlockBanner')) {
+      $('browserPlayUnlockBanner').hidden = isTwaPlay || Boolean(info.entitled);
+    }
+    if ($('browserSignInGmailBtn')) {
+      var hasEmail = Boolean(CMS.state && CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail);
+      $('browserSignInGmailBtn').hidden = isTwaPlay || Boolean(info.entitled) || hasEmail;
+    }
+    if ($('restorePlayPurchasesBtn')) {
+      $('restorePlayPurchasesBtn').textContent = isTwaPlay ? 'Restore Purchases' : 'Check Pro Status';
     }
 
     ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
@@ -456,7 +468,10 @@
         }
       }
       if (buyBtn) {
-        if (isThisActive) {
+        if (!isTwaPlay) {
+          buyBtn.hidden = true;
+          buyBtn.disabled = true;
+        } else if (isThisActive) {
           buyBtn.hidden = true;
           buyBtn.disabled = true;
         } else if (isLifetime && plan !== 'lifetime') {
@@ -822,6 +837,20 @@
     }
     if ($('restorePlayPurchasesBtn')) {
       $('restorePlayPurchasesBtn').addEventListener('click', function () { handleRestore($('restorePlayPurchasesBtn')); });
+    }
+    if ($('browserCheckProStatusBtn')) {
+      $('browserCheckProStatusBtn').addEventListener('click', function () { handleRestore($('browserCheckProStatusBtn')); });
+    }
+    if ($('browserSignInGmailBtn')) {
+      $('browserSignInGmailBtn').addEventListener('click', function () {
+        if (CMS.drive && typeof CMS.drive.connectAndSync === 'function') {
+          CMS.drive.connectAndSync(true).then(function () {
+            refreshUI();
+          }).catch(function (err) {
+            if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = (err && err.message) || 'Google sign-in cancelled.';
+          });
+        }
+      });
     }
     if ($('retryPlayBillingBtn')) {
       $('retryPlayBillingBtn').addEventListener('click', function () {

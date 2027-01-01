@@ -744,6 +744,8 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
   const sandbox = {
     console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
     addEventListener: (ev, fn) => { winListeners[ev] = fn; },
+    getDigitalGoodsService: async () => ({ listPurchases: async () => [] }),
+    PaymentRequest: function () {},
     open: (url) => { openedUrls.push(url); return {}; },
     document: {
       visibilityState: 'visible',
@@ -755,7 +757,7 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
     location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
     navigator: { onLine: true },
     fetch: async (url) => {
-      if (String(url).includes('/api/v1/play/verify') || String(url).includes('/api/v1/play/status')) {
+      if (String(url).includes('/api/v1/play/verify') || String(url).includes('/api/v1/play/status') || String(url).includes('/api/v1/play/restore')) {
         verifyCalls += 1;
       }
       return new Response(JSON.stringify({ ok: false }), { status: 200 });
@@ -812,6 +814,7 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
 
   const beforeCalls = verifyCalls;
   await docListeners.visibilitychange();
+  await new Promise((r) => setTimeout(r, 30));
   assert.ok(verifyCalls > beforeCalls, 'foreground visibilitychange should trigger Play entitlement re-sync');
 
   // 2. Cancelled Yearly (still active until period end)
@@ -1309,6 +1312,8 @@ test('M20. Cancelled Monthly active vs revoked Lifetime never shows Covered by L
   const sandbox = {
     console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
     addEventListener: () => {},
+    getDigitalGoodsService: async () => ({ listPurchases: async () => [] }),
+    PaymentRequest: function () {},
     document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
     location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
     navigator: { onLine: true },
@@ -1375,6 +1380,8 @@ test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements 
   const sandbox = {
     console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
     addEventListener: () => {},
+    getDigitalGoodsService: async () => ({ listPurchases: async () => [] }),
+    PaymentRequest: function () {},
     document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
     location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
     navigator: { onLine: true },
@@ -1494,4 +1501,75 @@ test('M24. Cached Lifetime & CMSL grandfathered state in localStorage/profile is
   const globalLic = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
   assert.equal(globalLic.playEntitlement, null);
   assert.equal(globalLic.licenseActivated, false);
+});
+
+test('M25. Non-TWA browser hides Play buy buttons, shows Get it on Google Play banner, and unlocks Pro via Check Pro Status', async () => {
+  const makeEl = (id) => ({
+    id, hidden: false, disabled: false, textContent: '', className: '', style: {},
+    classList: { add: () => {}, remove: () => {} }, listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime',
+    'browserPlayUnlockBanner', 'browserSignInGmailBtn', 'browserCheckProStatusBtn',
+    'restorePlayPurchasesBtn', 'licenseErrorMsg', 'licenseErrorActions', 'licenseModal'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  let statusCalls = 0;
+  let entitledOnServer = false;
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    // No getDigitalGoodsService / PaymentRequest -> non-TWA browser
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async (url) => {
+      if (String(url).endsWith('/api/v1/play/status')) {
+        statusCalls += 1;
+        if (entitledOnServer) {
+          return new Response(JSON.stringify({
+            ok: true,
+            entitled: true,
+            activeEntitlement: {
+              planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime_v2',
+              status: 'active', entitled: true, expiresAtMs: 0, lastVerifiedAt: new Date().toISOString()
+            }
+          }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    },
+    CMS: { $: (id) => els[id] || null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  // In browser (free), Play buy buttons are hidden, unlock banner & Check Pro Status are visible
+  assert.equal(ctx.CMS.playBilling.isSupported(), false);
+  assert.equal(els.buyPro_monthly.hidden, true);
+  assert.equal(els.buyPro_yearly.hidden, true);
+  assert.equal(els.buyPro_lifetime.hidden, true);
+  assert.equal(els.browserPlayUnlockBanner.hidden, false);
+  assert.equal(els.restorePlayPurchasesBtn.textContent, 'Check Pro Status');
+
+  // Clicking Check Pro Status when user bought cms_pro_lifetime_v2 on Android unlocks Pro in browser
+  entitledOnServer = true;
+  els.browserCheckProStatusBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(statusCalls, 1);
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+  assert.equal(ctx.CMS.license.evaluate().planType, 'lifetime');
+  assert.equal(els.browserPlayUnlockBanner.hidden, true);
+  assert.equal(els.planBadge_lifetime.hidden, false);
 });
