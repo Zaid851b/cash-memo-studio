@@ -205,7 +205,7 @@
     var wmOp = Math.max(0.02, Math.min(0.14, Number(cfg.watermarkOpacity) || 0.045));
     var shopSize = Math.max(18, Math.min(34, Number(cfg.shopNameSize) || 30));
     var shopLs = Math.max(0, Math.min(4, Number(cfg.shopLetterSpacing) || 0));
-    var minRows = Math.max(4, Math.min(16, Number(cfg.minTableRows) || 12));
+    var minRows = Math.max(4, Math.min(16, Number(cfg.minTableRows) || (designerMode === 'cash_memo' ? 15 : 12)));
     var logoSize = Math.max(32, Math.min(96, Number(cfg.logoSize) || 52));
     var qrSize = Math.max(64, Math.min(120, Number(cfg.qrSize) || 80));
     var sigSize = Math.max(36, Math.min(84, Number(cfg.sigSize) || 60));
@@ -598,6 +598,7 @@
 
     $('desResetBtn').addEventListener('click', function () {
       var fresh = Object.assign({}, CMS.DEFAULT_DESIGN, { updatedAt: new Date().toISOString() });
+      if (designerMode === 'cash_memo') fresh.minTableRows = '15';
       if (CMS.state.modeDesigns && typeof CMS.state.modeDesigns === 'object') {
         CMS.state.modeDesigns[designerMode] = fresh;
       }

@@ -315,12 +315,17 @@
   }
 
   function normalizeModeDesigns(raw, legacyDesignCfg) {
+    var hasLegacyMinRows = Boolean(legacyDesignCfg && typeof legacyDesignCfg === 'object' && !Array.isArray(legacyDesignCfg) && legacyDesignCfg.minTableRows != null && legacyDesignCfg.minTableRows !== '');
     var base = Object.assign({}, DEFAULT_DESIGN, (legacyDesignCfg && typeof legacyDesignCfg === 'object' && !Array.isArray(legacyDesignCfg)) ? sanitizePlainMap(legacyDesignCfg) : {});
     var src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
     var out = {};
     ['cash_memo', 'gst', 'quotation'].forEach(function (m) {
       var mSrc = (src[m] && typeof src[m] === 'object' && !Array.isArray(src[m])) ? sanitizePlainMap(src[m]) : null;
       out[m] = mSrc ? Object.assign({}, DEFAULT_DESIGN, base, mSrc) : Object.assign({}, base);
+      var hasModeMinRows = Boolean(mSrc && mSrc.minTableRows != null && mSrc.minTableRows !== '');
+      if (m === 'cash_memo' && !hasModeMinRows && !hasLegacyMinRows) {
+        out[m].minTableRows = '15';
+      }
     });
     return out;
   }
@@ -876,7 +881,8 @@
     legacyProfile.docNumbering = Object.assign({}, DEFAULT_DOC_NUMBERING, legacyProfile.docNumbering || {});
     var legacyDrive = Object.assign({ spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false }, safeJsonParse(localStorage.getItem(KEYS.DRIVE_META), {}, KEYS.DRIVE_META));
     var legacyGst = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(KEYS.GST_CFG), {}, KEYS.GST_CFG));
-    var legacyDesign = Object.assign({}, DEFAULT_DESIGN, safeJsonParse(localStorage.getItem(KEYS.DESIGN), {}, KEYS.DESIGN));
+    var rawLegacyDesign = safeJsonParse(localStorage.getItem(KEYS.DESIGN), null, KEYS.DESIGN);
+    var legacyDesign = Object.assign({}, DEFAULT_DESIGN, rawLegacyDesign || {});
     var legacyCatalog = safeJsonParse(localStorage.getItem(KEYS.CATALOG), {}, KEYS.CATALOG);
     if (!legacyCatalog || typeof legacyCatalog !== 'object' || Array.isArray(legacyCatalog)) legacyCatalog = {};
     var legacyParties = safeJsonParse(localStorage.getItem(KEYS.PARTIES), {}, KEYS.PARTIES);
@@ -907,8 +913,8 @@
       profile: legacyProfile,
       driveMeta: legacyDrive,
       gstCfg: legacyGst,
-      designCfg: legacyDesign,
-      modeDesigns: normalizeModeDesigns(null, legacyDesign),
+      designCfg: normalizeModeDesigns(null, rawLegacyDesign)[legacyDocMode] || legacyDesign,
+      modeDesigns: normalizeModeDesigns(null, rawLegacyDesign),
       catalog: legacyCatalog,
       parties: legacyParties,
       quoteMeta: legacyQuote,

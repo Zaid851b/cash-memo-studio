@@ -1304,3 +1304,29 @@ test('M20. Cancelled Monthly active vs revoked Lifetime never shows Covered by L
   assert.equal(els.buyPro_yearly.textContent, 'Subscribe ₹999/yr');
   assert.equal(els.buyPro_lifetime.textContent, 'Buy Lifetime ₹2,000');
 });
+
+test('M21. Cash Memo defaults minTableRows to 15 while GST/Quotation stay 12 and custom values are preserved', () => {
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    CMS: { $: () => null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+
+  assert.equal(ctx.CMS.state.modeDesigns.cash_memo.minTableRows, '15');
+  assert.equal(ctx.CMS.state.modeDesigns.gst.minTableRows, '12');
+  assert.equal(ctx.CMS.state.modeDesigns.quotation.minTableRows, '12');
+
+  const customDesigns = ctx.CMS.normalizeModeDesigns({ cash_memo: { minTableRows: '8' } }, null);
+  assert.equal(customDesigns.cash_memo.minTableRows, '8');
+  assert.equal(customDesigns.gst.minTableRows, '12');
+  assert.equal(customDesigns.quotation.minTableRows, '12');
+});
