@@ -316,38 +316,32 @@
   function applyPlayEntitlement(ent, opts) {
     opts = opts || {};
     var p = CMS.state.profile;
-    if (!ent || typeof ent !== 'object') {
+    var isEntitled = Boolean(ent && typeof ent === 'object' && (ent.entitled || ENTITLED_STATUSES[ent.status]) && ent.status !== 'revoked');
+    if (!ent || typeof ent !== 'object' || !isEntitled) {
       _entitlementSeq += 1;
       p.playRevokedAt = new Date().toISOString();
       p.playEntitlement = null;
       clearStaleNonCmslProof(p);
     } else {
-      var isEntitled = Boolean(ent.entitled);
-      if (isEntitled) {
-        var revokedTs = Date.parse(p.playRevokedAt || '') || 0;
-        var entTs = Date.parse(ent.lastVerifiedAt || '') || 0;
-        if (!opts.allowOverrideRevoke && revokedTs && (!entTs || entTs <= revokedTs)) {
-          return;
-        }
-        _entitlementSeq += 1;
-        if (opts.allowOverrideRevoke) p.playRevokedAt = '';
-      } else {
-        _entitlementSeq += 1;
-        p.playRevokedAt = new Date().toISOString();
+      var revokedTs = Date.parse(p.playRevokedAt || '') || 0;
+      var entTs = Date.parse(ent.lastVerifiedAt || '') || 0;
+      if (!opts.allowOverrideRevoke && revokedTs && (!entTs || entTs <= revokedTs)) {
+        return;
       }
+      _entitlementSeq += 1;
+      if (opts.allowOverrideRevoke) p.playRevokedAt = '';
       p.playEntitlement = {
         entitlementId: ent.entitlementId || '',
         planType: ent.planType || '',
         purchaseType: ent.purchaseType || '',
         productId: ent.productId || '',
         status: ent.status || '',
-        entitled: isEntitled,
+        entitled: true,
         acknowledged: Boolean(ent.acknowledged),
         autoRenewing: Boolean(ent.autoRenewing),
         expiresAtMs: Number(ent.expiresAtMs || 0),
         lastVerifiedAt: ent.lastVerifiedAt || new Date().toISOString()
       };
-      if (!p.playEntitlement.entitled) clearStaleNonCmslProof(p);
     }
     CMS.saveProfile();
     refreshUI();
@@ -582,14 +576,18 @@
   function syncAfterPlayManage() {
     if (!_pendingPlayManageSync) return;
     _pendingPlayManageSync = false;
+    var seq = _entitlementSeq;
     var p = reverifyPlayEntitlement();
     if (CMS.playBilling && typeof CMS.playBilling.restorePurchases === 'function') {
       Promise.resolve(p).then(function () {
+        if (seq !== _entitlementSeq) return;
         return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
+          if (seq !== _entitlementSeq) return;
           if (res && res.ok && res.data) {
-            applyPlayEntitlement(res.data.activeEntitlement || null);
+            var ent = res.data.activeEntitlement || null;
+            applyPlayEntitlement(ent, { allowOverrideRevoke: Boolean(ent && ent.entitled) });
           } else if (res && res.ok && res.entitlement) {
-            applyPlayEntitlement(res.entitlement);
+            applyPlayEntitlement(res.entitlement, { allowOverrideRevoke: Boolean(res.entitlement.entitled) });
           }
         }).catch(function () {});
       });

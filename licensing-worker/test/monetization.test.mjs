@@ -1120,5 +1120,48 @@ test('M17. Delayed background reverify and stale Drive/global entitlement cannot
 
   // Also verify drive-sync.js includes playRevokedAt guard against older remote active playEntitlement
   assert.match(DRIVE_SYNC_JS, /playRevokedAt:\s*true/);
-  assert.match(DRIVE_SYNC_JS, /maxRevokedTs\s*>\s*parseTs\(merged\.playEntitlement\.lastVerifiedAt\)/);
+  assert.match(DRIVE_SYNC_JS, /maxRevokedTs\s*>=\s*parseTs\(merged\.playEntitlement\.lastVerifiedAt\)/);
+});
+
+test('M18. Revoked status object clears playEntitlement and GLOBAL_LICENSE active status without entitled flag cannot revive', async () => {
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async () => new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null }), { status: 200 }),
+    CMS: { $: () => null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  // Revoked object from backend should clear playEntitlement to null and leave no cms_pro_lifetime in GLOBAL_LICENSE
+  ctx.CMS.license.applyPlayEntitlement({
+    planType: 'lifetime',
+    purchaseType: 'inapp',
+    productId: 'cms_pro_lifetime',
+    status: 'revoked',
+    entitled: false,
+    lastVerifiedAt: '2026-04-01T00:00:00.000Z'
+  });
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.ok(ctx.CMS.state.profile.playRevokedAt);
+  assert.ok(!Array.from(storage.values()).some((v) => String(v).includes('cms_pro_lifetime')));
+
+  // Simulate stale GLOBAL_LICENSE record with status: 'active' (without entitled: true) & older lastVerifiedAt
+  const revokedAt = ctx.CMS.state.profile.playRevokedAt;
+  localStorage.setItem('cashMemoStudio_GlobalLicense_v1', JSON.stringify({
+    playEntitlement: { planType: 'lifetime', status: 'active', productId: 'cms_pro_lifetime', lastVerifiedAt: '2026-04-01T00:00:00.000Z' },
+    playRevokedAt: revokedAt
+  }));
+  vm.runInContext(STORE_JS, ctx);
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
 });
