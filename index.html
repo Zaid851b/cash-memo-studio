@@ -1122,30 +1122,63 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
             <strong>Free Plan</strong>
             <div class="muted" style="font-size:12px">50 combined Cash Memos &amp; GST Invoices (lifetime) • Unlimited Quotations</div>
           </div>
-          <span class="badge">Current Base</span>
+          <span class="badge" id="freePlanBadge">Current Plan</span>
+        </div>
+      </div>
+      <div class="totals-summary-box" id="cmslActivePlanBanner" hidden style="margin-bottom:12px;border:1.5px solid var(--accent,#2563eb)">
+        <div class="totals-row">
+          <div>
+            <strong id="cmslActivePlanTitle">Pro License Active</strong>
+            <div class="muted" id="cmslActivePlanMeta" style="font-size:12px">Grandfathered Pro entitlement active.</div>
+          </div>
+          <span class="badge badge-paid">Active • Current Plan</span>
         </div>
       </div>
       <div class="grid-2" style="gap:10px;margin-bottom:12px">
-        <div class="card" style="padding:12px">
-          <div style="font-weight:700;font-size:14px">Pro Monthly</div>
+        <div class="card" id="planCard_monthly" style="padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <div style="font-weight:700;font-size:14px">Pro Monthly</div>
+            <span class="badge badge-paid" id="planBadge_monthly" hidden>Active</span>
+          </div>
           <div style="font-size:20px;font-weight:800;margin:4px 0">₹99 <span class="muted" style="font-size:12px;font-weight:500">/ month</span></div>
+          <div class="muted" id="planMeta_monthly" hidden style="font-size:11.5px;font-weight:600;color:var(--accent,#2563eb);margin-bottom:6px"></div>
           <div class="muted" style="font-size:11.5px;margin-bottom:10px">Unlimited Cash Memos, GST Invoices &amp; Quotations. Auto-renews monthly; cancel anytime in Google Play.</div>
           <button type="button" class="btn btn-primary btn-full btn-sm" id="buyPro_monthly">Subscribe ₹99/mo</button>
+          <button type="button" class="btn btn-ghost btn-full btn-sm" id="managePro_monthly" hidden>Manage / Cancel in Play</button>
         </div>
-        <div class="card" style="padding:12px">
-          <div style="font-weight:700;font-size:14px">Pro Yearly</div>
+        <div class="card" id="planCard_yearly" style="padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <div style="font-weight:700;font-size:14px">Pro Yearly</div>
+            <span class="badge badge-paid" id="planBadge_yearly" hidden>Active</span>
+          </div>
           <div style="font-size:20px;font-weight:800;margin:4px 0">₹999 <span class="muted" style="font-size:12px;font-weight:500">/ year</span></div>
+          <div class="muted" id="planMeta_yearly" hidden style="font-size:11.5px;font-weight:600;color:var(--accent,#2563eb);margin-bottom:6px"></div>
           <div class="muted" style="font-size:11.5px;margin-bottom:10px">Unlimited Cash Memos, GST Invoices &amp; Quotations. Auto-renews yearly; cancel anytime in Google Play.</div>
           <button type="button" class="btn btn-primary btn-full btn-sm" id="buyPro_yearly">Subscribe ₹999/yr</button>
+          <button type="button" class="btn btn-ghost btn-full btn-sm" id="managePro_yearly" hidden>Manage / Cancel in Play</button>
         </div>
       </div>
-      <div class="card" style="padding:12px;margin-bottom:12px">
+      <div class="card" id="planCard_lifetime" style="padding:12px;margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div>
-            <div style="font-weight:700;font-size:14px">Pro Lifetime</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div style="font-weight:700;font-size:14px">Pro Lifetime</div>
+              <span class="badge badge-paid" id="planBadge_lifetime" hidden>Active</span>
+            </div>
+            <div class="muted" id="planMeta_lifetime" hidden style="font-size:11.5px;font-weight:600;color:var(--accent,#2563eb);margin:2px 0"></div>
             <div class="muted" style="font-size:12px">₹2,000 one-time purchase • Unlimited Cash Memos, GST Invoices &amp; Quotations forever.</div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="buyPro_lifetime">Buy Lifetime ₹2,000</button>
+        </div>
+      </div>
+      <div class="card" id="playCancelSheet" hidden style="padding:12px;margin-bottom:12px;border:1.5px solid var(--warning,#d97706);background:var(--surface-alt,rgba(217,119,6,0.06))">
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:4px" id="playCancelSheetTitle">Manage or Cancel Subscription</div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px" id="playCancelSheetBody">
+          Cancelling stops auto-renewal at the end of your current billing period — you keep full Pro access until your period ends. Subscriptions are managed and cancelled directly in Google Play Subscriptions.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" id="confirmManagePlayBtn">Open Google Play Subscriptions</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dismissManagePlayBtn">Keep Subscription</button>
         </div>
       </div>
       <div class="muted" style="font-size:11.5px;margin-bottom:8px">
@@ -1218,17 +1251,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.63"></script>
-<script src="./js/core/config.js?v=38.2.63"></script>
-<script src="./js/core/play-billing.js?v=38.2.63"></script>
-<script src="./js/core/license.js?v=38.2.63"></script>
-<script src="./js/core/drive-sync.js?v=38.2.63"></script>
+<script src="./js/core/store.js?v=38.2.65"></script>
+<script src="./js/core/config.js?v=38.2.65"></script>
+<script src="./js/core/play-billing.js?v=38.2.65"></script>
+<script src="./js/core/license.js?v=38.2.65"></script>
+<script src="./js/core/drive-sync.js?v=38.2.65"></script>
 <script src="./js/core/drive-snapshot.js?v=38.2.51"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2.26"></script>
 <script src="./js/core/pin-lock.js?v=38.2.26"></script>
 <script src="./js/billing/designer.js?v=38.2.51"></script>
 <script src="./js/billing/thermal.js?v=38.2"></script>
-<script src="./js/billing/editor.js?v=38.2.63"></script>
+<script src="./js/billing/editor.js?v=38.2.65"></script>
 <script src="./js/business/khata.js?v=38.2"></script>
 <script src="./js/business/catalog.js?v=38.2"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>

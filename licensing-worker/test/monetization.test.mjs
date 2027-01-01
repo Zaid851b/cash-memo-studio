@@ -696,3 +696,142 @@ test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, 
   assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
   assert.equal(cfg.ENTITLEMENT_PUBLIC_JWKS['ep1-staging'].kid, 'ep1-staging');
 });
+
+test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, Lifetime lock, and resume resync', async () => {
+  const makeEl = (id) => ({
+    id,
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    className: '',
+    style: {},
+    classList: { add: () => {}, remove: () => {} },
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'cmslActivePlanBanner', 'cmslActivePlanTitle', 'cmslActivePlanMeta',
+    'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime',
+    'playCancelSheet', 'playCancelSheetTitle', 'playCancelSheetBody', 'confirmManagePlayBtn', 'dismissManagePlayBtn',
+    'licenseModal', 'closeLicenseModalBtn', 'upgradeUsageText', 'upgradeAccountId'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const docListeners = {};
+  const winListeners = {};
+  const openedUrls = [];
+  let verifyCalls = 0;
+
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: (ev, fn) => { winListeners[ev] = fn; },
+    open: (url) => { openedUrls.push(url); return {}; },
+    document: {
+      visibilityState: 'visible',
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn) => { docListeners[ev] = fn; }
+    },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async (url) => {
+      if (String(url).includes('/api/v1/play/verify') || String(url).includes('/api/v1/play/status')) {
+        verifyCalls += 1;
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 200 });
+    },
+    CMS: {
+      $: (id) => els[id] || null,
+      state: { memos: {}, profile: { setupDone: true, buyerDeviceId: 'CMS-M13TST' }, driveMeta: {}, activeFirmId: 'firm_default_01' },
+      getDocType: () => 'cash_memo',
+      showToast: () => {},
+      saveProfile: () => {},
+      saveMemos: () => {},
+      normalizeDocNumbering: (x) => x
+    }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  // 1. Active Monthly subscription
+  const futureMs = Date.now() + 15 * 86400000;
+  ctx.CMS.license.applyPlayEntitlement({
+    entitlementId: 'ent-m1',
+    planType: 'monthly',
+    purchaseType: 'subscription',
+    productId: 'cms_pro_monthly',
+    status: 'active',
+    entitled: true,
+    acknowledged: true,
+    autoRenewing: true,
+    expiresAtMs: futureMs
+  });
+  assert.equal(els.freePlanBadge.textContent, 'Base Plan');
+  assert.equal(els.planBadge_monthly.hidden, false);
+  assert.equal(els.planBadge_monthly.textContent, 'Active • Current Plan');
+  assert.equal(els.buyPro_monthly.hidden, true);
+  assert.equal(els.managePro_monthly.hidden, false);
+  assert.equal(els.managePro_monthly.textContent, 'Manage / Cancel in Play');
+  assert.match(els.planMeta_monthly.textContent, /^Renews /);
+  assert.equal(els.planBadge_yearly.hidden, true);
+  assert.equal(els.buyPro_yearly.hidden, false);
+
+  // Open in-app Cancel sheet & confirm Play Subscriptions URL + foreground resync
+  els.managePro_monthly.listeners.click();
+  assert.equal(els.playCancelSheet.hidden, false);
+  assert.match(els.playCancelSheetBody.textContent, /stops auto-renewal/);
+  els.confirmManagePlayBtn.listeners.click();
+  assert.equal(els.playCancelSheet.hidden, true);
+  assert.equal(openedUrls.length, 1);
+  assert.equal(openedUrls[0], 'https://play.google.com/store/account/subscriptions?package=io.github.zaid851b.cashmemostudio&sku=cms_pro_monthly');
+
+  const beforeCalls = verifyCalls;
+  await docListeners.visibilitychange();
+  assert.ok(verifyCalls > beforeCalls, 'foreground visibilitychange should trigger Play entitlement re-sync');
+
+  // 2. Cancelled Yearly (still active until period end)
+  ctx.CMS.license.applyPlayEntitlement({
+    entitlementId: 'ent-y1',
+    planType: 'yearly',
+    purchaseType: 'subscription',
+    productId: 'cms_pro_yearly',
+    status: 'cancelled',
+    entitled: true,
+    acknowledged: true,
+    autoRenewing: false,
+    expiresAtMs: futureMs
+  });
+  assert.equal(els.planBadge_yearly.textContent, 'Cancelled (Active)');
+  assert.equal(els.managePro_yearly.hidden, false);
+  assert.equal(els.managePro_yearly.textContent, 'Manage in Play');
+  assert.match(els.planMeta_yearly.textContent, /^Access until /);
+
+  // 3. Lifetime active disables monthly & yearly Subscribe buttons
+  ctx.CMS.license.applyPlayEntitlement({
+    entitlementId: 'ent-l1',
+    planType: 'lifetime',
+    purchaseType: 'one_time',
+    productId: 'cms_pro_lifetime',
+    status: 'active',
+    entitled: true,
+    acknowledged: true,
+    autoRenewing: false,
+    expiresAtMs: 0
+  });
+  assert.equal(els.planBadge_lifetime.hidden, false);
+  assert.equal(els.buyPro_lifetime.hidden, true);
+  assert.equal(els.buyPro_monthly.hidden, false);
+  assert.equal(els.buyPro_monthly.disabled, true);
+  assert.equal(els.buyPro_monthly.textContent, 'Covered by Lifetime');
+  assert.equal(els.buyPro_yearly.disabled, true);
+  assert.equal(els.buyPro_yearly.textContent, 'Covered by Lifetime');
+});
