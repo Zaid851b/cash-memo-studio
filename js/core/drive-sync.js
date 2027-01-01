@@ -864,6 +864,12 @@
         if (activeEmail && remoteEmail && remoteEmail !== activeEmail) {
           throw new Error('Cross-account Drive sheet blocked: sheet belongs to ' + remoteEmail + ', active account is ' + activeEmail + '.');
         }
+        var remoteShopCheck = String((remoteProfile && remoteProfile.shopName) || '').trim();
+        var remoteConfiguredCheck = Boolean(remoteShopCheck && remoteShopCheck !== 'YOUR SHOP NAME' && remoteShopCheck !== 'My Business');
+        var remoteHasDataCheck = Boolean((rows && rows.length > 0) || remoteConfiguredCheck);
+        var localMergeRes = (CMS.firms && typeof CMS.firms.resolvePendingLocalMerge === 'function')
+          ? CMS.firms.resolvePendingLocalMerge({ email: activeEmail, remoteHasData: remoteHasDataCheck, remoteShopName: remoteShopCheck })
+          : { merged: false };
         var sameFirmReattach = Boolean(
           (remoteProfile && remoteProfile.firmId && remoteProfile.firmId === fid) ||
           (remoteBundle && remoteBundle.firmId && remoteBundle.firmId === fid)
@@ -871,7 +877,7 @@
         // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
         // require explicit confirmation, clone ALL 33 firm modules into a separate offline Profile,
         // and completely clear active business modules so ZERO offline data leaks into the cloud firm.
-        if (!wasLinkedBeforeSync && !sameFirmReattach && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
+        if (!localMergeRes.merged && !wasLinkedBeforeSync && !sameFirmReattach && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
           var lpCheck = CMS.state.profile || {};
           var localShop = String(lpCheck.shopName || '').trim();
           var localHasBills = Object.keys(CMS.state.memos || {}).length > 0;
@@ -1191,11 +1197,17 @@
       try { google.accounts.oauth2.revoke(accessToken, function () {}); } catch (e) {}
     }
     clearCachedToken();
-    CMS.state.driveMeta.spreadsheetId = '';
-    CMS.state.driveMeta.connectedEmail = '';
-    CMS.state.driveMeta.permanentlyBound = false;
-    if (CMS.saveDriveMeta) CMS.saveDriveMeta();
-    else CMS.saveProfile({ touchUpdatedAt: false });
+    try { localStorage.removeItem(LAST_EMAIL_KEY); } catch (e) {}
+    if (CMS.firms && typeof CMS.firms.switchToLocalVault === 'function') {
+      if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+      CMS.firms.switchToLocalVault();
+    } else {
+      CMS.state.driveMeta.spreadsheetId = '';
+      CMS.state.driveMeta.connectedEmail = '';
+      CMS.state.driveMeta.permanentlyBound = false;
+      if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+      else CMS.saveProfile({ touchUpdatedAt: false });
+    }
     updateSyncBadge('idle');
     if (CMS.pinLock && CMS.pinLock.onAuthSignedOut) CMS.pinLock.onAuthSignedOut();
   }

@@ -630,8 +630,55 @@
   /* ==========================================================================
      MULTI-FIRM STORAGE ISOLATION ENGINE (firm_id namespaced data access layer)
      ========================================================================== */
-  function firmKey(firmId, mod) {
-    return 'cms_firm_' + String(firmId || 'firm_default_01') + '__' + mod;
+  var LOCAL_VAULT_ID = 'vault:local';
+  var ACTIVE_VAULT_KEY = 'cms_active_vault_id_v1';
+  var VAULT_REGISTRY_PREFIX = 'cms_vault_registry_v1::';
+  var VAULT_ARCHIVE_KEY = 'cms_local_vault_archive_v1';
+
+  function normalizeVaultEmail(email) {
+    return String(email || '').trim().toLowerCase();
+  }
+
+  function getVaultIdForEmail(email) {
+    var em = normalizeVaultEmail(email);
+    return em ? ('vault:drive:' + em) : LOCAL_VAULT_ID;
+  }
+
+  function vaultStorageSlug(vaultId) {
+    return String(vaultId || LOCAL_VAULT_ID).replace(/[^a-zA-Z0-9._-]/g, '_');
+  }
+
+  function registryKeyForVault(vaultId) {
+    var v = String(vaultId || LOCAL_VAULT_ID);
+    return (v === LOCAL_VAULT_ID) ? KEYS.FIRMS_REGISTRY : (VAULT_REGISTRY_PREFIX + v);
+  }
+
+  var currentVaultId = (function () {
+    try {
+      var saved = localStorage.getItem(ACTIVE_VAULT_KEY);
+      if (saved && (saved === LOCAL_VAULT_ID || saved.indexOf('vault:drive:') === 0)) {
+        return String(saved);
+      }
+    } catch (e) {}
+    return LOCAL_VAULT_ID;
+  })();
+
+  function setCurrentVaultId(vaultId) {
+    var v = (vaultId && (vaultId === LOCAL_VAULT_ID || vaultId.indexOf('vault:drive:') === 0))
+      ? String(vaultId)
+      : LOCAL_VAULT_ID;
+    currentVaultId = v;
+    safeSetItem(ACTIVE_VAULT_KEY, v);
+    return v;
+  }
+
+  function firmKey(firmId, mod, vaultIdOverride) {
+    var v = vaultIdOverride || currentVaultId || LOCAL_VAULT_ID;
+    var fid = String(firmId || 'firm_default_01');
+    if (v === LOCAL_VAULT_ID) {
+      return 'cms_firm_' + fid + '__' + mod;
+    }
+    return 'cms_v_' + vaultStorageSlug(v) + '__firm_' + fid + '__' + mod;
   }
 
   function generateFirmId(name) {
@@ -738,45 +785,45 @@
     return prof;
   }
 
-  function writeFirmBundle(firmId, bundle) {
+  function writeFirmBundle(firmId, bundle, vaultIdOverride) {
     var ok = true;
-    ok = safeSetItem(firmKey(firmId, 'memos'), JSON.stringify(bundle.memos || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'deletedTombstones'), JSON.stringify(bundle.deletedTombstones || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'catalogTombstones'), JSON.stringify(bundle.catalogTombstones || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'partyTombstones'), JSON.stringify(bundle.partyTombstones || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'pendingSync'), bundle.pendingSync ? '1' : '0') && ok;
-    ok = safeSetItem(firmKey(firmId, 'profile'), JSON.stringify(bundle.profile || Object.assign({}, DEFAULT_PROFILE))) && ok;
-    ok = safeSetItem(firmKey(firmId, 'driveMeta'), JSON.stringify(bundle.driveMeta || { spreadsheetId: '', spreadsheetName: makeSafeSheetName((bundle.profile && bundle.profile.shopName) || 'Firm', firmId, false), connectedEmail: '', permanentlyBound: false })) && ok;
-    ok = safeSetItem(firmKey(firmId, 'gstCfg'), JSON.stringify(bundle.gstCfg || Object.assign({}, DEFAULT_GST))) && ok;
+    ok = safeSetItem(firmKey(firmId, 'memos', vaultIdOverride), JSON.stringify(bundle.memos || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'deletedTombstones', vaultIdOverride), JSON.stringify(bundle.deletedTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'catalogTombstones', vaultIdOverride), JSON.stringify(bundle.catalogTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'partyTombstones', vaultIdOverride), JSON.stringify(bundle.partyTombstones || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'pendingSync', vaultIdOverride), bundle.pendingSync ? '1' : '0') && ok;
+    ok = safeSetItem(firmKey(firmId, 'profile', vaultIdOverride), JSON.stringify(bundle.profile || Object.assign({}, DEFAULT_PROFILE))) && ok;
+    ok = safeSetItem(firmKey(firmId, 'driveMeta', vaultIdOverride), JSON.stringify(bundle.driveMeta || { spreadsheetId: '', spreadsheetName: makeSafeSheetName((bundle.profile && bundle.profile.shopName) || 'Firm', firmId, false), connectedEmail: '', permanentlyBound: false })) && ok;
+    ok = safeSetItem(firmKey(firmId, 'gstCfg', vaultIdOverride), JSON.stringify(bundle.gstCfg || Object.assign({}, DEFAULT_GST))) && ok;
     var docModeForDesign = normalizeDocMode(bundle.docMode);
     var normalizedModeDesigns = normalizeModeDesigns(bundle.modeDesigns, bundle.designCfg);
     var activeDesignCfg = normalizedModeDesigns[docModeForDesign] || normalizedModeDesigns.cash_memo;
-    ok = safeSetItem(firmKey(firmId, 'modeDesigns'), JSON.stringify(normalizedModeDesigns)) && ok;
-    ok = safeSetItem(firmKey(firmId, 'designCfg'), JSON.stringify(activeDesignCfg)) && ok;
-    ok = safeSetItem(firmKey(firmId, 'catalog'), JSON.stringify(bundle.catalog || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'parties'), JSON.stringify(bundle.parties || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'partyPricing'), JSON.stringify(bundle.partyPricing || {})) && ok;
-    ok = safeSetItem(firmKey(firmId, 'quoteMeta'), JSON.stringify(bundle.quoteMeta || { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' })) && ok;
-    ok = safeSetItem(firmKey(firmId, 'docMode'), bundle.docMode || 'cash_memo') && ok;
-    if (bundle.logo && isSafeImageDataUrl(bundle.logo)) ok = safeSetItem(firmKey(firmId, 'logo'), bundle.logo) && ok;
-    else safeRemoveItem(firmKey(firmId, 'logo'));
-    if (bundle.signature && isSafeImageDataUrl(bundle.signature)) ok = safeSetItem(firmKey(firmId, 'signature'), bundle.signature) && ok;
-    else safeRemoveItem(firmKey(firmId, 'signature'));
-    if (bundle.customQr && isSafeImageDataUrl(bundle.customQr)) ok = safeSetItem(firmKey(firmId, 'customQr'), bundle.customQr) && ok;
-    else safeRemoveItem(firmKey(firmId, 'customQr'));
+    ok = safeSetItem(firmKey(firmId, 'modeDesigns', vaultIdOverride), JSON.stringify(normalizedModeDesigns)) && ok;
+    ok = safeSetItem(firmKey(firmId, 'designCfg', vaultIdOverride), JSON.stringify(activeDesignCfg)) && ok;
+    ok = safeSetItem(firmKey(firmId, 'catalog', vaultIdOverride), JSON.stringify(bundle.catalog || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'parties', vaultIdOverride), JSON.stringify(bundle.parties || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'partyPricing', vaultIdOverride), JSON.stringify(bundle.partyPricing || {})) && ok;
+    ok = safeSetItem(firmKey(firmId, 'quoteMeta', vaultIdOverride), JSON.stringify(bundle.quoteMeta || { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' })) && ok;
+    ok = safeSetItem(firmKey(firmId, 'docMode', vaultIdOverride), bundle.docMode || 'cash_memo') && ok;
+    if (bundle.logo && isSafeImageDataUrl(bundle.logo)) ok = safeSetItem(firmKey(firmId, 'logo', vaultIdOverride), bundle.logo) && ok;
+    else safeRemoveItem(firmKey(firmId, 'logo', vaultIdOverride));
+    if (bundle.signature && isSafeImageDataUrl(bundle.signature)) ok = safeSetItem(firmKey(firmId, 'signature', vaultIdOverride), bundle.signature) && ok;
+    else safeRemoveItem(firmKey(firmId, 'signature', vaultIdOverride));
+    if (bundle.customQr && isSafeImageDataUrl(bundle.customQr)) ok = safeSetItem(firmKey(firmId, 'customQr', vaultIdOverride), bundle.customQr) && ok;
+    else safeRemoveItem(firmKey(firmId, 'customQr', vaultIdOverride));
     if (bundle.modeBranding && typeof bundle.modeBranding === 'object') {
-      ok = safeSetItem(firmKey(firmId, 'modeBranding'), JSON.stringify(bundle.modeBranding)) && ok;
+      ok = safeSetItem(firmKey(firmId, 'modeBranding', vaultIdOverride), JSON.stringify(bundle.modeBranding)) && ok;
     }
     if (bundle.theme === 'dark' || bundle.theme === 'light') {
-      ok = safeSetItem(firmKey(firmId, 'theme'), bundle.theme) && ok;
+      ok = safeSetItem(firmKey(firmId, 'theme', vaultIdOverride), bundle.theme) && ok;
     }
-    ok = safeSetItem(firmKey(firmId, 'termsNote'), bundle.termsNote || '') && ok;
-    ok = safeSetItem(firmKey(firmId, 'qrLockDefault'), bundle.qrLockDefault ? '1' : '0') && ok;
+    ok = safeSetItem(firmKey(firmId, 'termsNote', vaultIdOverride), bundle.termsNote || '') && ok;
+    ok = safeSetItem(firmKey(firmId, 'qrLockDefault', vaultIdOverride), bundle.qrLockDefault ? '1' : '0') && ok;
     return ok;
   }
 
-  function readFirmBundle(firmId) {
-    var memos = safeJsonParse(localStorage.getItem(firmKey(firmId, 'memos')), {}, firmKey(firmId, 'memos'));
+  function readFirmBundle(firmId, vaultIdOverride) {
+    var memos = safeJsonParse(localStorage.getItem(firmKey(firmId, 'memos', vaultIdOverride)), {}, firmKey(firmId, 'memos', vaultIdOverride));
     if (!memos || typeof memos !== 'object' || Array.isArray(memos)) memos = {};
     // Enforce strict firm_id stamp on every loaded memo
     Object.keys(memos).forEach(function (k) {
@@ -784,23 +831,23 @@
         if (!memos[k].firmId) memos[k].firmId = firmId;
       }
     });
-    var rawProfile = safeJsonParse(localStorage.getItem(firmKey(firmId, 'profile')), {}, firmKey(firmId, 'profile'));
+    var rawProfile = safeJsonParse(localStorage.getItem(firmKey(firmId, 'profile', vaultIdOverride)), {}, firmKey(firmId, 'profile', vaultIdOverride));
     var profile = Object.assign({}, DEFAULT_PROFILE, rawProfile);
     profile.docNumbering = normalizeDocNumbering(rawProfile && rawProfile.docNumbering);
     applyGlobalLicenseToProfile(profile);
 
     var driveMeta = Object.assign(
       { spreadsheetId: '', spreadsheetName: makeSafeSheetName(profile.shopName, firmId, firmId === 'firm_default_01'), connectedEmail: '', permanentlyBound: false },
-      safeJsonParse(localStorage.getItem(firmKey(firmId, 'driveMeta')), {}, firmKey(firmId, 'driveMeta'))
+      safeJsonParse(localStorage.getItem(firmKey(firmId, 'driveMeta', vaultIdOverride)), {}, firmKey(firmId, 'driveMeta', vaultIdOverride))
     );
-    var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(firmKey(firmId, 'gstCfg')), {}, firmKey(firmId, 'gstCfg')));
-    var rawDesignCfg = safeJsonParse(localStorage.getItem(firmKey(firmId, 'designCfg')), null, firmKey(firmId, 'designCfg'));
-    var rawModeDesigns = safeJsonParse(localStorage.getItem(firmKey(firmId, 'modeDesigns')), null, firmKey(firmId, 'modeDesigns'));
+    var gstCfg = Object.assign({}, DEFAULT_GST, safeJsonParse(localStorage.getItem(firmKey(firmId, 'gstCfg', vaultIdOverride)), {}, firmKey(firmId, 'gstCfg', vaultIdOverride)));
+    var rawDesignCfg = safeJsonParse(localStorage.getItem(firmKey(firmId, 'designCfg', vaultIdOverride)), null, firmKey(firmId, 'designCfg', vaultIdOverride));
+    var rawModeDesigns = safeJsonParse(localStorage.getItem(firmKey(firmId, 'modeDesigns', vaultIdOverride)), null, firmKey(firmId, 'modeDesigns', vaultIdOverride));
     var modeDesigns = normalizeModeDesigns(rawModeDesigns, rawDesignCfg);
-    var catalog = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalog')), {}, firmKey(firmId, 'catalog'));
+    var catalog = safeJsonParse(localStorage.getItem(firmKey(firmId, 'catalog', vaultIdOverride)), {}, firmKey(firmId, 'catalog', vaultIdOverride));
     if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) catalog = {};
-    var parties = safeJsonParse(localStorage.getItem(firmKey(firmId, 'parties')), {}, firmKey(firmId, 'parties'));
-    var partyPricing = safeJsonParse(localStorage.getItem(firmKey(firmId, 'partyPricing')), {}, firmKey(firmId, 'partyPricing'));
+    var parties = safeJsonParse(localStorage.getItem(firmKey(firmId, 'parties', vaultIdOverride)), {}, firmKey(firmId, 'parties', vaultIdOverride));
+    var partyPricing = safeJsonParse(localStorage.getItem(firmKey(firmId, 'partyPricing', vaultIdOverride)), {}, firmKey(firmId, 'partyPricing', vaultIdOverride));
     if (!partyPricing || typeof partyPricing !== 'object' || Array.isArray(partyPricing)) partyPricing = {};
     if (!parties || typeof parties !== 'object' || Array.isArray(parties)) parties = {};
     var deletedTombstones = safeJsonParse(localStorage.getItem(firmKey(firmId, 'deletedTombstones')), {}, firmKey(firmId, 'deletedTombstones'));
@@ -952,19 +999,135 @@
     return newReg;
   }
 
-  var registry = initOrMigrateRegistry();
-  // On startup, always open defaultFirmId if valid
-  var startupFirmId = registry.defaultFirmId || registry.activeFirmId || registry.firms[0].firmId;
-  registry.activeFirmId = startupFirmId;
-  safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(registry));
+  function loadOrInitVaultRegistry(vaultId) {
+    var v = String(vaultId || LOCAL_VAULT_ID);
+    if (v === LOCAL_VAULT_ID) {
+      return initOrMigrateRegistry();
+    }
+    var regKey = registryKeyForVault(v);
+    var reg = safeJsonParse(localStorage.getItem(regKey), null, regKey);
+    if (reg && Array.isArray(reg.firms) && reg.firms.length > 0) {
+      return reg;
+    }
+    var em = v.replace(/^vault:drive:/, '');
+    var now = new Date().toISOString();
+    // One-time seamless upgrade migration: if legacy local registry already has a firm bound to this email, clone it into this vault
+    var legacyReg = safeJsonParse(localStorage.getItem(KEYS.FIRMS_REGISTRY), null, KEYS.FIRMS_REGISTRY);
+    var legacyVault = loadFirmVault();
+    var vaultPtr = legacyVault[em] || null;
+    if (legacyReg && Array.isArray(legacyReg.firms)) {
+      var boundFirms = legacyReg.firms.filter(function (f) {
+        var fEm = normalizeVaultEmail(f.connectedEmail);
+        if (!fEm) {
+          try {
+            var lb = readFirmBundle(f.firmId, LOCAL_VAULT_ID);
+            fEm = normalizeVaultEmail(lb && lb.driveMeta && lb.driveMeta.connectedEmail);
+          } catch (e) {}
+        }
+        return fEm === em || (vaultPtr && vaultPtr.firmId === f.firmId && vaultPtr.isConfigured);
+      });
+      if (boundFirms.length > 0) {
+        var migratedFirms = [];
+        boundFirms.forEach(function (bf) {
+          var lb = readFirmBundle(bf.firmId, LOCAL_VAULT_ID);
+          if (lb && lb.driveMeta) {
+            lb.driveMeta.connectedEmail = em;
+            lb.driveMeta.permanentlyBound = true;
+            if (!lb.driveMeta.spreadsheetId && vaultPtr && vaultPtr.firmId === bf.firmId && vaultPtr.spreadsheetId) {
+              lb.driveMeta.spreadsheetId = vaultPtr.spreadsheetId;
+            }
+            if (!lb.driveMeta.spreadsheetName && bf.isLegacyDefault) {
+              lb.driveMeta.spreadsheetName = 'Cash_Memo_Studio_Database';
+            }
+          }
+          writeFirmBundle(bf.firmId, lb, v);
+          migratedFirms.push(Object.assign({}, bf, { connectedEmail: em }));
+        });
+        migratedFirms.sort(function (a, b) {
+          var aScore = (a.isLegacyDefault ? 10 : 0) + (!a.isAccountPlaceholder ? 5 : 0);
+          var bScore = (b.isLegacyDefault ? 10 : 0) + (!b.isAccountPlaceholder ? 5 : 0);
+          return bScore - aScore;
+        });
+        var migratedReg = {
+          version: 1,
+          vaultId: v,
+          activeFirmId: migratedFirms[0].firmId,
+          defaultFirmId: migratedFirms[0].firmId,
+          firms: migratedFirms,
+          migratedAt: now
+        };
+        safeSetItem(regKey, JSON.stringify(migratedReg));
+        return migratedReg;
+      }
+    }
+    var placeholderId = generateFirmId('Primary Business');
+    var placeholderProfile = Object.assign({}, DEFAULT_PROFILE, { updatedAt: now });
+    applyGlobalLicenseToProfile(placeholderProfile);
+    var placeholderBundle = {
+      memos: {},
+      deletedTombstones: {},
+      catalogTombstones: {},
+      partyTombstones: {},
+      pendingSync: false,
+      profile: placeholderProfile,
+      driveMeta: {
+        spreadsheetId: '',
+        spreadsheetName: makeSafeSheetName('Primary Business', placeholderId, false),
+        connectedEmail: em,
+        permanentlyBound: true
+      },
+      gstCfg: Object.assign({}, DEFAULT_GST),
+      modeDesigns: normalizeModeDesigns(null, DEFAULT_DESIGN),
+      designCfg: Object.assign({}, DEFAULT_DESIGN),
+      catalog: {},
+      parties: {},
+      partyPricing: {},
+      quoteMeta: { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' },
+      docMode: 'cash_memo',
+      logo: '',
+      signature: '',
+      customQr: '',
+      termsNote: '',
+      qrLockDefault: false
+    };
+    writeFirmBundle(placeholderId, placeholderBundle, v);
+    var newVaultReg = {
+      version: 1,
+      vaultId: v,
+      activeFirmId: placeholderId,
+      defaultFirmId: placeholderId,
+      firms: [{
+        firmId: placeholderId,
+        name: 'Primary Business',
+        gstin: '',
+        state: '24 - Gujarat',
+        connectedEmail: em,
+        spreadsheetId: '',
+        isLegacyDefault: false,
+        isAccountPlaceholder: true,
+        createdAt: now,
+        updatedAt: now
+      }]
+    };
+    safeSetItem(regKey, JSON.stringify(newVaultReg));
+    return newVaultReg;
+  }
 
-  var initialData = readFirmBundle(startupFirmId);
+  var registry = loadOrInitVaultRegistry(currentVaultId);
+  // On reload / pull-to-refresh, honor the active vault's activeFirmId first (never revert zd -> zdk!)
+  var startupFirmValid = registry.activeFirmId && registry.firms.some(function (f) { return f.firmId === registry.activeFirmId; });
+  var startupFirmId = startupFirmValid ? registry.activeFirmId : (registry.defaultFirmId || registry.firms[0].firmId);
+  registry.activeFirmId = startupFirmId;
+  safeSetItem(registryKeyForVault(currentVaultId), JSON.stringify(registry));
+
+  var initialData = readFirmBundle(startupFirmId, currentVaultId);
 
   function saveRegistry() {
-    return safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(registry));
+    return safeSetItem(registryKeyForVault(currentVaultId), JSON.stringify(registry));
   }
 
   var FIRM_VAULT_KEY = 'cms_firm_vault_by_email_v1';
+  var pendingLocalMerge = null;
 
   function loadFirmVault() {
     var v = safeJsonParse(localStorage.getItem(FIRM_VAULT_KEY), {}, FIRM_VAULT_KEY);
@@ -1074,7 +1237,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.03-V38.2.84-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.04-V38.2.85-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -1672,13 +1835,81 @@
         if (curMeta) {
           var curDm = window.CMS.state.driveMeta || {};
           var tagPrev = prevEm || String(curDm.connectedEmail || curMeta.connectedEmail || '').trim().toLowerCase();
-          if (tagPrev && tagPrev !== newEm) {
+          if (tagPrev && tagPrev !== newEm && currentVaultId !== LOCAL_VAULT_ID) {
             curMeta.connectedEmail = tagPrev;
             if (curDm.spreadsheetId) curMeta.spreadsheetId = String(curDm.spreadsheetId).trim();
             saveRegistry();
             recordFirmVaultEntry(tagPrev, curId);
           }
         }
+        var targetVaultId = getVaultIdForEmail(newEm);
+        var prevVaultId = currentVaultId;
+        if (prevVaultId === LOCAL_VAULT_ID && targetVaultId !== LOCAL_VAULT_ID) {
+          // Collect non-empty offline work from vault:local before switching to vault:drive:<email>
+          saveRegistry();
+          var collected = [];
+          registry.firms.forEach(function (f) {
+            var b = (f.firmId === curId) ? {
+              memos: window.CMS.state.memos || {},
+              deletedTombstones: window.CMS.state.deletedTombstones || {},
+              catalogTombstones: window.CMS.state.catalogTombstones || {},
+              partyTombstones: window.CMS.state.partyTombstones || {},
+              pendingSync: Boolean(window.CMS.state.pendingSync),
+              profile: window.CMS.state.profile || {},
+              driveMeta: window.CMS.state.driveMeta || {},
+              gstCfg: window.CMS.state.gstCfg || {},
+              modeDesigns: window.CMS.state.modeDesigns,
+              designCfg: window.CMS.state.designCfg,
+              catalog: window.CMS.state.catalog || {},
+              parties: window.CMS.state.parties || {},
+              partyPricing: window.CMS.state.partyPricing || {},
+              quoteMeta: window.CMS.state.quoteMeta || {},
+              docMode: window.CMS.state.docMode || 'cash_memo',
+              logo: window.CMS.state.logo || '',
+              signature: window.CMS.state.signature || '',
+              customQr: window.CMS.state.customQr || '',
+              modeBranding: window.CMS.state.modeBranding || null,
+              theme: window.CMS.state.theme || 'light',
+              termsNote: window.CMS.state.termsNote || '',
+              qrLockDefault: Boolean(window.CMS.state.qrLockDefault)
+            } : readFirmBundle(f.firmId, LOCAL_VAULT_ID);
+            var bShop = String((b.profile && b.profile.shopName) || f.name || '').trim();
+            var bEm = normalizeVaultEmail((b.driveMeta && b.driveMeta.connectedEmail) || f.connectedEmail || '');
+            var isPlaceholderShop = !bShop || bShop === 'YOUR SHOP NAME' || bShop === 'My Business' || bShop === 'Primary Business';
+            var hasWork = Object.keys(b.memos || {}).length > 0 || Object.keys(b.catalog || {}).length > 0 || Object.keys(b.parties || {}).length > 0 || (!f.isAccountPlaceholder && !isPlaceholderShop);
+            if (bEm && bEm !== newEm) {
+              // Pre-v38.2.85 firm already bound to another Drive email (e.g. zdk): seal it into its own Drive vault
+              var ownerVaultId = getVaultIdForEmail(bEm);
+              writeFirmBundle(f.firmId, sanitizeDeep(b), ownerVaultId);
+              var ownerRegKey = registryKeyForVault(ownerVaultId);
+              var ownerReg = safeJsonParse(localStorage.getItem(ownerRegKey), null, ownerRegKey);
+              if (!ownerReg || !Array.isArray(ownerReg.firms)) {
+                ownerReg = { version: 1, vaultId: ownerVaultId, activeFirmId: f.firmId, defaultFirmId: f.firmId, firms: [] };
+              }
+              if (!ownerReg.firms.some(function (x) { return x.firmId === f.firmId; })) {
+                ownerReg.firms.push(Object.assign({}, f, { connectedEmail: bEm }));
+              }
+              safeSetItem(ownerRegKey, JSON.stringify(ownerReg));
+              recordFirmVaultEntry(bEm, f.firmId);
+            } else if (hasWork && !bEm) {
+              collected.push({
+                name: isPlaceholderShop ? 'Offline Profile' : bShop,
+                bundle: sanitizeDeep(b)
+              });
+            }
+          });
+          pendingLocalMerge = collected.length ? { targetEmail: newEm, firms: collected } : null;
+        } else if (prevVaultId !== targetVaultId) {
+          // Case C (Drive <-> Drive switch): flush outgoing Drive vault, zero carry-over
+          saveRegistry();
+          pendingLocalMerge = null;
+        }
+
+        if (prevVaultId !== targetVaultId) {
+          setCurrentVaultId(targetVaultId);
+          registry = loadOrInitVaultRegistry(targetVaultId);
+        }
+
         var vault = loadFirmVault();
         var vaultEntry = vault[newEm] || null;
         var candidates = [];
@@ -1687,15 +1918,15 @@
           var b = null;
           if (!fEm) {
             try {
-              b = readFirmBundle(f.firmId);
+              b = readFirmBundle(f.firmId, targetVaultId);
               fEm = String((b && b.driveMeta && b.driveMeta.connectedEmail) || '').trim().toLowerCase();
               if (fEm) f.connectedEmail = fEm;
             } catch (e) {}
           }
           var matchesVault = Boolean(vaultEntry && vaultEntry.firmId === f.firmId);
-          if (fEm === newEm || matchesVault) {
+          if (fEm === newEm || matchesVault || targetVaultId.indexOf('vault:drive:') === 0) {
             if (!b) {
-              try { b = readFirmBundle(f.firmId); } catch (e) { b = {}; }
+              try { b = readFirmBundle(f.firmId, targetVaultId); } catch (e) { b = {}; }
             }
             var bShop = String((b && b.profile && b.profile.shopName) || f.name || '').trim();
             var bMemos = Object.keys((b && b.memos) || {}).length;
@@ -1705,6 +1936,7 @@
             if (matchesVault && vaultEntry.isConfigured) score += 1000;
             if (f.isLegacyDefault) score += 500;
             if (isNonPlaceholder) score += 200;
+            if (f.firmId === registry.activeFirmId && isNonPlaceholder) score += 150;
             if (bMemos > 0) score += 100 + Math.min(bMemos, 99);
             if (bSid) score += 50;
             candidates.push({ firm: f, score: score });
@@ -1713,9 +1945,7 @@
         candidates.sort(function (a, b) { return b.score - a.score; });
         var existing = candidates.length ? candidates[0].firm : null;
         if (existing) {
-          if (existing.firmId !== curId) {
-            this.switchFirm(existing.firmId, { skipFlush: true, skipDriveHook: true });
-          }
+          this.switchFirm(existing.firmId, { skipFlush: true, skipDriveHook: true });
           var exDm = window.CMS.state.driveMeta || {};
           exDm.connectedEmail = newEm;
           exDm.permanentlyBound = true;
@@ -1733,20 +1963,13 @@
           if (exDm.spreadsheetId) existing.spreadsheetId = String(exDm.spreadsheetId).trim();
           saveRegistry();
           recordFirmVaultEntry(newEm, existing.firmId);
-          return { switched: existing.firmId !== curId, reattached: true, firmId: existing.firmId };
-        }
-        var st = window.CMS.state;
-        var curShop = String((st.profile && st.profile.shopName) || '').trim();
-        var curHasMemos = Object.keys(st.memos || {}).length > 0;
-        var curBoundEm = String((curMeta && curMeta.connectedEmail) || (st.driveMeta && st.driveMeta.connectedEmail) || '').trim().toLowerCase();
-        var curLinkedSheet = String((st.driveMeta && st.driveMeta.spreadsheetId) || '').trim();
-        var curIsCleanUnbound = !curHasMemos && (!curShop || curShop === 'YOUR SHOP NAME' || curShop === 'My Business') && !curLinkedSheet && (!curBoundEm || curBoundEm === newEm);
-        if (curIsCleanUnbound && curMeta) {
-          curMeta.connectedEmail = newEm;
-          st.driveMeta.connectedEmail = newEm;
-          st.driveMeta.permanentlyBound = true;
-          saveRegistry();
-          return { switched: false, reattached: false, firmId: curMeta.firmId };
+          return {
+            switched: prevVaultId !== targetVaultId || existing.firmId !== curId,
+            reattached: !existing.isAccountPlaceholder,
+            vaultId: targetVaultId,
+            firmId: existing.firmId,
+            hasPendingLocalMerge: Boolean(pendingLocalMerge && pendingLocalMerge.firms.length)
+          };
         }
         var freshMeta = this.createFirm({
           name: 'Primary Business',
@@ -1754,7 +1977,202 @@
           isAccountPlaceholder: true
         });
         this.switchFirm(freshMeta.firmId, { skipFlush: true, skipDriveHook: true });
-        return { switched: true, reattached: false, firmId: freshMeta.firmId };
+        return {
+          switched: true,
+          reattached: false,
+          vaultId: targetVaultId,
+          firmId: freshMeta.firmId,
+          hasPendingLocalMerge: Boolean(pendingLocalMerge && pendingLocalMerge.firms.length)
+        };
+      },
+      getVaultId: function () {
+        return currentVaultId;
+      },
+      archiveAndClearLocalVault: function (reason) {
+        var now = new Date().toISOString();
+        var oldReg = safeJsonParse(localStorage.getItem(KEYS.FIRMS_REGISTRY), null, KEYS.FIRMS_REGISTRY);
+        if (oldReg && Array.isArray(oldReg.firms)) {
+          try {
+            var arch = safeJsonParse(localStorage.getItem(VAULT_ARCHIVE_KEY), [], VAULT_ARCHIVE_KEY);
+            if (!Array.isArray(arch)) arch = [];
+            arch.push({ archivedAt: now, reason: String(reason || 'merged'), firmIds: oldReg.firms.map(function (f) { return f.firmId; }) });
+            safeSetItem(VAULT_ARCHIVE_KEY, JSON.stringify(arch.slice(-10)));
+          } catch (e) {}
+          oldReg.firms.forEach(function (f) {
+            FIRM_MODULES.forEach(function (mod) {
+              safeRemoveItem(firmKey(f.firmId, mod, LOCAL_VAULT_ID));
+            });
+          });
+        }
+        var cleanProfile = Object.assign({}, DEFAULT_PROFILE, { updatedAt: now });
+        applyGlobalLicenseToProfile(cleanProfile);
+        var cleanBundle = {
+          memos: {},
+          deletedTombstones: {},
+          catalogTombstones: {},
+          partyTombstones: {},
+          pendingSync: false,
+          profile: cleanProfile,
+          driveMeta: { spreadsheetId: '', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: '', permanentlyBound: false },
+          gstCfg: Object.assign({}, DEFAULT_GST),
+          modeDesigns: normalizeModeDesigns(null, DEFAULT_DESIGN),
+          designCfg: Object.assign({}, DEFAULT_DESIGN),
+          catalog: {},
+          parties: {},
+          partyPricing: {},
+          quoteMeta: { validityDays: '15 Days', quoteNote: 'Prices subject to change after validity period.' },
+          docMode: 'cash_memo',
+          logo: '',
+          signature: '',
+          customQr: '',
+          termsNote: '',
+          qrLockDefault: false
+        };
+        writeFirmBundle('firm_default_01', cleanBundle, LOCAL_VAULT_ID);
+        var resetReg = {
+          version: 1,
+          activeFirmId: 'firm_default_01',
+          defaultFirmId: 'firm_default_01',
+          firms: [{
+            firmId: 'firm_default_01',
+            name: 'Primary Business',
+            gstin: '',
+            state: '24 - Gujarat',
+            isLegacyDefault: true,
+            isAccountPlaceholder: true,
+            createdAt: now,
+            updatedAt: now
+          }]
+        };
+        safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(resetReg));
+        if (currentVaultId === LOCAL_VAULT_ID) {
+          registry = resetReg;
+          this.switchFirm('firm_default_01', { skipFlush: true, skipDriveHook: true });
+        }
+        return true;
+      },
+      resolvePendingLocalMerge: function (opts) {
+        var o = opts || {};
+        var em = normalizeVaultEmail(o.email);
+        if (!pendingLocalMerge || normalizeVaultEmail(pendingLocalMerge.targetEmail) !== em) {
+          return { merged: false };
+        }
+        var localFirms = pendingLocalMerge.firms || [];
+        pendingLocalMerge = null;
+        if (!localFirms.length) return { merged: false };
+
+        var targetHasConfigured = registry.firms.some(function (f) {
+          return !f.isAccountPlaceholder && f.name && f.name !== 'Primary Business' && f.name !== 'YOUR SHOP NAME';
+        });
+        var targetHasData = Boolean(o.remoteHasData || targetHasConfigured);
+        var now = new Date().toISOString();
+
+        if (!targetHasData) {
+          // Case A: Empty Drive account -> seed vault:local into active firm and archive/clear vault:local
+          var first = localFirms[0];
+          var activeFid = window.CMS.state.activeFirmId;
+          var activeMeta = registry.firms.find(function (f) { return f.firmId === activeFid; });
+          var curDm = Object.assign({}, window.CMS.state.driveMeta || {}, {
+            connectedEmail: em,
+            permanentlyBound: true
+          });
+          var seededBundle = Object.assign({}, sanitizeDeep(first.bundle), {
+            driveMeta: curDm,
+            pendingSync: true
+          });
+          if (seededBundle.memos) {
+            Object.keys(seededBundle.memos).forEach(function (mk) {
+              if (seededBundle.memos[mk] && typeof seededBundle.memos[mk] === 'object') {
+                seededBundle.memos[mk].firmId = activeFid;
+              }
+            });
+          }
+          writeFirmBundle(activeFid, seededBundle, currentVaultId);
+          if (activeMeta) {
+            activeMeta.name = first.name || (seededBundle.profile && seededBundle.profile.shopName) || 'Primary Business';
+            activeMeta.isAccountPlaceholder = false;
+            activeMeta.connectedEmail = em;
+            activeMeta.updatedAt = now;
+            saveRegistry();
+          }
+          this.switchFirm(activeFid, { skipFlush: true, skipDriveHook: true });
+          recordFirmVaultEntry(em, activeFid);
+          this.archiveAndClearLocalVault('case_a_seeded');
+          return { merged: true, caseType: 'A', firmId: activeFid };
+        }
+
+        // Case B: Drive account already has cloud data -> keep cloud firm intact, append local firm(s) cleanly
+        var existingNames = registry.firms.map(function (f) { return String(f.name || '').trim().toLowerCase(); });
+        var remShop = String(o.remoteShopName || '').trim().toLowerCase();
+        if (remShop && existingNames.indexOf(remShop) === -1) existingNames.push(remShop);
+        var addedFirmIds = [];
+        var self = this;
+        localFirms.forEach(function (lf) {
+          var baseName = String(lf.name || 'Offline Profile').trim();
+          var finalName = baseName;
+          if (existingNames.indexOf(finalName.toLowerCase()) !== -1) {
+            var n = 1;
+            while (existingNames.indexOf((baseName + ' (' + n + ')').toLowerCase()) !== -1) n++;
+            finalName = baseName + ' (' + n + ')';
+          }
+          existingNames.push(finalName.toLowerCase());
+          var newFid = generateFirmId(finalName);
+          var newBundle = sanitizeDeep(lf.bundle || {});
+          var stampedMemos = {};
+          Object.keys(newBundle.memos || {}).forEach(function (mk) {
+            if (newBundle.memos[mk] && typeof newBundle.memos[mk] === 'object') {
+              stampedMemos[mk] = Object.assign({}, newBundle.memos[mk], { firmId: newFid });
+            }
+          });
+          newBundle.memos = stampedMemos;
+          newBundle.profile = Object.assign({}, newBundle.profile || DEFAULT_PROFILE, {
+            shopName: finalName,
+            setupDone: true,
+            updatedAt: now
+          });
+          applyGlobalLicenseToProfile(newBundle.profile);
+          newBundle.driveMeta = {
+            spreadsheetId: '',
+            spreadsheetName: makeSafeSheetName(finalName, newFid, false),
+            connectedEmail: em,
+            permanentlyBound: true
+          };
+          newBundle.pendingSync = true;
+          writeFirmBundle(newFid, newBundle, currentVaultId);
+          registry.firms.push({
+            firmId: newFid,
+            name: finalName,
+            gstin: (newBundle.gstCfg && newBundle.gstCfg.supplierGstin) || '',
+            state: (newBundle.gstCfg && newBundle.gstCfg.supplierState) || '24 - Gujarat',
+            connectedEmail: em,
+            spreadsheetId: '',
+            isLegacyDefault: false,
+            isAccountPlaceholder: false,
+            createdAt: now,
+            updatedAt: now
+          });
+          addedFirmIds.push(newFid);
+        });
+        saveRegistry();
+        if (window.CMS && window.CMS.renderFirmSwitcher) window.CMS.renderFirmSwitcher();
+        self.archiveAndClearLocalVault('case_b_appended');
+        return { merged: true, caseType: 'B', addedFirmIds: addedFirmIds };
+      },
+      switchToLocalVault: function () {
+        if (window.CMS.editor && window.CMS.editor.flushSave) {
+          try { window.CMS.editor.flushSave(); } catch (e) {}
+        }
+        saveRegistry();
+        pendingLocalMerge = null;
+        if (currentVaultId !== LOCAL_VAULT_ID) {
+          setCurrentVaultId(LOCAL_VAULT_ID);
+          registry = loadOrInitVaultRegistry(LOCAL_VAULT_ID);
+        }
+        var targetId = (registry.activeFirmId && registry.firms.some(function (f) { return f.firmId === registry.activeFirmId; }))
+          ? registry.activeFirmId
+          : (registry.defaultFirmId || registry.firms[0].firmId);
+        this.switchFirm(targetId, { skipFlush: true, skipDriveHook: true });
+        return { vaultId: LOCAL_VAULT_ID, firmId: targetId };
       },
       exportFirmBackup: function (firmId) {
         var fid = firmId || window.CMS.state.activeFirmId;
