@@ -52,12 +52,12 @@
 .invoice-content {
   position: absolute;
   inset: 0;
-  padding: 30px 36px 12px;
+  padding: 42px 36px 12px;
   z-index: 1;
   display: flex;
   flex-direction: column;
 }
-.header-block { text-align: center; position: relative; border-bottom: none; }
+.header-block { text-align: center; position: relative; border-bottom: none; padding-top: 2px; }
 .invoice-sheet.memo-align-left .header-block { text-align: left; }
 .invoice-sheet.memo-align-left .subtitle-wrap { justify-content: flex-start; }
 .invoice-sheet.memo-align-left .subtitle-line { display: none; }
@@ -66,7 +66,7 @@
   font-family: var(--memo-font-display);
   color: var(--memo-primary);
   font-size: calc(34px * var(--memo-font-scale));
-  line-height: 1.06;
+  line-height: 1.1;
   font-weight: 800;
   margin: 0;
   white-space: nowrap;
@@ -76,16 +76,16 @@
   font-weight: 700;
   letter-spacing: 2px;
   color: #52637a;
-  margin-top: 4px;
+  margin-top: 6px;
   text-transform: uppercase;
 }
-.subtitle-wrap { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.subtitle-wrap { margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 14px; }
 .subtitle-line { height: 1.5px; width: 96px; background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.45), var(--memo-accent, #c59b27)); }
 .subtitle-line.right { background: linear-gradient(90deg, var(--memo-accent, #c59b27), rgba(148, 163, 184, 0.45), transparent); }
 .subtitle {
   font-family: var(--memo-font-display);
   display: inline-block;
-  padding: 4px 24px;
+  padding: 5px 26px;
   background: var(--memo-primary);
   color: #ffffff;
   border-radius: calc(var(--memo-radius) * 0.5);
@@ -112,7 +112,7 @@
 .invoice-sheet.memo-style-classic-frame .invoice-content { border: 2px solid var(--memo-primary); margin: 14px; padding: 20px 22px 10px; }
 
 .info-card {
-  margin-top: 10px;
+  margin-top: 12px;
   background: linear-gradient(135deg, var(--memo-info-bg-1), var(--memo-info-bg-2));
   border: 1px solid #d2dceb;
   border-left: 4.5px solid var(--memo-primary);
