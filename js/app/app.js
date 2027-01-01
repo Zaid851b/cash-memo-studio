@@ -81,7 +81,12 @@
 
   function showSwUpdateToast(waitingWorker) {
     var host = $('toastHost');
-    if (!host || !waitingWorker || $('cmsSwUpdateToast')) return;
+    if (!host || !waitingWorker || waitingWorker.state === 'redundant' || $('cmsSwUpdateToast')) return;
+    if (waitingWorker.state === 'activated') {
+      swUpdateReloadRequested = true;
+      location.reload();
+      return;
+    }
     var el = document.createElement('div');
     el.id = 'cmsSwUpdateToast';
     el.className = 'toast toast-success show';
@@ -93,17 +98,47 @@
     host.appendChild(el);
     var updateBtn = $('cmsSwUpdateNowBtn');
     var laterBtn = $('cmsSwUpdateLaterBtn');
+    var fallbackTimer = null;
+    function finishReload() {
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      if (el && el.parentNode) el.remove();
+      if (!swReloading) {
+        swReloading = true;
+        location.reload();
+      }
+    }
+    if (waitingWorker.addEventListener) {
+      waitingWorker.addEventListener('statechange', function () {
+        if (swUpdateReloadRequested && waitingWorker.state === 'activated') {
+          finishReload();
+        }
+      });
+    }
     if (updateBtn) {
       updateBtn.addEventListener('click', function () {
         updateBtn.disabled = true;
         updateBtn.textContent = 'Updating...';
         try { if (CMS.editor && CMS.editor.flushSave) CMS.editor.flushSave(); } catch (e) {}
+        if (!waitingWorker || waitingWorker.state === 'redundant' || waitingWorker.state === 'activated') {
+          finishReload();
+          return;
+        }
         swUpdateReloadRequested = true;
-        try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { swUpdateReloadRequested = false; }
+        try {
+          waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        } catch (e) {
+          finishReload();
+          return;
+        }
+        fallbackTimer = setTimeout(finishReload, 1500);
       });
     }
     if (laterBtn) {
-      laterBtn.addEventListener('click', function () { el.remove(); });
+      laterBtn.addEventListener('click', function () {
+        swUpdateReloadRequested = false;
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        el.remove();
+      });
     }
   }
 
@@ -588,6 +623,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (swUpdateReloadRequested && !swReloading) {
           swReloading = true;
+          var toastEl = $('cmsSwUpdateToast');
+          if (toastEl && toastEl.parentNode) toastEl.remove();
           location.reload();
         }
       });
