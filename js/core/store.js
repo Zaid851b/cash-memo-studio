@@ -677,7 +677,7 @@
     var lic = {
       freeUsageCount: Math.max(0, Number(prev.freeUsageCount || 0) || 0, Number(prof.freeUsageCount || 0) || 0, mergedKeys.length),
       freeUsageKeys: mergedKeys.slice(-200),
-      playEntitlement: (prof.playEntitlement && typeof prof.playEntitlement === 'object') ? Object.assign({}, prof.playEntitlement) : (prev.playEntitlement || null),
+      playEntitlement: (prof.playEntitlement && typeof prof.playEntitlement === 'object') ? Object.assign({}, prof.playEntitlement) : null,
       maxSeenClockMs: Math.max(Number(prev.maxSeenClockMs || 0), Number(prof.maxSeenClockMs || 0)),
       buyerDeviceId: prof.buyerDeviceId || '',
       licenseActivated: Boolean(prof.licenseActivated),

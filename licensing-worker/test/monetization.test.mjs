@@ -1007,12 +1007,15 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
   vm.runInContext(PLAY_BILLING_JS, ctx);
   vm.runInContext(LICENSE_JS, ctx);
   ctx.CMS.license.init();
-  ctx.CMS.state.profile = {
-    setupDone: true,
-    buyerDeviceId: 'CMS-YDG87M',
-    playEntitlement: { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime', status: 'active', entitled: true, expiresAtMs: 0 }
-  };
-  ctx.CMS.license.refreshUI();
+  ctx.CMS.license.applyPlayEntitlement({
+    planType: 'lifetime',
+    purchaseType: 'inapp',
+    productId: 'cms_pro_lifetime',
+    status: 'active',
+    entitled: true,
+    expiresAtMs: 0
+  });
+  assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
 
   assert.equal(els.planBadge_lifetime.hidden, false);
   els.restorePlayPurchasesBtn.listeners.click();
@@ -1026,5 +1029,7 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
   assert.equal(els.buyPro_lifetime.hidden, false);
   assert.equal(els.freePlanBadge.textContent, 'Current Plan');
   assert.match(els.licenseErrorMsg.textContent, /reverted to Free plan/);
+  // Verify KEYS.GLOBAL_LICENSE no longer retains stale cms_pro_lifetime
+  assert.ok(!Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
   assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"playEntitlement":null')));
 });
