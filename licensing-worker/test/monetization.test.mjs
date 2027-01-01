@@ -383,6 +383,7 @@ test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that pres
   const ctx = vm.createContext(sandbox);
   vm.runInContext(CONFIG_JS, ctx);
   ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = null;
   vm.runInContext(STORE_JS, ctx);
   vm.runInContext(PLAY_BILLING_JS, ctx);
   vm.runInContext(LICENSE_JS, ctx);
@@ -421,6 +422,7 @@ test('M7. Forged localStorage CMSL and legacy PRO data cannot grant Pro offline'
   const ctx = vm.createContext(sandbox);
   vm.runInContext(CONFIG_JS, ctx);
   ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = null;
   vm.runInContext(STORE_JS, ctx);
   vm.runInContext(PLAY_BILLING_JS, ctx);
   vm.runInContext(LICENSE_JS, ctx);
@@ -489,6 +491,7 @@ test('M8. Temporary network outage preserves verified proof, while server revoca
   const ctx = vm.createContext(sandbox);
   vm.runInContext(CONFIG_JS, ctx);
   ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = null;
   vm.runInContext(STORE_JS, ctx);
   vm.runInContext(PLAY_BILLING_JS, ctx);
   vm.runInContext(LICENSE_JS, ctx);
@@ -543,6 +546,7 @@ test('M9. Client rejects missing, malformed, inconsistent expiry claims, and lic
   const ctx = vm.createContext(sandbox);
   vm.runInContext(CONFIG_JS, ctx);
   ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = null;
   vm.runInContext(STORE_JS, ctx);
   vm.runInContext(PLAY_BILLING_JS, ctx);
   vm.runInContext(LICENSE_JS, ctx);
@@ -642,6 +646,7 @@ test('M11. Proof portability check: rejected on distinct device ID, portable onl
     const ctx = vm.createContext(sandbox);
     vm.runInContext(CONFIG_JS, ctx);
     ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWK = pubJwk;
+  ctx.window.CMS_CONFIG.ENTITLEMENT_PUBLIC_JWKS = null;
     vm.runInContext(STORE_JS, ctx);
     vm.runInContext(PLAY_BILLING_JS, ctx);
     vm.runInContext(LICENSE_JS, ctx);
