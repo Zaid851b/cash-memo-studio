@@ -16,7 +16,8 @@ window.CMS_CONFIG = Object.assign({
   GOOGLE_CLIENT_ID: '', // Optional override for isolated staging; empty uses production default
   PLAY_PRODUCTS: {
     monthly: 'cms_pro_monthly',
-    yearly: 'cms_pro_yearly'
+    yearly: 'cms_pro_yearly',
+    lifetime: 'cms_pro_lifetime_v2'
   },
   PLAY_BASE_PLANS: {
     monthly: 'monthly-base',

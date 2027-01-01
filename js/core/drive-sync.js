@@ -577,7 +577,7 @@
           merged.playEntitlement = Object.assign({}, remotePlay || localPlay || {});
           if (!remotePlay && !localPlay) merged.playEntitlement = null;
         }
-        if (merged.playEntitlement && (maxRevokedTs >= parseTs(merged.playEntitlement.lastVerifiedAt) || merged.playEntitlement.planType === 'lifetime')) {
+        if (merged.playEntitlement && (maxRevokedTs >= parseTs(merged.playEntitlement.lastVerifiedAt) || (merged.playEntitlement.planType === 'lifetime' && merged.playEntitlement.productId !== 'cms_pro_lifetime_v2'))) {
           merged.playEntitlement = null;
         }
         if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;

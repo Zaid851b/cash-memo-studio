@@ -88,11 +88,11 @@
   }
 
   function purchasePlan(planType, buyerId) {
-    if (planType !== 'monthly' && planType !== 'yearly') {
+    if (planType !== 'monthly' && planType !== 'yearly' && planType !== 'lifetime') {
       return Promise.resolve({
         ok: false,
         reason: 'plan_unavailable',
-        message: 'Only Monthly and Yearly Pro subscriptions are available for purchase.'
+        message: 'Selected Pro plan is not available for purchase.'
       });
     }
     var productId = getProductId(planType);

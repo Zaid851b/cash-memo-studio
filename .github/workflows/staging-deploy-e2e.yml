@@ -302,7 +302,7 @@ jobs:
             }
             if (
               !wOut.includes("PLAY_PACKAGE_NAME = \"io.github.zaid851b.cashmemostudio\"") ||
-              !wOut.includes("PLAY_PRODUCT_IDS_JSON = \x27{\"monthly\":\"cms_pro_monthly\",\"yearly\":\"cms_pro_yearly\",\"lifetime\":\"cms_pro_lifetime\"}\x27") ||
+              !wOut.includes("PLAY_PRODUCT_IDS_JSON = \x27{\"monthly\":\"cms_pro_monthly\",\"yearly\":\"cms_pro_yearly\",\"lifetime\":\"cms_pro_lifetime_v2\"}\x27") ||
               !wOut.includes("PLAY_BASE_PLANS_JSON = \x27{\"monthly\":\"monthly-base\",\"yearly\":\"yearly-base\"}\x27")
             ) {
               throw new Error("Missing expected staging Play Billing vars in generated Wrangler config.");
