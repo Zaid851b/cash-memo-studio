@@ -421,7 +421,7 @@
     var p = CMS.state.profile;
     var dCfg = CMS.getDesignForMode ? CMS.getDesignForMode('cash_memo') : (CMS.state.designCfg || {});
     var showSno = dCfg.showSnoCol !== false;
-    var customMinRows = dCfg.minTableRows != null ? Math.max(4, Math.min(16, Number(dCfg.minTableRows) || 12)) : calc.lastPageRowCapacity;
+    var customMinRows = dCfg.minTableRows != null ? Math.max(4, Math.min(16, Number(dCfg.minTableRows) || 15)) : calc.lastPageRowCapacity;
     var memoNo = $('memoNo').value, memoDate = $('memoDate').value;
     var client = $('clientName').value.trim(), loc = $('location').value.trim(), mobile = $('clientMobile').value.trim();
     var pages = buildPaginatedChunks(calc.activeItems, customMinRows);

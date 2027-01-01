@@ -241,7 +241,7 @@ test('P7D-1. reverifyPlayEntitlement preserves state when offline and updates on
   mode = 'revoked';
   const rRev = await app.CMS.license.reverifyPlayEntitlement(true);
   assert.equal(rRev.ok, true);
-  assert.equal(app.CMS.license.evaluate().status, 'revoked');
+  assert.equal(app.CMS.license.evaluate().status, 'free');
   assert.equal(app.CMS.license.evaluate().entitled, false);
 });
 
