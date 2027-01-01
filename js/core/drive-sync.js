@@ -119,13 +119,14 @@
     scrubLegacyTokenStorage(fid);
   }
 
+  var CANONICAL_SHEET_NAME = 'Cash Memo Studio Database';
+
   function getActiveSheetName() {
     var dm = CMS.state.driveMeta || {};
-    if (dm.spreadsheetName) return dm.spreadsheetName;
-    var active = CMS.firms && CMS.firms.getActive ? CMS.firms.getActive() : null;
-    if (active && active.isLegacyDefault) return 'Cash_Memo_Studio_Database';
-    var clean = String((active && active.name) || CMS.state.profile.shopName || 'Business').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'Business';
-    return 'Cash_Memo_Studio_Firm_' + clean + '_' + String(CMS.state.activeFirmId || '').slice(-6);
+    if (dm.spreadsheetName && dm.spreadsheetName.indexOf('Cash_Memo_Studio_Firm_Primary_Business_') !== 0) {
+      return dm.spreadsheetName;
+    }
+    return CANONICAL_SHEET_NAME;
   }
 
   function updateSyncBadge(state, errMsg) {
@@ -391,13 +392,13 @@
 
     // Defer persisting any new spreadsheetId until pullData validation & Option-3 confirmation succeed
     return check.then(function (ok) {
-      if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: sheetTitle };
+      if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: dm.spreadsheetName || sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
           return { spreadsheetId: d.files[0].id, spreadsheetName: d.files[0].name || sheetTitle };
         }
         // Fallback discovery: match any existing Cash_Memo_Studio_Firm_* sheet for this firm suffix (e.g. _ult_01)
-        // so renaming a firm offline (e.g. "sc" vs "Bastawala Bearing Stores") still finds the cloud sheet.
+        // or canonical Cash Memo Studio Database / Cash_Memo_Studio_Database sheet.
         var activeMeta = (CMS.firms && CMS.firms.getActive) ? CMS.firms.getActive() : null;
         var curShop = String((CMS.state && CMS.state.profile && CMS.state.profile.shopName) || '').trim();
         var isPlaceholderWorkspace = Boolean(
@@ -405,15 +406,15 @@
           ((!curShop || curShop === 'YOUR SHOP NAME' || curShop === 'My Business') && Object.keys((CMS.state && CMS.state.memos) || {}).length === 0)
         );
         var fidSuffix = String((CMS.state && CMS.state.activeFirmId) || '').slice(-6);
-        var broadQ = encodeURIComponent("name contains 'Cash_Memo_Studio_' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+        var broadQ = encodeURIComponent("(name contains 'Cash_Memo_Studio_' or name contains 'Cash Memo Studio') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
         return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + broadQ + '&orderBy=modifiedTime%20desc&fields=files(id,name)').then(function (bd) {
           var files = (bd && bd.files) || [];
           var suffixMatch = fidSuffix
             ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
             : null;
-          var dbMatch = (isPlaceholderWorkspace || (CMS.state && CMS.state.activeFirmId === 'firm_default_01') || (activeMeta && activeMeta.isLegacyDefault))
-            ? files.find(function (f) { return f && f.name === 'Cash_Memo_Studio_Database'; })
-            : null;
+          var dbMatch = files.find(function (f) {
+            return f && (f.name === CANONICAL_SHEET_NAME || f.name === 'Cash_Memo_Studio_Database');
+          }) || null;
           var legacyMatch = (!suffixMatch && !dbMatch && ((CMS.state && CMS.state.activeFirmId === 'firm_default_01') || isPlaceholderWorkspace))
             ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })
             : null;
@@ -424,12 +425,12 @@
           return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
             method: 'POST',
             body: JSON.stringify({
-              properties: { title: sheetTitle },
+              properties: { title: CANONICAL_SHEET_NAME },
               sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
             })
           }).then(function (c) {
             if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-            return { spreadsheetId: c.spreadsheetId, spreadsheetName: sheetTitle };
+            return { spreadsheetId: c.spreadsheetId, spreadsheetName: CANONICAL_SHEET_NAME };
           });
         });
       });
