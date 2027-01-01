@@ -168,7 +168,11 @@ test('P7B-4. evaluate() distinguishes free, pro (monthly/yearly/lifetime), expir
   CMS.state.profile.playEntitlement = { planType: 'yearly', purchaseType: 'subscription', status: 'expired', expiresAtMs: past };
   assert.equal(CMS.license.evaluate().entitled, false);
 
-  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0 };
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime_v2', status: 'active', expiresAtMs: 0 };
+  assert.equal(CMS.license.evaluate().status, 'pro');
+  assert.equal(CMS.license.evaluate().entitled, true);
+
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime', status: 'active', expiresAtMs: 0 };
   assert.equal(CMS.license.evaluate().status, 'free');
   assert.equal(CMS.license.evaluate().entitled, false);
 
@@ -209,11 +213,16 @@ test('P7B-6. store.js GlobalLicense persistence preserves freeUsageCount and pla
   assert.equal(saved.freeUsageCount, 12);
   assert.equal(saved.playEntitlement.planType, 'yearly');
 
-  // Lifetime is stripped from GlobalLicense persistence
-  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0 };
+  // Retired cms_pro_lifetime is stripped from GlobalLicense persistence, while cms_pro_lifetime_v2 is preserved
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime', status: 'active', expiresAtMs: 0 };
   CMS.saveProfile();
-  const savedAfterLifetime = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
-  assert.equal(savedAfterLifetime.playEntitlement, null);
+  const savedAfterOldLifetime = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
+  assert.equal(savedAfterOldLifetime.playEntitlement, null);
+
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime_v2', status: 'active', expiresAtMs: 0 };
+  CMS.saveProfile();
+  const savedAfterV2Lifetime = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
+  assert.equal(savedAfterV2Lifetime.playEntitlement.productId, 'cms_pro_lifetime_v2');
 });
 
 test('P7B-7. customer invoice UPI QR remains intact and no admin secrets leak', () => {
@@ -251,15 +260,16 @@ test('P7D-1. reverifyPlayEntitlement preserves state when offline and updates on
   assert.equal(app.CMS.license.evaluate().entitled, false);
 });
 
-test('P7D-2. index.html shows Monthly/Yearly pricing tiers (₹99/₹999) without Lifetime, 7-day trial, or CMSL prompts', () => {
+test('P7D-2. index.html shows Monthly/Yearly/Lifetime-v2 pricing tiers (₹99/₹999/₹1,599) without ₹2,000, 7-day trial, or CMSL prompts', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('7-Day Free Trial'));
   assert.ok(!html.includes('CMSL-XXXX'));
   assert.ok(!html.includes('₹2,000'));
-  assert.ok(!html.includes('Pro Lifetime'));
-  assert.ok(!html.includes('buyPro_lifetime'));
   assert.ok(html.includes('₹99'));
   assert.ok(html.includes('₹999'));
+  assert.ok(html.includes('₹1,599'));
+  assert.ok(html.includes('Pro Lifetime'));
+  assert.ok(html.includes('buyPro_lifetime'));
   assert.ok(html.includes('Restore Purchases'));
   assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
   assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));

@@ -6,7 +6,8 @@
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PRODUCT_ID_RE = /^[a-z0-9][a-z0-9._-]{1,127}$/;
 const PURCHASE_TOKEN_RE = /^[A-Za-z0-9._\-+/=]{16,512}$/;
-const PLAN_PRIORITY = { yearly: 2, monthly: 1 };
+const PLAN_PRIORITY = { lifetime: 3, yearly: 2, monthly: 1 };
+const RETIRED_PRODUCT_IDS = new Set(['cms_pro_lifetime']);
 const ENTITLED_STATUSES = new Set(['active', 'grace', 'cancelled']);
 
 const encoder = new TextEncoder();
@@ -46,15 +47,16 @@ export function getPlayConfig(env) {
     productIds = {};
   }
   const reverseMap = {};
-  for (const plan of ['monthly', 'yearly']) {
+  for (const plan of ['monthly', 'yearly', 'lifetime']) {
     const pid = String(productIds[plan] || '').trim();
-    if (pid && PRODUCT_ID_RE.test(pid)) reverseMap[pid] = plan;
+    if (pid && PRODUCT_ID_RE.test(pid) && !RETIRED_PRODUCT_IDS.has(pid)) {
+      reverseMap[pid] = plan;
+    }
   }
-  const retiredProductIds = new Set();
-  const retiredLifetimePid = String(productIds.lifetime || 'cms_pro_lifetime').trim();
-  if (retiredLifetimePid && PRODUCT_ID_RE.test(retiredLifetimePid)) {
-    retiredProductIds.add(retiredLifetimePid);
+  if (!Object.values(reverseMap).includes('lifetime') && !productIds.lifetime) {
+    reverseMap.cms_pro_lifetime_v2 = 'lifetime';
   }
+  const retiredProductIds = new Set(RETIRED_PRODUCT_IDS);
   let sa = null;
   try {
     if (env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) {
@@ -265,7 +267,7 @@ export async function handlePlayVerify({ env, body, ipHash, allowRebind = false 
   const productId = String(body.productId || '').trim();
   const purchaseToken = String(body.purchaseToken || '').trim();
   const planType = cfg.reverseMap[productId];
-  const purchaseType = planType ? 'subscription' : '';
+  const purchaseType = planType === 'lifetime' ? 'inapp' : (planType ? 'subscription' : '');
 
   if (!BUYER_ID_RE.test(buyerId) || !PRODUCT_ID_RE.test(productId) || !PURCHASE_TOKEN_RE.test(purchaseToken)) {
     return { status: 400, body: { ok: false, reason: 'invalid_format' } };
@@ -436,10 +438,12 @@ export async function handlePlayStatus({ env, body }) {
   const list = (rows && rows.results ? rows.results : [])
     .map(formatEntitlement)
     .filter(Boolean)
-    .map((ent) => (ent.planType === 'lifetime' ? { ...ent, status: 'revoked', entitled: false } : ent));
+    .map((ent) => (RETIRED_PRODUCT_IDS.has(ent.productId) || (ent.planType === 'lifetime' && ent.productId === 'cms_pro_lifetime')
+      ? { ...ent, status: 'revoked', entitled: false }
+      : ent));
   let best = null;
   for (const ent of list) {
-    if (ent.entitled && (ent.planType === 'monthly' || ent.planType === 'yearly') && (!best || (PLAN_PRIORITY[ent.planType] || 0) > (PLAN_PRIORITY[best.planType] || 0))) {
+    if (ent.entitled && (ent.planType === 'monthly' || ent.planType === 'yearly' || ent.planType === 'lifetime') && (!best || (PLAN_PRIORITY[ent.planType] || 0) > (PLAN_PRIORITY[best.planType] || 0))) {
       best = ent;
     }
   }

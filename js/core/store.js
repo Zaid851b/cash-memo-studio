@@ -680,7 +680,7 @@
       var s = String(k || '').trim();
       if (s && !seen[s]) { seen[s] = true; mergedKeys.push(s); }
     });
-    var sanitizedPlay = (prof.playEntitlement && typeof prof.playEntitlement === 'object' && prof.playEntitlement.planType !== 'lifetime')
+    var sanitizedPlay = (prof.playEntitlement && typeof prof.playEntitlement === 'object' && (prof.playEntitlement.planType !== 'lifetime' || prof.playEntitlement.productId === 'cms_pro_lifetime_v2'))
       ? Object.assign({}, prof.playEntitlement)
       : null;
     var lic = {
@@ -731,7 +731,7 @@
       var gpTs = Date.parse(lic.playEntitlement.lastVerifiedAt || '') || 0;
       if (!prof.playEntitlement || gpTs >= lpTs) prof.playEntitlement = Object.assign({}, lic.playEntitlement);
     }
-    if (prof.playEntitlement && ((effectiveRevokedTs >= (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) || prof.playEntitlement.planType === 'lifetime')) {
+    if (prof.playEntitlement && ((effectiveRevokedTs >= (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) || (prof.playEntitlement.planType === 'lifetime' && prof.playEntitlement.productId !== 'cms_pro_lifetime_v2'))) {
       prof.playEntitlement = null;
     }
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
@@ -1020,7 +1020,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.01.06-V38.2.79-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.01.07-V38.2.80-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,

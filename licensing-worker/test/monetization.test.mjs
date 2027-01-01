@@ -107,7 +107,7 @@ function makeEnv(playFetch) {
     PLAY_PRODUCT_IDS_JSON: JSON.stringify({
       monthly: 'cms_pro_monthly_99',
       yearly: 'cms_pro_yearly_999',
-      lifetime: 'cms_pro_lifetime_2000'
+      lifetime: 'cms_pro_lifetime_v2'
     }),
     __PLAY_API_FETCH: playFetch
   };
@@ -138,7 +138,7 @@ function createFrontendApp() {
     location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio-staging/' },
     navigator: { onLine: true },
     TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
-    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', PLAY_PRODUCTS: { monthly: 'cms_pro_monthly_99', yearly: 'cms_pro_yearly_999', lifetime: 'cms_pro_lifetime_2000' } },
+    CMS_CONFIG: { LICENSE_BACKEND_URL: 'https://cms-licensing-staging.example.workers.dev', PLAY_PRODUCTS: { monthly: 'cms_pro_monthly_99', yearly: 'cms_pro_yearly_999', lifetime: 'cms_pro_lifetime_v2' } },
     CMS: {
       $: () => null,
       state: { memos: {}, profile: {}, driveMeta: {}, activeFirmId: 'firm_default_01' },
@@ -219,7 +219,7 @@ test('M3. Backend verifies and acknowledges monthly, yearly, and lifetime purcha
         lineItems: [{ productId: 'cms_pro_monthly_99', expiryTime: futureIso, autoRenewingPlan: { autoRenewEnabled: true } }]
       }), { status: 200 });
     }
-    if (url.includes('purchases/products/cms_pro_lifetime_2000')) {
+    if (url.includes('purchases/products/cms_pro_lifetime_v2')) {
       return new Response(JSON.stringify({
         purchaseState: 0,
         acknowledgementState: 0,
@@ -239,15 +239,26 @@ test('M3. Backend verifies and acknowledges monthly, yearly, and lifetime purcha
   assert.equal(subRes.json.planType, 'monthly');
   assert.equal(subRes.json.acknowledged, true);
 
-  const lifeRes = await callWorker(env, '/api/v1/play/verify', {
+  const lifeV2Res = await callWorker(env, '/api/v1/play/verify', {
+    buyerId: 'CMS-LIF002',
+    productId: 'cms_pro_lifetime_v2',
+    purchaseToken: 'tok_lifetime_v2_valid_123456'
+  });
+  assert.equal(lifeV2Res.status, 200);
+  assert.equal(lifeV2Res.json.entitled, true);
+  assert.equal(lifeV2Res.json.planType, 'lifetime');
+  assert.equal(lifeV2Res.json.productId, 'cms_pro_lifetime_v2');
+  assert.equal(ackCalls.length, 2);
+
+  // Old retired cms_pro_lifetime remains 403 plan_retired
+  const oldLifeRes = await callWorker(env, '/api/v1/play/verify', {
     buyerId: 'CMS-LIF001',
-    productId: 'cms_pro_lifetime_2000',
+    productId: 'cms_pro_lifetime',
     purchaseToken: 'tok_lifetime_valid_123456'
   });
-  assert.equal(lifeRes.status, 403);
-  assert.equal(lifeRes.json.entitled, false);
-  assert.equal(lifeRes.json.reason, 'plan_retired');
-  assert.equal(ackCalls.length, 1);
+  assert.equal(oldLifeRes.status, 403);
+  assert.equal(oldLifeRes.json.entitled, false);
+  assert.equal(oldLifeRes.json.reason, 'plan_retired');
 });
 
 test('M4. Backend handles subscription renewal, expiry, cancellation, grace period, hold, and refund/revocation', async () => {
@@ -289,7 +300,7 @@ test('M5. Backend prevents duplicate binding, rejects invalid tokens, and suppor
   const futureIso = new Date(Date.now() + 30 * 86400000).toISOString();
   const env = makeEnv(async (url) => {
     if (url.includes('tok_invalid_00000000')) return new Response(JSON.stringify({ error: { code: 404 } }), { status: 404 });
-    if (url.includes('purchases/products/cms_pro_lifetime_2000')) {
+    if (url.includes('purchases/products/cms_pro_lifetime_v2')) {
       return new Response(JSON.stringify({ purchaseState: 0, acknowledgementState: 1, orderId: 'GPA.LIFE' }), { status: 200 });
     }
     return new Response(JSON.stringify({
@@ -695,7 +706,7 @@ test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, 
   ctx.window = ctx;
   vm.runInNewContext(CONFIG_JS + overrideJs, ctx);
   const cfg = ctx.window.CMS_CONFIG;
-  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && !('lifetime' in cfg.PLAY_PRODUCTS));
+  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && cfg.PLAY_PRODUCTS.lifetime === 'cms_pro_lifetime_v2');
   assert.ok(cfg.PLAY_BASE_PLANS && 'monthly' in cfg.PLAY_BASE_PLANS && 'yearly' in cfg.PLAY_BASE_PLANS);
   assert.ok('PIN_BACKEND_URL' in cfg);
   assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
@@ -821,11 +832,11 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
   assert.match(els.planMeta_yearly.textContent, /^Access until /);
 
   // 3. Lifetime active disables monthly & yearly Subscribe buttons
-  // 5. Retired Lifetime entitlement cannot grant Pro and leaves Monthly/Yearly purchasable
+  // 5. Fresh Lifetime v2 (cms_pro_lifetime_v2) grants Pro and disables Monthly/Yearly; old cms_pro_lifetime stays rejected
   ctx.CMS.license.applyPlayEntitlement({
     entitlementId: 'ent-l1',
     planType: 'lifetime',
-    purchaseType: 'one_time',
+    purchaseType: 'inapp',
     productId: 'cms_pro_lifetime',
     status: 'active',
     entitled: true,
@@ -834,9 +845,26 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
     expiresAtMs: 0
   }, { allowOverrideRevoke: true });
   assert.equal(ctx.CMS.license.evaluate().entitled, false);
-  assert.equal(els.buyPro_monthly.hidden, false);
-  assert.equal(els.buyPro_monthly.disabled, false);
-  assert.equal(els.buyPro_yearly.disabled, false);
+
+  ctx.CMS.license.applyPlayEntitlement({
+    entitlementId: 'ent-l2',
+    planType: 'lifetime',
+    purchaseType: 'inapp',
+    productId: 'cms_pro_lifetime_v2',
+    status: 'active',
+    entitled: true,
+    acknowledged: true,
+    autoRenewing: false,
+    expiresAtMs: 0
+  }, { allowOverrideRevoke: true });
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+  assert.equal(ctx.CMS.license.evaluate().planType, 'lifetime');
+  assert.equal(els.planBadge_lifetime.hidden, false);
+  assert.equal(els.buyPro_lifetime.hidden, true);
+  assert.equal(els.buyPro_monthly.disabled, true);
+  assert.equal(els.buyPro_monthly.textContent, 'Covered by Lifetime');
+  assert.equal(els.buyPro_yearly.disabled, true);
+  assert.equal(els.buyPro_yearly.textContent, 'Covered by Lifetime');
 });
 
 test('M14. clientAppUnavailable maps to friendly message and shows Retry/Restore actions in Plans modal', async () => {
@@ -913,10 +941,10 @@ test('M15. Retired lifetime verify fails closed and authoritative empty restore 
     lineItems: [{ productId: 'cms_pro_monthly_99', expiryTime: futureIso, autoRenewingPlan: { autoRenewEnabled: true } }]
   }), { status: 200 }));
 
-  // 1. Lifetime verify fails closed with 403 plan_retired
+  // 1. Old cms_pro_lifetime verify fails closed with 403 plan_retired
   const vLife = await callWorker(env, '/api/v1/play/verify', {
     buyerId: 'CMS-YDG87M',
-    productId: 'cms_pro_lifetime_2000',
+    productId: 'cms_pro_lifetime',
     purchaseToken: 'tok_ydg_lifetime_123456'
   });
   assert.equal(vLife.status, 403);
@@ -1404,12 +1432,17 @@ test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements 
   assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
 });
 
-test('M23. Lifetime purchase option is removed from PLAY_PRODUCTS and blocked in purchasePlan', async () => {
-  let dgsCalled = false;
+test('M23. Lifetime v2 (cms_pro_lifetime_v2) is wired in PLAY_PRODUCTS and allowed in purchasePlan', async () => {
+  let seenSku = '';
   const sandbox = {
     console, crypto, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error,
-    getDigitalGoodsService: async () => { dgsCalled = true; return null; },
-    PaymentRequest: function () {},
+    getDigitalGoodsService: async () => ({
+      getDetails: async (skus) => { seenSku = skus[0]; return [{ itemId: skus[0], title: 'Pro Lifetime', price: { currency: 'INR', value: '1599' } }]; }
+    }),
+    PaymentRequest: function () {
+      return { show: async () => ({ details: { purchaseToken: 'tok_v2_life_1234567890' }, complete: async () => {} }) };
+    },
+    fetch: async () => new Response(JSON.stringify({ ok: true, entitled: true, planType: 'lifetime', productId: 'cms_pro_lifetime_v2', status: 'active' }), { status: 200 }),
     location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
     CMS: {}
   };
@@ -1418,12 +1451,12 @@ test('M23. Lifetime purchase option is removed from PLAY_PRODUCTS and blocked in
   vm.runInContext(CONFIG_JS, ctx);
   vm.runInContext(PLAY_BILLING_JS, ctx);
 
-  assert.equal(ctx.window.CMS_CONFIG.PLAY_PRODUCTS.lifetime, undefined);
-  assert.equal(ctx.CMS.playBilling.getProductId('lifetime'), '');
+  assert.equal(ctx.window.CMS_CONFIG.PLAY_PRODUCTS.lifetime, 'cms_pro_lifetime_v2');
+  assert.equal(ctx.CMS.playBilling.getProductId('lifetime'), 'cms_pro_lifetime_v2');
   const res = await ctx.CMS.playBilling.purchasePlan('lifetime', 'CMS-TST123');
-  assert.equal(res.ok, false);
-  assert.equal(res.reason, 'plan_unavailable');
-  assert.equal(dgsCalled, false);
+  assert.equal(seenSku, 'cms_pro_lifetime_v2');
+  assert.equal(res.ok, true);
+  assert.equal(res.data.productId, 'cms_pro_lifetime_v2');
 });
 
 test('M24. Cached Lifetime & CMSL grandfathered state in localStorage/profile is stripped on init & evaluate', () => {

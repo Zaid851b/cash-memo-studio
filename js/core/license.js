@@ -248,7 +248,7 @@
     }
     var effectiveNow = Math.max(nowMs, Number(p.maxSeenClockMs || 0));
 
-    if (ent && ent.planType === 'lifetime') {
+    if (ent && ent.planType === 'lifetime' && ent.productId !== 'cms_pro_lifetime_v2') {
       p.playEntitlement = null;
       ent = null;
     }
@@ -266,7 +266,7 @@
       };
     }
 
-    if (ent && (ent.planType === 'monthly' || ent.planType === 'yearly') && ENTITLED_STATUSES[ent.status]) {
+    if (ent && (ent.planType === 'monthly' || ent.planType === 'yearly' || (ent.planType === 'lifetime' && ent.productId === 'cms_pro_lifetime_v2')) && ENTITLED_STATUSES[ent.status]) {
       var exp = Number(ent.expiresAtMs || 0);
       var isExpired = ent.purchaseType === 'subscription' && exp > 0 && exp <= effectiveNow;
       if (!isExpired) {
@@ -352,7 +352,7 @@
   function applyPlayEntitlement(ent, opts) {
     opts = opts || {};
     var p = CMS.state.profile;
-    var isAllowedPlan = Boolean(ent && typeof ent === 'object' && (ent.planType === 'monthly' || ent.planType === 'yearly'));
+    var isAllowedPlan = Boolean(ent && typeof ent === 'object' && (ent.planType === 'monthly' || ent.planType === 'yearly' || (ent.planType === 'lifetime' && ent.productId === 'cms_pro_lifetime_v2')));
     var isEntitled = Boolean(isAllowedPlan && (ent.entitled || ENTITLED_STATUSES[ent.status]) && ent.status !== 'revoked');
     if (!ent || typeof ent !== 'object' || !isEntitled) {
       _entitlementSeq += 1;
@@ -411,9 +411,11 @@
     var isCancelled = Boolean(info && info.playStatus === 'cancelled');
     var activePlan = info.entitled ? (info.planType || '') : '';
     var isPlaySub = activePlan === 'monthly' || activePlan === 'yearly';
+    var isLifetime = activePlan === 'lifetime';
     var defaultLabels = {
       monthly: 'Subscribe ₹99/mo',
-      yearly: 'Subscribe ₹999/yr'
+      yearly: 'Subscribe ₹999/yr',
+      lifetime: 'Buy Lifetime ₹1,599'
     };
 
     if ($('freePlanBadge')) {
@@ -421,7 +423,7 @@
       $('freePlanBadge').className = info.entitled ? 'badge' : 'badge badge-paid';
     }
 
-    ['monthly', 'yearly'].forEach(function (plan) {
+    ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
       var card = $('planCard_' + plan);
       var badge = $('planBadge_' + plan);
       var meta = $('planMeta_' + plan);
@@ -441,7 +443,9 @@
       if (meta) {
         meta.hidden = !isThisActive;
         if (isThisActive) {
-          if (info.expiresAtMs) {
+          if (plan === 'lifetime') {
+            meta.textContent = 'Active forever • Unlimited billing unlocked';
+          } else if (info.expiresAtMs) {
             var prefix = (info.autoRenewing && !isCancelled) ? 'Renews ' : 'Access until ';
             meta.textContent = prefix + new Date(info.expiresAtMs).toLocaleDateString();
           } else {
@@ -455,6 +459,10 @@
         if (isThisActive) {
           buyBtn.hidden = true;
           buyBtn.disabled = true;
+        } else if (isLifetime && plan !== 'lifetime') {
+          buyBtn.hidden = false;
+          buyBtn.disabled = true;
+          buyBtn.textContent = 'Covered by Lifetime';
         } else {
           buyBtn.hidden = false;
           buyBtn.disabled = false;
@@ -745,7 +753,7 @@
     var p = CMS.state && CMS.state.profile;
     var stripped = false;
     if (p) {
-      if (p.playEntitlement && p.playEntitlement.planType === 'lifetime') {
+      if (p.playEntitlement && p.playEntitlement.planType === 'lifetime' && p.playEntitlement.productId !== 'cms_pro_lifetime_v2') {
         p.playEntitlement = null;
         p.playRevokedAt = new Date().toISOString();
         stripped = true;
@@ -777,7 +785,7 @@
       });
     }
 
-    ['monthly', 'yearly'].forEach(function (plan) {
+    ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
       var btn = $('buyPro_' + plan);
       if (btn) btn.addEventListener('click', function () { handlePurchase(plan, btn); });
       var manageBtn = $('managePro_' + plan);
