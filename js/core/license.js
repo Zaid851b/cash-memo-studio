@@ -561,7 +561,11 @@
     if (CMS.playBilling && typeof CMS.playBilling.restorePurchases === 'function') {
       Promise.resolve(p).then(function () {
         return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
-          if (res && res.ok && res.entitlement) applyPlayEntitlement(res.entitlement);
+          if (res && res.ok && res.data) {
+            applyPlayEntitlement(res.data.activeEntitlement || null);
+          } else if (res && res.ok && res.entitlement) {
+            applyPlayEntitlement(res.entitlement);
+          }
         }).catch(function () {});
       });
     }
@@ -610,15 +614,13 @@
         return;
       }
       var ent = res.data && res.data.activeEntitlement;
-      if (ent) {
-        applyPlayEntitlement(ent);
-        if (ent.entitled) {
-          if ($('licenseModal')) $('licenseModal').hidden = true;
-          CMS.showToast(formatPlanName(ent.planType) + ' restored!');
-          if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
-        } else {
-          if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No active Pro subscription or lifetime purchase found.';
-        }
+      applyPlayEntitlement(ent || null);
+      if (ent && ent.entitled) {
+        if ($('licenseModal')) $('licenseModal').hidden = true;
+        CMS.showToast(formatPlanName(ent.planType) + ' restored!');
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
+      } else if (ent) {
+        if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No active Pro subscription or lifetime purchase found.';
       } else {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No previous Google Play purchases found for this account.';
       }

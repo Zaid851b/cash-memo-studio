@@ -160,10 +160,7 @@
       var list = (Array.isArray(purchases) ? purchases : []).map(function (p) {
         return { productId: p.itemId || p.productId || '', purchaseToken: p.purchaseToken || '' };
       }).filter(function (p) { return p.productId && p.purchaseToken; });
-      if (list.length === 0) {
-        return postJson('/api/v1/play/status', { buyerId: buyerId });
-      }
-      return postJson('/api/v1/play/restore', { buyerId: buyerId, purchases: list });
+      return postJson('/api/v1/play/restore', { buyerId: buyerId, purchases: list, authoritative: true });
     }).catch(function (err) {
       return normalizePlayClientError(err, 'restore_failed', 'Could not restore Google Play purchases.');
     });

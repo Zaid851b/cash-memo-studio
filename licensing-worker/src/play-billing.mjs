@@ -335,11 +335,13 @@ export async function handlePlayRestore({ env, body, ipHash }) {
   }
   const buyerId = String(body.buyerId || '').trim().toUpperCase();
   const purchases = Array.isArray(body.purchases) ? body.purchases.slice(0, 10) : [];
+  const authoritative = Boolean(body.authoritative);
   if (!BUYER_ID_RE.test(buyerId)) {
     return { status: 400, body: { ok: false, reason: 'invalid_format' } };
   }
 
   const results = [];
+  const activeTokenHashes = new Set();
   let best = null;
   for (const item of purchases) {
     if (!item || typeof item !== 'object') continue;
@@ -351,8 +353,28 @@ export async function handlePlayRestore({ env, body, ipHash }) {
     });
     results.push({ productId: item.productId, status: r.status, ...r.body });
     if (r.status === 200 && r.body.entitled) {
+      if (item.purchaseToken) {
+        activeTokenHashes.add(await sha256Hex(String(item.purchaseToken).trim()));
+      }
       if (!best || (PLAN_PRIORITY[r.body.planType] || 0) > (PLAN_PRIORITY[best.planType] || 0)) {
         best = r.body;
+      }
+    }
+  }
+
+  if (authoritative) {
+    const nowIso = new Date().toISOString();
+    const existing = await env.DB.prepare(
+      "SELECT id, purchase_token_hash FROM play_entitlements WHERE buyer_id = ? AND status IN ('active', 'grace', 'on_hold', 'cancelled')"
+    ).bind(buyerId).all();
+    for (const row of (existing && existing.results ? existing.results : [])) {
+      if (!activeTokenHashes.has(row.purchase_token_hash)) {
+        await env.DB.prepare(
+          "UPDATE play_entitlements SET status = 'revoked', auto_renewing = 0, updated_at = ? WHERE id = ?"
+        ).bind(nowIso, row.id).run();
+        await env.DB.prepare(
+          'INSERT INTO play_audit_log (id, entitlement_id, event_type, buyer_id, detail, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        ).bind(crypto.randomUUID(), row.id, 'revoked', buyerId, 'not_present_in_play_restore', ipHash || '', nowIso).run();
       }
     }
   }
@@ -366,6 +388,28 @@ export async function handlePlayRestore({ env, body, ipHash }) {
       results
     }
   };
+}
+
+export async function handleAdminPlayRevoke({ env, body, ipHash }) {
+  const buyerId = String(body.buyerId || '').trim().toUpperCase();
+  const reason = String(body.reason || 'admin_revoke').trim().slice(0, 120);
+  if (!BUYER_ID_RE.test(buyerId)) {
+    return { status: 400, body: { ok: false, error: 'Invalid buyerId format' } };
+  }
+  const nowIso = new Date().toISOString();
+  const existing = await env.DB.prepare(
+    "SELECT id FROM play_entitlements WHERE buyer_id = ? AND status != 'revoked'"
+  ).bind(buyerId).all();
+  const rows = existing && existing.results ? existing.results : [];
+  for (const row of rows) {
+    await env.DB.prepare(
+      "UPDATE play_entitlements SET status = 'revoked', auto_renewing = 0, updated_at = ? WHERE id = ?"
+    ).bind(nowIso, row.id).run();
+    await env.DB.prepare(
+      'INSERT INTO play_audit_log (id, entitlement_id, event_type, buyer_id, detail, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(crypto.randomUUID(), row.id, 'revoked', buyerId, reason, ipHash || '', nowIso).run();
+  }
+  return { status: 200, body: { ok: true, buyerId, revokedCount: rows.length } };
 }
 
 export async function handlePlayStatus({ env, body }) {
