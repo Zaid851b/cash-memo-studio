@@ -11,7 +11,7 @@
  * - Uses atomic SQLite UPSERT ... RETURNING for rate limiting (no TOCTOU race).
  */
 
-import { handlePlayVerify, handlePlayRestore, handlePlayStatus } from './play-billing.mjs';
+import { handlePlayVerify, handlePlayRestore, handlePlayStatus, handleAdminPlayRevoke } from './play-billing.mjs';
 
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PAYMENT_REF_RE = /^[A-Z0-9][A-Z0-9\-_]{5,47}$/;
@@ -585,6 +585,13 @@ export default {
             license: sanitizeLicenseRow(await env.DB.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first()),
             oneTimeRecoveryCode: newRecovery
           }, 200, headers);
+        }
+
+        if (path === '/api/v1/admin/play/revoke') {
+          if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+          const body = await readJsonBody(request);
+          const res = await handleAdminPlayRevoke({ env, body, ipHash });
+          return jsonResponse(res.body, res.status, headers);
         }
 
         return jsonResponse({ error: 'Not found' }, 404, headers);

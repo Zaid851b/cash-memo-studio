@@ -45,8 +45,13 @@ class MockPlayD1 {
       },
       async all() {
         const s = sql.trim();
-        if (s.startsWith('SELECT * FROM play_entitlements WHERE buyer_id = ?')) {
-          const rows = Array.from(db.entitlements.values()).filter(r => r.buyer_id === this._args[0]);
+        if (s.includes('FROM play_entitlements WHERE buyer_id = ?')) {
+          let rows = Array.from(db.entitlements.values()).filter(r => r.buyer_id === this._args[0]);
+          if (s.includes("status IN ('active', 'grace', 'on_hold', 'cancelled')")) {
+            rows = rows.filter(r => ['active', 'grace', 'on_hold', 'cancelled'].includes(r.status));
+          } else if (s.includes("status != 'revoked'")) {
+            rows = rows.filter(r => r.status !== 'revoked');
+          }
           rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
           return { results: rows.map(r => ({ ...r })) };
         }
@@ -57,6 +62,13 @@ class MockPlayD1 {
         if (s.startsWith('INSERT INTO play_entitlements')) {
           const [id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at] = this._args;
           db.entitlements.set(id, { id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
+        if (s.startsWith("UPDATE play_entitlements SET status = 'revoked'")) {
+          const [updated_at, id] = this._args;
+          const row = db.entitlements.get(id);
+          if (!row) return { meta: { changes: 0 } };
+          Object.assign(row, { status: 'revoked', auto_renewing: 0, updated_at });
           return { meta: { changes: 1 } };
         }
         if (s.startsWith('UPDATE play_entitlements SET')) {
@@ -100,10 +112,10 @@ function makeEnv(playFetch) {
   };
 }
 
-async function callWorker(env, path, body) {
+async function callWorker(env, path, body, extraHeaders = {}) {
   const req = new Request(`https://cms-licensing-staging.example.workers.dev${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.10' },
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.10', ...extraHeaders },
     body: JSON.stringify(body)
   });
   const res = await worker.fetch(req, env);
@@ -900,4 +912,49 @@ test('M14. clientAppUnavailable maps to friendly message and shows Retry/Restore
   await new Promise((r) => setTimeout(r, 20));
   assert.match(els.licenseErrorMsg.textContent, /Google Play Billing/);
   assert.equal(els.licenseErrorActions.hidden, false);
+});
+
+test('M15. Authoritative empty restore revokes refunded lifetime entitlement and admin play/revoke clears buyer', async () => {
+  const env = makeEnv(async () => new Response(JSON.stringify({ purchaseState: 0, acknowledgementState: 1, orderId: 'GPA.LIFE.REF' }), { status: 200 }));
+
+  // 1. Activate lifetime for CMS-YDG87M
+  const v = await callWorker(env, '/api/v1/play/verify', {
+    buyerId: 'CMS-YDG87M',
+    productId: 'cms_pro_lifetime_2000',
+    purchaseToken: 'tok_ydg_lifetime_123456'
+  });
+  assert.equal(v.status, 200);
+  assert.equal(v.json.entitled, true);
+
+  // 2. Authoritative empty restore (Google Play listPurchases() === []) revokes stale D1 lifetime row
+  const rstEmpty = await callWorker(env, '/api/v1/play/restore', {
+    buyerId: 'CMS-YDG87M',
+    purchases: [],
+    authoritative: true
+  });
+  assert.equal(rstEmpty.status, 200);
+  assert.equal(rstEmpty.json.entitled, false);
+  assert.equal(rstEmpty.json.activeEntitlement, null);
+
+  const stAfter = await callWorker(env, '/api/v1/play/status', { buyerId: 'CMS-YDG87M' });
+  assert.equal(stAfter.status, 200);
+  assert.equal(stAfter.json.entitled, false);
+  assert.equal(stAfter.json.activeEntitlement.status, 'revoked');
+
+  // 3. Re-activate and verify admin /api/v1/admin/play/revoke also revokes it
+  await callWorker(env, '/api/v1/play/verify', {
+    buyerId: 'CMS-YDG87M',
+    productId: 'cms_pro_lifetime_2000',
+    purchaseToken: 'tok_ydg_lifetime_654321'
+  });
+  const adm = await callWorker(env, '/api/v1/admin/play/revoke', { buyerId: 'CMS-YDG87M', reason: 'test_refund_cleanup' }, {
+    Authorization: `Bearer ${env.ADMIN_API_TOKEN}`
+  });
+  assert.equal(adm.status, 200);
+  assert.equal(adm.json.ok, true);
+  assert.ok(adm.json.revokedCount >= 1);
+
+  const stAfterAdmin = await callWorker(env, '/api/v1/play/status', { buyerId: 'CMS-YDG87M' });
+  assert.equal(stAfterAdmin.json.entitled, false);
+  assert.equal(stAfterAdmin.json.activeEntitlement.status, 'revoked');
 });
