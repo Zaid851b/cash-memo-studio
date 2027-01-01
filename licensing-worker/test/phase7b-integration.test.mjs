@@ -498,7 +498,7 @@ test('P7D-8. Drive account switch isolates workspaces (zero bleed) and re-attach
   assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-bastawala');
   assert.equal(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
   assert.ok(CMS.state.memos['CM-001']);
-  assert.equal(CMS.firms.list().length, 2);
+  assert.equal(CMS.firms.list().length, 1);
 });
 
 test('P7D-9. Cross-account Drive sheet import is blocked on connectedEmail mismatch', async () => {
@@ -629,4 +629,165 @@ test('P7D-10. zdk -> zd -> zdk restores BASTAWALA BEARING STORES & Cash_Memo_Stu
   assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash_Memo_Studio_Database');
   assert.ok(CMS.state.memos['CM-101']);
   assert.equal(createdTitles.length, 0);
+});
+
+test('P7D-11. Case A: empty Drive account seeds vault:local work into vault:drive:<email> and clears vault:local', async () => {
+  const { CMS, ctx, storage } = createMockApp({
+    fetchImpl: async (url, opts) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: 'freshdrive@gmail.com' }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [] }) };
+      }
+      if (u.endsWith('/spreadsheets') && opts && opts.method === 'POST') {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ spreadsheetId: 'sheet-fresh-1' }) };
+      }
+      if (u.includes('values:batchGet')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ valueRanges: [{ values: [] }, { values: [] }] }) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-fresh', expires_in: 3600 }) })
+      }
+    }
+  };
+
+  // Offline work in vault:local
+  CMS.state.profile.shopName = 'LOCAL OFFLINE SHOP';
+  CMS.state.profile.setupDone = true;
+  CMS.state.memos = { 'CM-LOC-1': { memoNo: 'CM-LOC-1', clientName: 'Local Buyer', updatedAt: '2027-01-01T08:00:00.000Z' } };
+  CMS.saveProfile({ touchUpdatedAt: false });
+  CMS.saveMemos();
+
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.firms.getVaultId(), 'vault:drive:freshdrive@gmail.com');
+  assert.equal(CMS.state.profile.shopName, 'LOCAL OFFLINE SHOP');
+  assert.ok(CMS.state.memos['CM-LOC-1']);
+  // Verify vault:local was archived/cleared so it cannot re-import
+  const localMemosAfter = JSON.parse(storage.get('cms_firm_firm_default_01__memos') || '{}');
+  assert.equal(Object.keys(localMemosAfter).length, 0);
+});
+
+test('P7D-12. Case B: non-empty Drive account preserves cloud firm, appends same-name local work as (1), and clears vault:local', async () => {
+  const { CMS, ctx, storage } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: 'cloudowner@gmail.com' }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: 'sheet-cloud-1', name: 'Cash_Memo_Studio_Firm_Cloud' }] }) };
+      }
+      if (u.includes('values:batchGet')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [['CM-CLD-1', '2027-01-01', 'Cloud Client', 'Surat', '8888888888', 'Paid', '900', '2027-01-01T10:00:00.000Z', JSON.stringify({ memoNo: 'CM-CLD-1', clientName: 'Cloud Client', updatedAt: '2027-01-01T10:00:00.000Z' })]] },
+              { values: [[JSON.stringify({ connectedEmail: 'cloudowner@gmail.com', shopName: 'Cloud Co', setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-cloud', expires_in: 3600 }) })
+      }
+    }
+  };
+
+  // Offline work in vault:local with the SAME name "Cloud Co"
+  CMS.state.profile.shopName = 'Cloud Co';
+  CMS.state.profile.setupDone = true;
+  CMS.state.memos = { 'CM-LOC-2': { memoNo: 'CM-LOC-2', clientName: 'Offline Client', updatedAt: '2027-01-01T09:00:00.000Z' } };
+  CMS.saveProfile({ touchUpdatedAt: false });
+  CMS.saveMemos();
+
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.firms.getVaultId(), 'vault:drive:cloudowner@gmail.com');
+  assert.equal(CMS.state.profile.shopName, 'Cloud Co');
+  assert.ok(CMS.state.memos['CM-CLD-1']);
+  assert.equal(CMS.state.memos['CM-LOC-2'], undefined);
+
+  const firms = CMS.firms.list();
+  const appended = firms.find(f => f.name === 'Cloud Co (1)');
+  assert.ok(appended, 'Same-name local firm should be appended as Cloud Co (1)');
+  const localMemosAfter = JSON.parse(storage.get('cms_firm_firm_default_01__memos') || '{}');
+  assert.equal(Object.keys(localMemosAfter).length, 0);
+});
+
+test('P7D-13. Reload / pull-to-refresh preserves active Drive vault (zd never reverts to zdk)', async () => {
+  let currentEmail = 'zdkbastawala@gmail.com';
+  const { CMS, ctx, storage } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: currentEmail }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        const sid = currentEmail === 'zdkbastawala@gmail.com' ? 'sheet-zdk' : 'sheet-zd';
+        const sname = currentEmail === 'zdkbastawala@gmail.com' ? 'Cash_Memo_Studio_Database' : 'Cash_Memo_Studio_Firm_zd';
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: sid, name: sname }] }) };
+      }
+      if (u.includes('values:batchGet')) {
+        const shop = currentEmail === 'zdkbastawala@gmail.com' ? 'BASTAWALA BEARING STORES' : 'ZD ENTERPRISE';
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ connectedEmail: currentEmail, shopName: shop, setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-' + currentEmail, expires_in: 3600 }) })
+      }
+    }
+  };
+
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.firms.getVaultId(), 'vault:drive:zdkbastawala@gmail.com');
+  assert.equal(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
+
+  currentEmail = 'zd@gmail.com';
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.firms.getVaultId(), 'vault:drive:zd@gmail.com');
+  assert.equal(CMS.state.profile.shopName, 'ZD ENTERPRISE');
+
+  // Simulate full browser reload / pull-to-refresh against the same persisted localStorage
+  const localStorage2 = {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k),
+    key: i => Array.from(storage.keys())[i] || null,
+    get length() { return storage.size; }
+  };
+  const reloadSandbox = Object.assign({}, ctx, { localStorage: localStorage2, sessionStorage: localStorage2 });
+  reloadSandbox.window = reloadSandbox;
+  reloadSandbox.self = reloadSandbox;
+  delete reloadSandbox.CMS;
+  vm.createContext(reloadSandbox);
+  vm.runInContext(STORE_JS, reloadSandbox);
+  assert.equal(reloadSandbox.CMS.firms.getVaultId(), 'vault:drive:zd@gmail.com');
+  assert.equal(reloadSandbox.CMS.state.driveMeta.connectedEmail, 'zd@gmail.com');
+  assert.equal(reloadSandbox.CMS.state.profile.shopName, 'ZD ENTERPRISE');
 });
