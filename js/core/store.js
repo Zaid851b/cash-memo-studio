@@ -650,6 +650,7 @@
       freeUsageCount: Math.max(0, Number(fp.freeUsageCount || 0) || 0),
       freeUsageKeys: Array.isArray(fp.freeUsageKeys) ? fp.freeUsageKeys.slice(0, 200) : [],
       playEntitlement: fp.playEntitlement && typeof fp.playEntitlement === 'object' ? Object.assign({}, fp.playEntitlement) : null,
+      playRevokedAt: fp.playRevokedAt || '',
       maxSeenClockMs: Number(fp.maxSeenClockMs || 0),
       buyerDeviceId: fp.buyerDeviceId || '',
       licenseActivated: Boolean(fp.licenseActivated),
@@ -731,7 +732,7 @@
       var gpTs = Date.parse(lic.playEntitlement.lastVerifiedAt || '') || 0;
       if (!prof.playEntitlement || gpTs >= lpTs) prof.playEntitlement = Object.assign({}, lic.playEntitlement);
     }
-    if (prof.playEntitlement && prof.playEntitlement.entitled && effectiveRevokedTs > (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) {
+    if (prof.playEntitlement && effectiveRevokedTs >= (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) {
       prof.playEntitlement = null;
     }
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
