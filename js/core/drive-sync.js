@@ -197,6 +197,38 @@
     try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) { return ''; }
   }
 
+  var accountBindPromise = null;
+
+  function handleDriveAccountIdentity(email) {
+    var em = String(email || '').trim().toLowerCase();
+    if (!em) return Promise.resolve();
+    var dm = CMS.state.driveMeta || {};
+    var prevEmail = String(dm.connectedEmail || localStorage.getItem(LAST_EMAIL_KEY) || '').trim().toLowerCase();
+    var switched = Boolean(prevEmail && prevEmail !== em);
+    if (switched) {
+      dm.spreadsheetId = '';
+      dm.spreadsheetName = '';
+      dm.lastSyncedAt = '';
+      dm.lastCloudRowCount = 0;
+      CMS.state.pendingSync = false;
+      if (CMS.license && typeof CMS.license.wipeEntitlementsForAccountSwitch === 'function') {
+        CMS.license.wipeEntitlementsForAccountSwitch();
+      }
+    }
+    dm.connectedEmail = em;
+    dm.permanentlyBound = true;
+    CMS.state.driveMeta = dm;
+    CMS.safeSetItem(LAST_EMAIL_KEY, em);
+    saveToken(accessToken, 3600, em);
+    if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+    else CMS.saveProfile({ touchUpdatedAt: false });
+    updateSyncBadge('idle');
+    if (CMS.license && typeof CMS.license.syncDeviceIdForEmail === 'function') {
+      return CMS.license.syncDeviceIdForEmail(em, { checkEntitlement: true }).catch(function () {});
+    }
+    return Promise.resolve();
+  }
+
   function requestToken(promptMode, allowCache, silentOnly) {
     return new Promise(function (resolve, reject) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -227,18 +259,11 @@
           if (resp && resp.access_token) {
             accessToken = resp.access_token;
             saveToken(accessToken, resp.expires_in, hint);
-            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            accountBindPromise = fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
               headers: { Authorization: 'Bearer ' + accessToken }
             }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
               if (u && u.email) {
-                var em = u.email.toLowerCase();
-                CMS.state.driveMeta.connectedEmail = em;
-                CMS.state.driveMeta.permanentlyBound = true;
-                CMS.safeSetItem(LAST_EMAIL_KEY, em);
-                saveToken(accessToken, resp.expires_in, em);
-                if (CMS.saveDriveMeta) CMS.saveDriveMeta();
-                else CMS.saveProfile({ touchUpdatedAt: false });
-                updateSyncBadge('idle');
+                return handleDriveAccountIdentity(u.email);
               }
             }).catch(function () {});
             if (CMS.pinLock && CMS.pinLock.onAuthReady) { setTimeout(function () { CMS.pinLock.onAuthReady(); }, 50); }
@@ -518,6 +543,8 @@
         var BUYER_RE = /^CMS-[A-Z0-9]{6}$/;
         var localBid = (typeof lp.buyerDeviceId === 'string' && BUYER_RE.test(lp.buyerDeviceId.trim().toUpperCase())) ? lp.buyerDeviceId.trim().toUpperCase() : '';
         var remoteBid = (typeof safeRemoteProfile.buyerDeviceId === 'string' && BUYER_RE.test(safeRemoteProfile.buyerDeviceId.trim().toUpperCase())) ? safeRemoteProfile.buyerDeviceId.trim().toUpperCase() : '';
+        var isAccountLockedBid = Boolean(CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail && localBid);
+        var remoteMatchesLockedBid = !isAccountLockedBid || !remoteBid || remoteBid === localBid;
         var localRevoked = lp.licenseStatus === 'revoked';
         var remoteRevoked = safeRemoteProfile.licenseStatus === 'revoked';
         var sameServerLic = Boolean(lp.licenseId && safeRemoteProfile.licenseId && lp.licenseId === safeRemoteProfile.licenseId);
@@ -530,9 +557,9 @@
           merged.licenseId = safeRemoteProfile.licenseId || lp.licenseId || '';
           merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || lp.licenseCodeMasked || '';
           merged.entitlementProof = '';
-          merged.buyerDeviceId = remoteBid || localBid || '';
-        } else if (safeRemoteProfile.licenseActivated && !lp.licenseActivated) {
-          // Reinstall / second device: adopt remote Buyer ID + license atomically so buyer-bound codes keep working
+          merged.buyerDeviceId = isAccountLockedBid ? localBid : (remoteBid || localBid || '');
+        } else if (safeRemoteProfile.licenseActivated && !lp.licenseActivated && remoteMatchesLockedBid) {
+          // Reinstall / second device for SAME locked account: adopt remote license atomically
           merged.licenseActivated = true;
           merged.activatedCode = safeRemoteProfile.activatedCode || '';
           merged.licenseType = safeRemoteProfile.licenseType || '';
@@ -541,7 +568,7 @@
           merged.licenseId = safeRemoteProfile.licenseId || '';
           merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || '';
           merged.entitlementProof = safeRemoteProfile.entitlementProof || '';
-          merged.buyerDeviceId = remoteBid || localBid || '';
+          merged.buyerDeviceId = isAccountLockedBid ? localBid : (remoteBid || localBid || '');
         } else if (lp.licenseActivated) {
           // Preserve active local license identity atomically (old backups lacking buyerDeviceId cannot clobber it)
           merged.licenseActivated = true;
@@ -554,7 +581,7 @@
           merged.entitlementProof = lp.entitlementProof || safeRemoteProfile.entitlementProof || '';
           merged.buyerDeviceId = localBid || remoteBid || '';
         } else {
-          merged.buyerDeviceId = (isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || '');
+          merged.buyerDeviceId = isAccountLockedBid ? localBid : ((isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || ''));
         }
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(safeRemoteProfile.maxSeenClockMs || 0));
         // Monotonic free usage counter & deduplicated keys (never reset on reinstall/logout)
@@ -1041,6 +1068,7 @@
     var allowCache = !forceAccountPicker;
     var pendingSheet = null;
     syncInFlight = requestToken(promptMode, allowCache, false)
+      .then(function () { return accountBindPromise || Promise.resolve(); })
       .then(findOrCreateSheet)
       .then(function (sheetInfo) {
         pendingSheet = (sheetInfo && typeof sheetInfo === 'object') ? sheetInfo : { spreadsheetId: sheetInfo, spreadsheetName: getActiveSheetName() };
@@ -1253,6 +1281,7 @@
     signOut: signOut,
     deleteSpreadsheetIfPossible: deleteSpreadsheetIfPossible,
     onFirmSwitch: onFirmSwitch,
+    handleDriveAccountIdentity: handleDriveAccountIdentity,
     getActiveSheetName: getActiveSheetName,
     _mergeRemoteData: mergeRemoteData,
     _buildValidatedRows: buildValidatedRows,

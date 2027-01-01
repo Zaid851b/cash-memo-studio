@@ -1330,3 +1330,77 @@ test('M21. Cash Memo defaults minTableRows to 15 while GST/Quotation stay 12 and
   assert.equal(customDesigns.gst.minTableRows, '12');
   assert.equal(customDesigns.quotation.minTableRows, '12');
 });
+
+test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements on switch and never carries forward', async () => {
+  const storage = new Map();
+  storage.set('cms_theme_pref', 'dark');
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const bindings = new Map([
+    ['alice@gmail.com', 'CMS-ALICE1'],
+    ['bob@gmail.com', 'CMS-BOB002']
+  ]);
+  const els = {
+    settingsBuyerIdText: { textContent: '' },
+    upgradeAccountId: { textContent: '' },
+    licenseErrorMsg: { textContent: 'Old error' },
+    licenseErrorActions: { hidden: false }
+  };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async (url, init) => {
+      const u = String(url);
+      const body = JSON.parse((init && init.body) || '{}');
+      if (u.endsWith('/api/v1/account/device-id')) {
+        const em = String(body.email || '').toLowerCase();
+        return new Response(JSON.stringify({ ok: true, email: em, deviceId: bindings.get(em), existing: true }), { status: 200 });
+      }
+      if (u.endsWith('/api/v1/play/status')) {
+        return new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    },
+    CMS: { $: (id) => els[id] || null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  vm.runInContext(DRIVE_SYNC_JS, ctx);
+  ctx.CMS.license.init();
+
+  // 1. Login as Email A with active Pro Lifetime + legacy CMSL metadata
+  await ctx.CMS.drive.handleDriveAccountIdentity('alice@gmail.com');
+  assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
+  ctx.CMS.license.applyPlayEntitlement({
+    planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime',
+    status: 'active', entitled: true, lastVerifiedAt: new Date().toISOString()
+  }, { allowOverrideRevoke: true });
+  ctx.CMS.state.profile.licenseActivated = true;
+  ctx.CMS.state.profile.activatedCode = 'CMSL-AAAA-BBBB-CCCC-DDDD';
+  ctx.CMS.state.driveMeta.spreadsheetId = 'sheet-alice';
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
+
+  // 2. Switch to Email B: wipes Email A entitlements, clears Drive cursor, locks CMS-BOB002, defaults to Free, keeps theme pref
+  await ctx.CMS.drive.handleDriveAccountIdentity('bob@gmail.com');
+  assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-BOB002');
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.equal(ctx.CMS.state.profile.licenseActivated, false);
+  assert.equal(ctx.CMS.state.profile.activatedCode, '');
+  assert.equal(ctx.CMS.state.driveMeta.spreadsheetId, '');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  assert.equal(els.settingsBuyerIdText.textContent, 'CMS-BOB002');
+  assert.equal(storage.get('cms_theme_pref'), 'dark');
+  const globalLicB = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
+  assert.equal(globalLicB.buyerDeviceId, 'CMS-BOB002');
+  assert.equal(globalLicB.playEntitlement, null);
+
+  // 3. Switch back to Email A: returns exact locked CMS-ALICE1
+  await ctx.CMS.drive.handleDriveAccountIdentity('alice@gmail.com');
+  assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
+});

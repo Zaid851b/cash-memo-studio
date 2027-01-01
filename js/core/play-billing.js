@@ -166,12 +166,19 @@
     });
   }
 
+  function fetchAccountDeviceId(email) {
+    var em = String(email || '').trim().toLowerCase();
+    if (!em) return Promise.resolve({ ok: false, reason: 'invalid_email' });
+    return postJson('/api/v1/account/device-id', { email: em });
+  }
+
   CMS.playBilling = {
     isSupported: isPlayBillingSupported,
     getProductId: getProductId,
     getBasePlanId: getBasePlanId,
     verifyPurchaseWithBackend: verifyPurchaseWithBackend,
     purchasePlan: purchasePlan,
-    restorePurchases: restorePurchases
+    restorePurchases: restorePurchases,
+    fetchAccountDeviceId: fetchAccountDeviceId
   };
 })();

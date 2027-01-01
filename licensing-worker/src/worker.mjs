@@ -11,7 +11,7 @@
  * - Uses atomic SQLite UPSERT ... RETURNING for rate limiting (no TOCTOU race).
  */
 
-import { handlePlayVerify, handlePlayRestore, handlePlayStatus, handleAdminPlayRevoke } from './play-billing.mjs';
+import { handlePlayVerify, handlePlayRestore, handlePlayStatus, handleAdminPlayRevoke, handleAccountDeviceId } from './play-billing.mjs';
 
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PAYMENT_REF_RE = /^[A-Z0-9][A-Z0-9\-_]{5,47}$/;
@@ -628,6 +628,17 @@ export default {
         }
         const body = await readJsonBody(request);
         const res = await handlePlayStatus({ env, body });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
+      if (path === '/api/v1/account/device-id') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `acctdev:${ipHash}`, 30, 60);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handleAccountDeviceId({ env, body });
         return jsonResponse(res.body, res.status, headers);
       }
 

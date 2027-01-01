@@ -436,3 +436,80 @@ export async function handlePlayStatus({ env, body }) {
     }
   };
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DEVICE_ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateServerDeviceId() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let out = 'CMS-';
+  for (let i = 0; i < 6; i++) {
+    out += DEVICE_ID_CHARS.charAt(bytes[i] % DEVICE_ID_CHARS.length);
+  }
+  return out;
+}
+
+export async function handleAccountDeviceId({ env, body }) {
+  const email = String((body && body.email) || '').trim().toLowerCase();
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    return { status: 400, body: { ok: false, reason: 'invalid_email', error: 'Valid email is required.' } };
+  }
+
+  const existing = await env.DB.prepare(
+    'SELECT email, device_id, created_at FROM account_device_bindings WHERE email = ?'
+  ).bind(email).first();
+  if (existing && existing.device_id) {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        email,
+        deviceId: existing.device_id,
+        createdAt: existing.created_at,
+        existing: true
+      }
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidateId = generateServerDeviceId();
+    try {
+      await env.DB.prepare(
+        'INSERT INTO account_device_bindings (email, device_id, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING'
+      ).bind(email, candidateId, nowIso).run();
+    } catch (err) {
+      // Retry on rare device_id UNIQUE collision; otherwise check if email won a concurrent race
+      const raced = await env.DB.prepare(
+        'SELECT email, device_id, created_at FROM account_device_bindings WHERE email = ?'
+      ).bind(email).first();
+      if (raced && raced.device_id) {
+        return {
+          status: 200,
+          body: { ok: true, email, deviceId: raced.device_id, createdAt: raced.created_at, existing: true }
+        };
+      }
+      if (attempt === 5) throw err;
+      continue;
+    }
+
+    const row = await env.DB.prepare(
+      'SELECT email, device_id, created_at FROM account_device_bindings WHERE email = ?'
+    ).bind(email).first();
+    if (row && row.device_id) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          email,
+          deviceId: row.device_id,
+          createdAt: row.created_at,
+          existing: row.device_id !== candidateId
+        }
+      };
+    }
+  }
+
+  return { status: 500, body: { ok: false, reason: 'device_id_allocation_failed' } };
+}

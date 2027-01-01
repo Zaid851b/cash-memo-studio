@@ -143,14 +143,73 @@
     return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
   }
 
+  function generateBuyerId() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = 'CMS-';
+    for (var i = 0; i < 6; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    return out;
+  }
+
   function getOrCreateBuyerId() {
     var p = CMS.state.profile;
     if (p.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(p.buyerDeviceId)) return p.buyerDeviceId;
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = 'CMS-';
-    for (var i = 0; i < 6; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    var out = generateBuyerId();
     p.buyerDeviceId = out;
     CMS.saveProfile();
     return out;
+  }
+
+  function wipeEntitlementsForAccountSwitch() {
+    var p = CMS.state.profile;
+    _entitlementSeq += 1;
+    p.playEntitlement = null;
+    p.playRevokedAt = new Date().toISOString();
+    p.licenseActivated = false;
+    p.activatedCode = '';
+    p.licenseType = '';
+    p.licenseStatus = '';
+    p.licenseVerifiedAt = '';
+    p.licenseId = '';
+    p.licenseCodeMasked = '';
+    p.entitlementProof = '';
+    p.buyerDeviceId = '';
+    clearVerifiedProof();
+    if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
+    CMS.saveProfile();
+    refreshUI();
+  }
+
+  function syncDeviceIdForEmail(email, opts) {
+    opts = opts || {};
+    var em = String(email || '').trim().toLowerCase();
+    if (!em || !CMS.playBilling || typeof CMS.playBilling.fetchAccountDeviceId !== 'function') {
+      return Promise.resolve({ ok: false, reason: 'unavailable' });
+    }
+    var seq = ++_entitlementSeq;
+    return CMS.playBilling.fetchAccountDeviceId(em).then(function (res) {
+      if (seq !== _entitlementSeq) return { ok: false, reason: 'stale' };
+      var lockedId = res && res.ok && res.data && res.data.deviceId ? normalizeBuyerId(res.data.deviceId) : '';
+      if (!res || !res.ok || !BUYER_ID_RE.test(lockedId)) {
+        return { ok: false, reason: (res && res.reason) || 'device_id_fetch_failed' };
+      }
+      var p = CMS.state.profile;
+      p.buyerDeviceId = lockedId;
+      CMS.saveProfile();
+      refreshUI();
+      if (opts.checkEntitlement !== false && typeof CMS.playBilling.restorePurchases === 'function') {
+        return CMS.playBilling.restorePurchases(lockedId).then(function (rRes) {
+          if (seq !== _entitlementSeq) return { ok: true, deviceId: lockedId, stale: true };
+          if (rRes && rRes.ok && rRes.data) {
+            var ent = rRes.data.activeEntitlement || null;
+            applyPlayEntitlement(ent, { allowOverrideRevoke: Boolean(ent && ent.entitled) });
+          }
+          return { ok: true, deviceId: lockedId, existing: Boolean(res.data.existing), entitlementChecked: true };
+        }).catch(function () {
+          return { ok: true, deviceId: lockedId, existing: Boolean(res.data.existing), entitlementChecked: false };
+        });
+      }
+      return { ok: true, deviceId: lockedId, existing: Boolean(res.data.existing) };
+    });
   }
 
   function countExistingBillsInState() {
@@ -909,6 +968,8 @@
     reverifyGrandfatheredCmsl: reverifyGrandfatheredCmsl,
     verifySignedProof: verifySignedProof,
     getOrCreateBuyerId: getOrCreateBuyerId,
+    wipeEntitlementsForAccountSwitch: wipeEntitlementsForAccountSwitch,
+    syncDeviceIdForEmail: syncDeviceIdForEmail,
     refreshUI: refreshUI,
     renderPlansModal: renderPlansModal,
     getPlaySubscriptionsUrl: getPlaySubscriptionsUrl,
