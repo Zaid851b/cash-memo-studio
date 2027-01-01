@@ -502,7 +502,7 @@
           setupDone: true, licenseActivated: true, activatedCode: true, buyerDeviceId: true,
           licenseType: true, licenseStatus: true, licenseVerifiedAt: true, licenseId: true,
           licenseCodeMasked: true, entitlementProof: true, trialStartedAt: true, maxSeenClockMs: true,
-          freeUsageCount: true, freeUsageKeys: true, playEntitlement: true
+          freeUsageCount: true, freeUsageKeys: true, playEntitlement: true, playRevokedAt: true
         };
         var merged = preferRemote
           ? mergeNonEmptyFields(lp, safeRemoteProfile, licSkip)
@@ -566,7 +566,11 @@
         });
         merged.freeUsageKeys = mergedUsageKeys.slice(-200);
         merged.freeUsageCount = Math.max(0, Number(lp.freeUsageCount || 0) || 0, Number(safeRemoteProfile.freeUsageCount || 0) || 0, merged.freeUsageKeys.length);
-        // Merge Play Billing entitlement by latest verification timestamp
+        // Merge Play Billing entitlement by latest verification timestamp and revocation guard
+        var localRevokedTs = parseTs(lp.playRevokedAt);
+        var remoteRevokedTs = parseTs(safeRemoteProfile.playRevokedAt);
+        merged.playRevokedAt = (localRevokedTs >= remoteRevokedTs) ? (lp.playRevokedAt || '') : (safeRemoteProfile.playRevokedAt || '');
+        var maxRevokedTs = Math.max(localRevokedTs, remoteRevokedTs);
         var localPlay = (lp.playEntitlement && typeof lp.playEntitlement === 'object') ? lp.playEntitlement : null;
         var remotePlay = (safeRemoteProfile.playEntitlement && typeof safeRemoteProfile.playEntitlement === 'object') ? safeRemoteProfile.playEntitlement : null;
         if (localPlay && remotePlay) {
@@ -574,6 +578,9 @@
         } else {
           merged.playEntitlement = Object.assign({}, remotePlay || localPlay || {});
           if (!remotePlay && !localPlay) merged.playEntitlement = null;
+        }
+        if (merged.playEntitlement && merged.playEntitlement.entitled && maxRevokedTs > parseTs(merged.playEntitlement.lastVerifiedAt)) {
+          merged.playEntitlement = null;
         }
         if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;
         if (CMS.normalizeDocNumbering) {

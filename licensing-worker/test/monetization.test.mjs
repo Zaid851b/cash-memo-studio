@@ -7,6 +7,7 @@ import worker from '../src/worker.mjs';
 const STORE_JS = fs.readFileSync(new URL('../../js/core/store.js', import.meta.url), 'utf8');
 const PLAY_BILLING_JS = fs.readFileSync(new URL('../../js/core/play-billing.js', import.meta.url), 'utf8');
 const LICENSE_JS = fs.readFileSync(new URL('../../js/core/license.js', import.meta.url), 'utf8');
+const DRIVE_SYNC_JS = fs.readFileSync(new URL('../../js/core/drive-sync.js', import.meta.url), 'utf8');
 const CONFIG_JS = fs.readFileSync(new URL('../../js/core/config.js', import.meta.url), 'utf8');
 
 class MockPlayD1 {
@@ -1032,4 +1033,92 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
   // Verify KEYS.GLOBAL_LICENSE no longer retains stale cms_pro_lifetime
   assert.ok(!Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
   assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"playEntitlement":null')));
+});
+
+test('M17. Delayed background reverify and stale Drive/global entitlement cannot revive revoked Lifetime', async () => {
+  const makeEl = (id) => ({
+    id,
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    className: '',
+    style: {},
+    classList: { add: () => {}, remove: () => {} },
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime',
+    'restorePlayPurchasesBtn', 'licenseErrorMsg', 'licenseErrorActions', 'licenseModal', 'upgradeUsageText', 'upgradeAccountId'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  let fetchCount = 0;
+  const staleActive = {
+    planType: 'lifetime',
+    purchaseType: 'inapp',
+    productId: 'cms_pro_lifetime',
+    status: 'active',
+    entitled: true,
+    expiresAtMs: 0,
+    lastVerifiedAt: '2026-04-01T00:00:00.000Z'
+  };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    getDigitalGoodsService: async () => ({ listPurchases: async () => [] }),
+    PaymentRequest: function () {},
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async () => {
+      fetchCount += 1;
+      if (fetchCount === 1) {
+        // Simulate slow in-flight background reverify returning old active entitlement
+        await new Promise((r) => setTimeout(r, 60));
+        return new Response(JSON.stringify({ ok: true, entitled: true, activeEntitlement: staleActive }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null, results: [] }), { status: 200 });
+    },
+    CMS: {
+      $: (id) => els[id] || null,
+      state: { memos: {}, profile: { setupDone: true, buyerDeviceId: 'CMS-YDG87M', playEntitlement: { ...staleActive } }, driveMeta: {}, activeFirmId: 'firm_default_01' },
+      getDocType: () => 'cash_memo',
+      showToast: () => {},
+      saveProfile: () => {},
+      saveMemos: () => {},
+      normalizeDocNumbering: (x) => x
+    }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+  ctx.CMS.license.applyPlayEntitlement(staleActive, { allowOverrideRevoke: true });
+
+  // Start slow background reverify, then trigger user restore (empty/revoked) while it is in flight
+  const slowReverify = ctx.CMS.license.reverifyPlayEntitlement(true);
+  await new Promise((r) => setTimeout(r, 10));
+  els.restorePlayPurchasesBtn.listeners.click();
+  await slowReverify;
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.ok(ctx.CMS.state.profile.playRevokedAt, 'playRevokedAt should be recorded');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+
+  // Also verify stale non-override applyPlayEntitlement cannot revive revoked Lifetime
+  ctx.CMS.license.applyPlayEntitlement(staleActive);
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+
+  // Also verify drive-sync.js includes playRevokedAt guard against older remote active playEntitlement
+  assert.match(DRIVE_SYNC_JS, /playRevokedAt:\s*true/);
+  assert.match(DRIVE_SYNC_JS, /maxRevokedTs\s*>\s*parseTs\(merged\.playEntitlement\.lastVerifiedAt\)/);
 });
