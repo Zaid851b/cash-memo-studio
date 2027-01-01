@@ -382,9 +382,16 @@ jobs:
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ licenseCode: "CMSL-0000-0000-0000-0000", buyerId: "CMS-000000" })
               });
-              assert.equal(inv.status, 404, "Invalid CMSL verify must return 404");
+              assert.equal(inv.status, 403, "Retired CMSL verify must return 403");
 
-              console.log("Production read-only verification passed: health=200, unauth=401, auth-read=200, access-bff=protected, invalid-cmsl=404.");
+              const oldLife = await fetch(workerUrl + "/api/v1/play/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ buyerId: "CMS-222222", productId: "cms_pro_lifetime", purchaseToken: "tok_retired_check_123456" })
+              });
+              assert.equal(oldLife.status, 403, "Retired cms_pro_lifetime verify must return 403");
+
+              console.log("Production read-only verification passed: health=200, unauth=401, auth-read=200, access-bff=protected, retired-cmsl=403, retired-lifetime=403.");
             }
             main().catch((err) => {
               console.error("Production verification failed:", err.message);
