@@ -791,3 +791,38 @@ test('P7D-13. Reload / pull-to-refresh preserves active Drive vault (zd never re
   assert.equal(reloadSandbox.CMS.state.driveMeta.connectedEmail, 'zd@gmail.com');
   assert.equal(reloadSandbox.CMS.state.profile.shopName, 'ZD ENTERPRISE');
 });
+
+test('P7D-14. Canonical sheet title is locked to Cash Memo Studio Database for new accounts', async () => {
+  const createdTitles = [];
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url, opts) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: 'canonical@gmail.com' }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [] }) };
+      }
+      if (u.endsWith('/spreadsheets') && opts && opts.method === 'POST') {
+        const body = JSON.parse(opts.body || '{}');
+        createdTitles.push(body.properties && body.properties.title);
+        return { ok: true, status: 200, text: async () => JSON.stringify({ spreadsheetId: 'sheet-canon-1' }) };
+      }
+      if (u.includes('values:batchGet')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ valueRanges: [{ values: [] }, { values: [] }] }) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-canon', expires_in: 3600 }) })
+      }
+    }
+  };
+  await CMS.drive.connectAndSync(true);
+  assert.deepEqual(createdTitles, ['Cash Memo Studio Database']);
+  assert.equal(CMS.drive.getActiveSheetName(), 'Cash Memo Studio Database');
+  assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash Memo Studio Database');
+});

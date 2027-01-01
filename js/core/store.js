@@ -687,11 +687,10 @@
     return 'firm_' + slug + '_' + Date.now().toString(36).slice(-4) + rand;
   }
 
-  function makeSafeSheetName(firmName, firmId, isLegacyDefault) {
-    if (isLegacyDefault) return 'Cash_Memo_Studio_Database';
-    var clean = String(firmName || 'Business').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'Business';
-    var shortId = String(firmId || '').slice(-6);
-    return 'Cash_Memo_Studio_Firm_' + clean + '_' + shortId;
+  var CANONICAL_SHEET_NAME = 'Cash Memo Studio Database';
+
+  function makeSafeSheetName() {
+    return CANONICAL_SHEET_NAME;
   }
 
   function loadGlobalLicense(fallbackProfile) {
@@ -1237,7 +1236,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.04-V38.2.85-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.05-V38.2.86-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
