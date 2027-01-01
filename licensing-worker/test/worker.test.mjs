@@ -481,3 +481,97 @@ test('18. admin rotate-recovery requires auth, invalidates old recovery code, an
   assert.ok(adminHtml.includes('/rotate-recovery'));
   assert.ok(!adminHtml.includes('innerHTML'));
 });
+
+function createPlayD1FromSqlite() {
+  const MIGRATION_003 = fs.readFileSync(new URL('../migrations/0003_play_billing_monetization.sql', import.meta.url), 'utf8');
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(MIGRATION_001);
+  sqlite.exec(MIGRATION_002);
+  sqlite.exec(MIGRATION_003);
+  function wrap(sql) {
+    let args = [];
+    const obj = {
+      sql,
+      bind(...params) { args = params; return obj; },
+      async first() { return sqlite.prepare(sql).get(...args) || null; },
+      async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+      async run() {
+        const info = sqlite.prepare(sql).run(...args);
+        return { success: true, meta: { changes: info.changes } };
+      }
+    };
+    return obj;
+  }
+  return {
+    prepare(sql) { return wrap(sql); },
+    async batch(stmts) { return Promise.all(stmts.map((s) => s.run())); }
+  };
+}
+
+test('19. play/status & admin/play/revoke + idempotent authoritative restore against real SQLite D1', async () => {
+  const env = makeEnv({
+    DB: createPlayD1FromSqlite(),
+    PLAY_PACKAGE_NAME: 'io.github.zaid851b.cashmemostudio',
+    PLAY_PRODUCT_IDS_JSON: JSON.stringify({ monthly: 'cms_pro_monthly', yearly: 'cms_pro_yearly', lifetime: 'cms_pro_lifetime' }),
+    PLAY_BASE_PLANS_JSON: JSON.stringify({ monthly: 'monthly-base', yearly: 'yearly-base' }),
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'test@example.iam.gserviceaccount.com', private_key: 'unused' })
+  });
+  const nowIso = new Date().toISOString();
+  await env.DB.prepare(
+    'INSERT INTO play_entitlements (id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind('ent-1', 'hash-1', 'cms_pro_lifetime', 'lifetime', 'inapp', 'io.github.zaid851b.cashmemostudio', 'CMS-YDG87M', 'GPA.1', 'active', 1, 0, 0, nowIso, nowIso, nowIso).run();
+
+  const rev = await req(env, '/api/v1/admin/play/revoke', {
+    method: 'POST',
+    token: env.ADMIN_API_TOKEN,
+    body: { buyerId: 'CMS-YDG87M', reason: 'test_refund_cleanup' }
+  });
+  assert.equal(rev.status, 200);
+  assert.equal(rev.json.revokedCount, 1);
+
+  const statusRes = await req(env, '/api/v1/play/status', {
+    method: 'POST',
+    body: { buyerId: 'CMS-YDG87M' }
+  });
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.json.entitled, false);
+  assert.equal(statusRes.json.activeEntitlement.status, 'revoked');
+
+  const restore1 = await req(env, '/api/v1/play/restore', {
+    method: 'POST',
+    body: { buyerId: 'CMS-YDG87M', purchases: [], authoritative: true }
+  });
+  const restore2 = await req(env, '/api/v1/play/restore', {
+    method: 'POST',
+    body: { buyerId: 'CMS-YDG87M', purchases: [], authoritative: true }
+  });
+  assert.equal(restore1.status, 200);
+  assert.equal(restore1.json.entitled, false);
+  assert.equal(restore1.json.activeEntitlement, null);
+  assert.equal(restore2.status, 200);
+  assert.equal(restore2.json.entitled, false);
+});
+
+test('20. play/status prioritizes active/cancelled monthly over revoked lifetime', async () => {
+  const env = makeEnv({
+    DB: createPlayD1FromSqlite(),
+    PLAY_PACKAGE_NAME: 'io.github.zaid851b.cashmemostudio'
+  });
+  const nowIso = new Date().toISOString();
+  const futureMs = Date.now() + 86400000;
+  await env.DB.prepare(
+    'INSERT INTO play_entitlements (id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind('ent-lt-rev', 'hash-lt', 'cms_pro_lifetime', 'lifetime', 'inapp', 'io.github.zaid851b.cashmemostudio', 'CMS-PRE123', 'GPA.LT', 'revoked', 1, 0, 0, nowIso, nowIso, nowIso).run();
+  await env.DB.prepare(
+    'INSERT INTO play_entitlements (id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind('ent-mo-can', 'hash-mo', 'cms_pro_monthly', 'monthly', 'subscription', 'io.github.zaid851b.cashmemostudio', 'CMS-PRE123', 'GPA.MO', 'cancelled', 1, 0, futureMs, nowIso, nowIso, nowIso).run();
+
+  const statusRes = await req(env, '/api/v1/play/status', {
+    method: 'POST',
+    body: { buyerId: 'CMS-PRE123' }
+  });
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.json.entitled, true);
+  assert.equal(statusRes.json.activeEntitlement.planType, 'monthly');
+  assert.equal(statusRes.json.activeEntitlement.status, 'cancelled');
+});

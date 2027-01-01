@@ -342,6 +342,8 @@
         expiresAtMs: Number(ent.expiresAtMs || 0),
         lastVerifiedAt: ent.lastVerifiedAt || new Date().toISOString()
       };
+      if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+      if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     }
     CMS.saveProfile();
     refreshUI();
@@ -369,8 +371,7 @@
   }
 
   function renderPlansModal(info) {
-    var pe = (CMS.state && CMS.state.profile && CMS.state.profile.playEntitlement) || null;
-    var isCancelled = Boolean(pe && pe.status === 'cancelled');
+    var isCancelled = Boolean(info && info.playStatus === 'cancelled');
     var activePlan = info.entitled ? (info.planType || '') : '';
     var isPlaySub = activePlan === 'monthly' || activePlan === 'yearly';
     var isLifetime = activePlan === 'lifetime';
@@ -477,10 +478,7 @@
       } else if (info.status === 'revoked') {
         lbl.textContent = 'Purchase Revoked';
       } else if (info.legacyMigrationPending) {
-        setBadge.className = 'badge badge-warning';
-        setBadge.textContent = 'Migration Needed';
-        setText.textContent = 'Legacy PRO code requires one-time server migration — contact support with Account ID ' + getOrCreateBuyerId() + '.';
-        if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'View Plans'; }
+        lbl.textContent = 'Migration Needed';
       } else if (info.limitReached) {
         lbl.textContent = 'Free ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' • Upgrade';
       } else {
@@ -495,7 +493,9 @@
         setBadge.textContent = formatPlanName(info.planType);
         setText.textContent = info.planType === 'lifetime'
           ? 'Unlimited Cash Memos, GST Invoices & Quotations (Lifetime)'
-          : 'Unlimited Billing Active' + (info.expiresAtMs ? ' • Renews ' + new Date(info.expiresAtMs).toLocaleDateString() : '');
+          : (info.playStatus === 'cancelled'
+              ? 'Cancelled • Access until ' + (info.expiresAtMs ? new Date(info.expiresAtMs).toLocaleDateString() : 'period end')
+              : 'Unlimited Billing Active' + (info.expiresAtMs ? ' • Renews ' + new Date(info.expiresAtMs).toLocaleDateString() : ''));
         if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'Manage Plan'; }
       } else if (info.status === 'revoked') {
         setBadge.className = 'badge badge-unpaid';
@@ -508,10 +508,7 @@
         setText.textContent = 'Subscription expired. Free quota: ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' bills used.';
         if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'Renew Pro'; }
       } else if (info.legacyMigrationPending) {
-        setBadge.className = 'badge badge-warning';
-        setBadge.textContent = 'Migration Needed';
-        setText.textContent = 'Legacy PRO code requires one-time server migration — contact support with Account ID ' + getOrCreateBuyerId() + '.';
-        if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'View Plans'; }
+        lbl.textContent = 'Migration Needed';
       } else if (info.limitReached) {
         setBadge.className = 'badge badge-unpaid';
         setBadge.textContent = info.freeUsed + '/' + FREE_BILL_LIMIT + ' Limit';

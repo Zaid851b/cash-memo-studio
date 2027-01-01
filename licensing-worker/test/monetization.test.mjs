@@ -1165,3 +1165,142 @@ test('M18. Revoked status object clears playEntitlement and GLOBAL_LICENSE activ
   vm.runInContext(STORE_JS, ctx);
   assert.equal(ctx.CMS.state.profile.playEntitlement, null);
 });
+
+test('M19. handleRestore error-to-success clears banner, playCancelSheet Escape closes cleanly, and visibility resume cannot revive revoked Lifetime', async () => {
+  const docListeners = {};
+  const makeEl = (id) => ({
+    id,
+    hidden: id === 'playCancelSheet' || id === 'licenseErrorActions',
+    disabled: false,
+    textContent: '',
+    className: '',
+    style: {},
+    classList: { add: () => {}, remove: () => {} },
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime',
+    'restorePlayPurchasesBtn', 'licenseErrorMsg', 'licenseErrorActions', 'licenseModal', 'upgradeUsageText', 'upgradeAccountId',
+    'playCancelSheet', 'playCancelSheetCard', 'playCancelSheetTitle', 'playCancelSheetBody', 'closePlayCancelSheetBtn', 'dismissManagePlayBtn',
+    'settingsLicenseBadge', 'settingsLicenseText', 'settingsOpenLicenseBtn'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  let mode = 'unavailable';
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    getDigitalGoodsService: async () => {
+      if (mode === 'unavailable') throw Object.assign(new Error('clientAppUnavailable'), { name: 'OperationError' });
+      if (mode === 'revoked') return { listPurchases: async () => [] };
+      return { listPurchases: async () => [{ itemId: 'cms_pro_monthly', purchaseToken: 'tok-m19' }] };
+    },
+    PaymentRequest: function () {},
+    document: {
+      visibilityState: 'visible',
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn) => { docListeners[ev] = fn; }
+    },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async () => {
+      if (mode === 'revoked') {
+        return new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null, results: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        ok: true,
+        entitled: true,
+        activeEntitlement: {
+          planType: 'monthly', purchaseType: 'subscription', productId: 'cms_pro_monthly',
+          status: 'cancelled', entitled: true, autoRenewing: false,
+          expiresAtMs: Date.now() + 86400000, lastVerifiedAt: new Date(Date.now() + 1000).toISOString()
+        }
+      }), { status: 200 });
+    },
+    CMS: { $: (id) => els[id] || null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  // 1. Error state populates licenseErrorMsg and licenseErrorActions
+  els.restorePlayPurchasesBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.match(els.licenseErrorMsg.textContent, /Google Play Billing/i);
+  assert.equal(els.licenseErrorActions.hidden, false);
+
+  // 2. Subsequent cancelled-active monthly restore clears error banner & renders Cancelled (Active) + Escape closes playCancelSheet
+  mode = 'cancelled_monthly';
+  els.restorePlayPurchasesBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(els.licenseErrorMsg.textContent, '');
+  assert.equal(els.licenseErrorActions.hidden, true);
+  assert.equal(els.planBadge_monthly.textContent, 'Cancelled (Active)');
+  assert.match(els.settingsLicenseText.textContent, /^Cancelled • Access until/);
+  els.managePro_monthly.listeners.click();
+  assert.equal(els.playCancelSheet.hidden, false);
+  docListeners.keydown({ key: 'Escape' });
+  assert.equal(els.playCancelSheet.hidden, true);
+
+  // 3. Revoke -> visibilitychange resume cannot revive
+  mode = 'revoked';
+  els.restorePlayPurchasesBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  docListeners.visibilitychange();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+});
+
+test('M20. Cancelled Monthly active vs revoked Lifetime never shows Covered by Lifetime', async () => {
+  const makeEl = (id) => ({
+    id, hidden: false, disabled: false, textContent: '', className: '', style: {},
+    classList: { add: () => {}, remove: () => {} }, listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    CMS: { $: (id) => els[id] || null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  ctx.CMS.license.applyPlayEntitlement({
+    planType: 'monthly', purchaseType: 'subscription', productId: 'cms_pro_monthly',
+    status: 'cancelled', entitled: true, autoRenewing: false,
+    expiresAtMs: Date.now() + 86400000, lastVerifiedAt: new Date().toISOString()
+  }, { allowOverrideRevoke: true });
+
+  assert.equal(els.planBadge_monthly.textContent, 'Cancelled (Active)');
+  assert.equal(els.planBadge_lifetime.hidden, true);
+  assert.equal(els.buyPro_yearly.textContent, 'Subscribe ₹999/yr');
+  assert.equal(els.buyPro_lifetime.textContent, 'Buy Lifetime ₹2,000');
+});
