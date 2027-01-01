@@ -332,6 +332,7 @@
   var PLAY_PACKAGE_ID = 'io.github.zaid851b.cashmemostudio';
   var _pendingPlayManageSync = false;
   var _pendingManagePlan = '';
+  var _lastAttemptedPlan = '';
 
   function formatPlanName(planType) {
     if (planType === 'lifetime') return 'Pro Lifetime';
@@ -549,6 +550,7 @@
     refreshUI();
     if ($('closeLicenseModalBtn')) $('closeLicenseModalBtn').hidden = allowDismiss === false;
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     var wasHidden = Boolean($('licenseModal') && $('licenseModal').hidden);
     if ($('licenseModal')) $('licenseModal').hidden = false;
     if (allowDismiss !== false && wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('licenseModal');
@@ -556,12 +558,15 @@
 
   function handlePurchase(planType, btnEl) {
     if (!CMS.playBilling) return;
+    _lastAttemptedPlan = planType || '';
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     if (btnEl) btnEl.disabled = true;
-    CMS.playBilling.purchasePlan(planType, getOrCreateBuyerId()).then(function (res) {
+    return CMS.playBilling.purchasePlan(planType, getOrCreateBuyerId()).then(function (res) {
       if (btnEl) btnEl.disabled = false;
       if (!res.ok) {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = res.message || 'Purchase failed.';
+        if ($('licenseErrorActions')) $('licenseErrorActions').hidden = res.reason !== 'client_app_unavailable';
         return;
       }
       applyPlayEntitlement(res.data);
@@ -574,11 +579,13 @@
   function handleRestore(btnEl) {
     if (!CMS.playBilling) return;
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     if (btnEl) btnEl.disabled = true;
-    CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
+    return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
       if (btnEl) btnEl.disabled = false;
       if (!res.ok) {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = res.message || 'Restore failed.';
+        if ($('licenseErrorActions')) $('licenseErrorActions').hidden = res.reason !== 'client_app_unavailable';
         return;
       }
       var ent = res.data && res.data.activeEntitlement;
@@ -716,6 +723,18 @@
     }
     if ($('restorePlayPurchasesBtn')) {
       $('restorePlayPurchasesBtn').addEventListener('click', function () { handleRestore($('restorePlayPurchasesBtn')); });
+    }
+    if ($('retryPlayBillingBtn')) {
+      $('retryPlayBillingBtn').addEventListener('click', function () {
+        if (_lastAttemptedPlan) {
+          handlePurchase(_lastAttemptedPlan, $('buyPro_' + _lastAttemptedPlan));
+        } else {
+          handleRestore($('restorePlayPurchasesBtn'));
+        }
+      });
+    }
+    if ($('retryRestorePlayBtn')) {
+      $('retryRestorePlayBtn').addEventListener('click', function () { handleRestore($('retryRestorePlayBtn')); });
     }
 
     function completeSetup(connectCloud) {
