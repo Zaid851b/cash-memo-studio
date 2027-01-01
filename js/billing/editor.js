@@ -43,7 +43,7 @@
   function buildSeriesBase(mode, cfgOverride) {
     var cfg = cfgOverride || getModeSeriesConfig(mode);
     var prefix = String(cfg.prefix != null ? cfg.prefix : '').trim().toUpperCase();
-    var sep = cfg.separator != null ? String(cfg.separator) : '-';
+    var sep = cfg.separator != null ? String(cfg.separator) : '/';
     var yrToken = CMS.getIndianFy ? CMS.getIndianFy(new Date(), cfg.yearFormat || 'fy_short') : '';
     var parts = [];
     if (prefix) parts.push(prefix.replace(/[-/_]+$/, ''));

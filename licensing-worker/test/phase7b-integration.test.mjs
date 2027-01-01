@@ -826,3 +826,23 @@ test('P7D-14. Canonical sheet title is locked to Cash_Memo_Studio_Database for n
   assert.equal(CMS.drive.getActiveSheetName(), 'Cash_Memo_Studio_Database');
   assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash_Memo_Studio_Database');
 });
+
+test('P7D-15. Default docNumbering separator is "/" across all 3 modes while preserving explicit user overrides', () => {
+  const { CMS, ctx } = createMockApp();
+  vm.runInContext(EDITOR_JS, ctx);
+  const norm = CMS.normalizeDocNumbering({});
+  assert.equal(norm.modes.cash_memo.separator, '/');
+  assert.equal(norm.modes.gst.separator, '/');
+  assert.equal(norm.modes.quotation.separator, '/');
+
+  assert.match(CMS.editor.getNextDocNo('cash_memo'), /^MEMO\/[0-9]{2}-[0-9]{2}\/001$/);
+  assert.match(CMS.editor.getNextDocNo('gst'), /^GST\/[0-9]{2}-[0-9]{2}\/001$/);
+  assert.match(CMS.editor.getNextDocNo('quotation'), /^QUO\/[0-9]{2}-[0-9]{2}\/001$/);
+
+  const custom = CMS.normalizeDocNumbering({
+    modes: { gst: { prefix: 'INV', separator: '-', yearFormat: 'fy_short', nextNumber: 5, padLength: 3 } }
+  });
+  assert.equal(custom.modes.gst.separator, '-');
+  assert.equal(custom.modes.cash_memo.separator, '/');
+  assert.equal(custom.modes.quotation.separator, '/');
+});
