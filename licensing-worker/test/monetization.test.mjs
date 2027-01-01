@@ -958,3 +958,73 @@ test('M15. Authoritative empty restore revokes refunded lifetime entitlement and
   assert.equal(stAfterAdmin.json.entitled, false);
   assert.equal(stAfterAdmin.json.activeEntitlement.status, 'revoked');
 });
+
+test('M16. Revoked or empty authoritative restore clears cached Lifetime state & reverts Plans UI to Free', async () => {
+  const makeEl = (id) => ({
+    id,
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    className: '',
+    style: {},
+    classList: { add: () => {}, remove: () => {} },
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'freePlanBadge', 'planCard_monthly', 'planBadge_monthly', 'planMeta_monthly', 'buyPro_monthly', 'managePro_monthly',
+    'planCard_yearly', 'planBadge_yearly', 'planMeta_yearly', 'buyPro_yearly', 'managePro_yearly',
+    'planCard_lifetime', 'planBadge_lifetime', 'planMeta_lifetime', 'buyPro_lifetime',
+    'restorePlayPurchasesBtn', 'licenseErrorMsg', 'licenseErrorActions', 'licenseModal', 'upgradeUsageText', 'upgradeAccountId'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  let savedCount = 0;
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    getDigitalGoodsService: async () => ({ listPurchases: async () => [] }),
+    PaymentRequest: function () {},
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async () => new Response(JSON.stringify({ ok: true, entitled: false, activeEntitlement: null, results: [] }), { status: 200 }),
+    CMS: {
+      $: (id) => els[id] || null,
+      state: { memos: {}, profile: { setupDone: true, buyerDeviceId: 'CMS-YDG87M', playEntitlement: { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime', status: 'active', entitled: true, expiresAtMs: 0 } }, driveMeta: {}, activeFirmId: 'firm_default_01' },
+      getDocType: () => 'cash_memo',
+      showToast: () => {},
+      saveProfile: () => { savedCount += 1; },
+      saveMemos: () => {},
+      normalizeDocNumbering: (x) => x
+    }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+  ctx.CMS.state.profile = {
+    setupDone: true,
+    buyerDeviceId: 'CMS-YDG87M',
+    playEntitlement: { planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime', status: 'active', entitled: true, expiresAtMs: 0 }
+  };
+  ctx.CMS.license.refreshUI();
+
+  assert.equal(els.planBadge_lifetime.hidden, false);
+  els.restorePlayPurchasesBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 80));
+
+  assert.equal(els.licenseErrorMsg.textContent, 'Subscription / purchase revoked — reverted to Free plan.');
+
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  assert.equal(els.planBadge_lifetime.hidden, true);
+  assert.equal(els.buyPro_lifetime.hidden, false);
+  assert.equal(els.freePlanBadge.textContent, 'Current Plan');
+  assert.match(els.licenseErrorMsg.textContent, /reverted to Free plan/);
+  assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"playEntitlement":null')));
+});

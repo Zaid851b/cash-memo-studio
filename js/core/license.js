@@ -307,10 +307,17 @@
     return getUsageSummary();
   }
 
+  function clearStaleNonCmslProof(p) {
+    if (!p || hasServerCmslCandidate(p)) return;
+    if (p.entitlementProof) p.entitlementProof = '';
+    clearVerifiedProof();
+  }
+
   function applyPlayEntitlement(ent) {
     var p = CMS.state.profile;
     if (!ent || typeof ent !== 'object') {
       p.playEntitlement = null;
+      clearStaleNonCmslProof(p);
     } else {
       p.playEntitlement = {
         entitlementId: ent.entitlementId || '',
@@ -324,6 +331,7 @@
         expiresAtMs: Number(ent.expiresAtMs || 0),
         lastVerifiedAt: ent.lastVerifiedAt || new Date().toISOString()
       };
+      if (!p.playEntitlement.entitled) clearStaleNonCmslProof(p);
     }
     CMS.saveProfile();
     refreshUI();
@@ -603,6 +611,8 @@
 
   function handleRestore(btnEl) {
     if (!CMS.playBilling) return;
+    var p = (CMS.state && CMS.state.profile) || {};
+    var wasPlayEntitled = Boolean(p.playEntitlement && p.playEntitlement.entitled);
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
     if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     if (btnEl) btnEl.disabled = true;
@@ -614,10 +624,13 @@
         return;
       }
       var ent = res.data && res.data.activeEntitlement;
-      applyPlayEntitlement(ent || null);
+      applyPlayEntitlement(ent && ent.entitled ? ent : (ent && ent.status === 'revoked' ? ent : null));
       if (ent && ent.entitled) {
         if ($('licenseModal')) $('licenseModal').hidden = true;
         CMS.showToast(formatPlanName(ent.planType) + ' restored!');
+        if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
+      } else if ((ent && ent.status === 'revoked') || wasPlayEntitled) {
+        if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'Subscription / purchase revoked — reverted to Free plan.';
         if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       } else if (ent) {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No active Pro subscription or lifetime purchase found.';
@@ -689,8 +702,9 @@
     }
     _lastReverifyAtMs = nowMs;
     return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
-      if (res.ok && res.data && res.data.activeEntitlement) {
-        applyPlayEntitlement(res.data.activeEntitlement);
+      if (res && res.ok && res.data) {
+        var ent = res.data.activeEntitlement;
+        applyPlayEntitlement(ent && ent.entitled ? ent : (ent && ent.status === 'revoked' ? ent : null));
       }
       return res;
     });
