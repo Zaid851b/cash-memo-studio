@@ -540,3 +540,93 @@ test('P7D-9. Cross-account Drive sheet import is blocked on connectedEmail misma
   );
   assert.notEqual(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
 });
+
+test('P7D-10. zdk -> zd -> zdk restores BASTAWALA BEARING STORES & Cash_Memo_Studio_Database without creating Primary_Business sheet', async () => {
+  let currentEmail = 'zdkbastawala@gmail.com';
+  const createdTitles = [];
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url, opts) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: currentEmail }) };
+      }
+      if (u.includes('drive/v3/files/sheet-zdk-db')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'sheet-zdk-db', trashed: false }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        if (currentEmail === 'zdkbastawala@gmail.com') {
+          if (u.includes('Cash_Memo_Studio_Database') || u.includes('contains')) {
+            return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: 'sheet-zdk-db', name: 'Cash_Memo_Studio_Database' }] }) };
+          }
+          return { ok: true, status: 200, text: async () => JSON.stringify({ files: [] }) };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: 'sheet-zd-1', name: 'Cash_Memo_Studio_Firm_zd' }] }) };
+      }
+      if (u.endsWith('/spreadsheets') && opts && opts.method === 'POST') {
+        const body = JSON.parse(opts.body || '{}');
+        createdTitles.push(body.properties && body.properties.title);
+        return { ok: true, status: 200, text: async () => JSON.stringify({ spreadsheetId: 'sheet-created-' + createdTitles.length }) };
+      }
+      if (u.includes('values:batchGet')) {
+        if (currentEmail === 'zdkbastawala@gmail.com') {
+          return {
+            ok: true,
+            status: 200,
+            text: async () => JSON.stringify({
+              valueRanges: [
+                { values: [['CM-101', '2027-01-01', 'Ravi', 'Surat', '9999999999', 'Paid', '500', '2027-01-01T10:00:00.000Z', JSON.stringify({ memoNo: 'CM-101', clientName: 'Ravi', updatedAt: '2027-01-01T10:00:00.000Z' })]] },
+                { values: [[JSON.stringify({ firmId: 'firm_default_01', connectedEmail: 'zdkbastawala@gmail.com', shopName: 'BASTAWALA BEARING STORES', setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+              ]
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ connectedEmail: 'zd@gmail.com', shopName: 'ZD SHOP', setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-' + currentEmail, expires_in: 3600 }) })
+      }
+    }
+  };
+  ctx.confirm = () => false;
+
+  // Initial zdk firm setup (BASTAWALA BEARING STORES bound to Cash_Memo_Studio_Database)
+  const zdkFirmId = CMS.state.activeFirmId;
+  CMS.state.profile.shopName = 'BASTAWALA BEARING STORES';
+  CMS.state.profile.setupDone = true;
+  CMS.state.memos = { 'CM-101': { memoNo: 'CM-101', clientName: 'Ravi', updatedAt: '2027-01-01T10:00:00.000Z' } };
+  CMS.state.driveMeta = { spreadsheetId: 'sheet-zdk-db', spreadsheetName: 'Cash_Memo_Studio_Database', connectedEmail: 'zdkbastawala@gmail.com', permanentlyBound: true };
+  CMS.saveProfile({ touchUpdatedAt: false });
+  CMS.saveMemos();
+
+  // Switch zdk -> zd
+  currentEmail = 'zd@gmail.com';
+  await CMS.drive.connectAndSync(true);
+  assert.notEqual(CMS.state.activeFirmId, zdkFirmId);
+  assert.equal(CMS.state.profile.shopName, 'ZD SHOP');
+  assert.equal(Object.keys(CMS.state.memos).length, 0);
+
+  // Switch zd -> zdk (even if a stale placeholder exists for zdk, must restore firm_default_01 & Cash_Memo_Studio_Database)
+  CMS.firms.createFirm({ name: 'Primary Business', connectedEmail: 'zdkbastawala@gmail.com', isAccountPlaceholder: true });
+  currentEmail = 'zdkbastawala@gmail.com';
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.state.activeFirmId, zdkFirmId);
+  assert.equal(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
+  assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-zdk-db');
+  assert.equal(CMS.state.driveMeta.spreadsheetName, 'Cash_Memo_Studio_Database');
+  assert.ok(CMS.state.memos['CM-101']);
+  assert.equal(createdTitles.length, 0);
+});

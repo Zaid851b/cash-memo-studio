@@ -398,6 +398,12 @@
         }
         // Fallback discovery: match any existing Cash_Memo_Studio_Firm_* sheet for this firm suffix (e.g. _ult_01)
         // so renaming a firm offline (e.g. "sc" vs "Bastawala Bearing Stores") still finds the cloud sheet.
+        var activeMeta = (CMS.firms && CMS.firms.getActive) ? CMS.firms.getActive() : null;
+        var curShop = String((CMS.state && CMS.state.profile && CMS.state.profile.shopName) || '').trim();
+        var isPlaceholderWorkspace = Boolean(
+          (activeMeta && activeMeta.isAccountPlaceholder) ||
+          ((!curShop || curShop === 'YOUR SHOP NAME' || curShop === 'My Business') && Object.keys((CMS.state && CMS.state.memos) || {}).length === 0)
+        );
         var fidSuffix = String((CMS.state && CMS.state.activeFirmId) || '').slice(-6);
         var broadQ = encodeURIComponent("name contains 'Cash_Memo_Studio_' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
         return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + broadQ + '&orderBy=modifiedTime%20desc&fields=files(id,name)').then(function (bd) {
@@ -405,10 +411,13 @@
           var suffixMatch = fidSuffix
             ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
             : null;
-          var legacyMatch = (!suffixMatch && CMS.state && CMS.state.activeFirmId === 'firm_default_01')
+          var dbMatch = (isPlaceholderWorkspace || (CMS.state && CMS.state.activeFirmId === 'firm_default_01') || (activeMeta && activeMeta.isLegacyDefault))
+            ? files.find(function (f) { return f && f.name === 'Cash_Memo_Studio_Database'; })
+            : null;
+          var legacyMatch = (!suffixMatch && !dbMatch && ((CMS.state && CMS.state.activeFirmId === 'firm_default_01') || isPlaceholderWorkspace))
             ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })
             : null;
-          var found = suffixMatch || legacyMatch;
+          var found = suffixMatch || dbMatch || legacyMatch;
           if (found && found.id) {
             return { spreadsheetId: found.id, spreadsheetName: found.name || sheetTitle };
           }
@@ -602,6 +611,9 @@
           var isDefaultMeta = !curMetaName || curMetaName === 'Primary Business' || curMetaName === 'YOUR SHOP NAME' || curMetaName === 'Business';
           if (curMeta && !curMeta.customProfileName && isDefaultMeta) {
             try { CMS.firms.updateFirmMeta(activeFid, { name: merged.shopName, profileNameOnly: true }); } catch (e) {}
+          }
+          if (curMeta && curMeta.isAccountPlaceholder && merged.shopName !== 'YOUR SHOP NAME') {
+            curMeta.isAccountPlaceholder = false;
           }
         }
       }
@@ -928,6 +940,16 @@
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
     var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
+    var activeFirmMeta = (CMS.firms && CMS.firms.getById) ? CMS.firms.getById(fid) : null;
+    var localShopName = String((CMS.state.profile && CMS.state.profile.shopName) || '').trim();
+    var isBlankPlaceholder = Boolean(
+      activeFirmMeta && activeFirmMeta.isAccountPlaceholder &&
+      (!localShopName || localShopName === 'YOUR SHOP NAME' || localShopName === 'My Business') &&
+      Object.keys(CMS.state.memos || {}).length === 0
+    );
+    if (isBlankPlaceholder && (cloudRowCountByFirm[fid] || 0) > 1) {
+      return Promise.resolve(true);
+    }
     var rows = buildValidatedRows(fid);
     var activeEmail = String((CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
     var profilePayload = Object.assign({}, CMS.state.profile, {
@@ -947,7 +969,6 @@
     if (ppJson.length > 48000) {
       return Promise.reject(new Error('Party-wise pricing exceeds Google Sheets 48KB cell limit (' + ppJson.length + ' chars). Sync aborted to prevent data loss; use Encrypted Backup (.cmsenc).'));
     }
-    var activeFirmMeta = (CMS.firms && CMS.firms.getById) ? CMS.firms.getById(fid) : null;
     var firmBundle = {
       firmId: fid,
       connectedEmail: activeEmail,

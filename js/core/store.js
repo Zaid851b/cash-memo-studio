@@ -964,6 +964,53 @@
     return safeSetItem(KEYS.FIRMS_REGISTRY, JSON.stringify(registry));
   }
 
+  var FIRM_VAULT_KEY = 'cms_firm_vault_by_email_v1';
+
+  function loadFirmVault() {
+    var v = safeJsonParse(localStorage.getItem(FIRM_VAULT_KEY), {}, FIRM_VAULT_KEY);
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  }
+
+  function saveFirmVault(vault) {
+    safeSetItem(FIRM_VAULT_KEY, JSON.stringify(vault || {}));
+  }
+
+  function recordFirmVaultEntry(email, firmId, opts) {
+    var em = String(email || '').trim().toLowerCase();
+    var fid = String(firmId || '').trim();
+    if (!em || !fid) return;
+    var o = opts || {};
+    var f = registry.firms.find(function (x) { return x.firmId === fid; });
+    var isActive = Boolean(window.CMS && window.CMS.state && window.CMS.state.activeFirmId === fid);
+    var bundle = isActive ? null : readFirmBundle(fid);
+    var prof = isActive ? (window.CMS.state.profile || {}) : ((bundle && bundle.profile) || {});
+    var dm = isActive ? (window.CMS.state.driveMeta || {}) : ((bundle && bundle.driveMeta) || {});
+    var memos = isActive ? (window.CMS.state.memos || {}) : ((bundle && bundle.memos) || {});
+    var shopName = String(prof.shopName || (f && f.name) || '').trim();
+    var memoCount = Object.keys(memos).length;
+    var sid = String(dm.spreadsheetId || (f && f.spreadsheetId) || '').trim();
+    var sname = String(dm.spreadsheetName || ((f && f.isLegacyDefault) ? 'Cash_Memo_Studio_Database' : '') || '').trim();
+    var isConfigured = Boolean((shopName && shopName !== 'YOUR SHOP NAME' && shopName !== 'My Business' && shopName !== 'Primary Business') || memoCount > 0 || (f && f.isLegacyDefault));
+
+    var vault = loadFirmVault();
+    var prev = vault[em];
+    // Never overwrite an already-configured non-empty vault entry with a blank placeholder
+    if (prev && prev.firmId && prev.firmId !== fid && !isConfigured && !o.force) {
+      return;
+    }
+    vault[em] = {
+      firmId: fid,
+      shopName: shopName || (prev && prev.shopName) || '',
+      spreadsheetId: sid || ((prev && prev.firmId === fid) ? (prev.spreadsheetId || '') : ''),
+      spreadsheetName: sname || ((prev && prev.firmId === fid) ? (prev.spreadsheetName || '') : ''),
+      memoCount: memoCount,
+      isLegacyDefault: Boolean(f && f.isLegacyDefault),
+      isConfigured: isConfigured,
+      updatedAt: new Date().toISOString()
+    };
+    saveFirmVault(vault);
+  }
+
   function syncFirmMetaInRegistry(firmId) {
     var f = registry.firms.find(function (x) { return x.firmId === firmId; });
     if (!f) return;
@@ -972,6 +1019,7 @@
       var isDefaultName = !curName || curName === 'Primary Business' || curName === 'YOUR SHOP NAME' || curName === 'Business';
       if (!f.customProfileName && isDefaultName && window.CMS.state.profile.shopName && window.CMS.state.profile.shopName !== 'YOUR SHOP NAME') {
         f.name = String(window.CMS.state.profile.shopName).trim();
+        f.isAccountPlaceholder = false;
       }
       f.gstin = (window.CMS.state.gstCfg.supplierGstin || '').trim();
       f.state = (window.CMS.state.gstCfg.supplierState || '').trim();
@@ -980,6 +1028,9 @@
       if (dm.spreadsheetId) f.spreadsheetId = String(dm.spreadsheetId).trim();
       f.updatedAt = new Date().toISOString();
       saveRegistry();
+      if (f.connectedEmail) {
+        recordFirmVaultEntry(f.connectedEmail, firmId);
+      }
     }
   }
 
@@ -1023,7 +1074,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.02-V38.2.83-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.03-V38.2.84-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -1485,6 +1536,7 @@
           connectedEmail: boundEmail,
           spreadsheetId: '',
           isLegacyDefault: false,
+          isAccountPlaceholder: isPlaceholder,
           createdAt: now,
           updatedAt: now
         };
@@ -1623,20 +1675,43 @@
           if (tagPrev && tagPrev !== newEm) {
             curMeta.connectedEmail = tagPrev;
             if (curDm.spreadsheetId) curMeta.spreadsheetId = String(curDm.spreadsheetId).trim();
+            saveRegistry();
+            recordFirmVaultEntry(tagPrev, curId);
           }
-          saveRegistry();
         }
-        var existing = registry.firms.find(function (f) {
+        var vault = loadFirmVault();
+        var vaultEntry = vault[newEm] || null;
+        var candidates = [];
+        registry.firms.forEach(function (f) {
           var fEm = String(f.connectedEmail || '').trim().toLowerCase();
+          var b = null;
           if (!fEm) {
             try {
-              var b = readFirmBundle(f.firmId);
+              b = readFirmBundle(f.firmId);
               fEm = String((b && b.driveMeta && b.driveMeta.connectedEmail) || '').trim().toLowerCase();
               if (fEm) f.connectedEmail = fEm;
             } catch (e) {}
           }
-          return fEm === newEm;
+          var matchesVault = Boolean(vaultEntry && vaultEntry.firmId === f.firmId);
+          if (fEm === newEm || matchesVault) {
+            if (!b) {
+              try { b = readFirmBundle(f.firmId); } catch (e) { b = {}; }
+            }
+            var bShop = String((b && b.profile && b.profile.shopName) || f.name || '').trim();
+            var bMemos = Object.keys((b && b.memos) || {}).length;
+            var bSid = String((b && b.driveMeta && b.driveMeta.spreadsheetId) || f.spreadsheetId || '').trim();
+            var isNonPlaceholder = !f.isAccountPlaceholder && bShop && bShop !== 'YOUR SHOP NAME' && bShop !== 'My Business' && bShop !== 'Primary Business';
+            var score = 0;
+            if (matchesVault && vaultEntry.isConfigured) score += 1000;
+            if (f.isLegacyDefault) score += 500;
+            if (isNonPlaceholder) score += 200;
+            if (bMemos > 0) score += 100 + Math.min(bMemos, 99);
+            if (bSid) score += 50;
+            candidates.push({ firm: f, score: score });
+          }
         });
+        candidates.sort(function (a, b) { return b.score - a.score; });
+        var existing = candidates.length ? candidates[0].firm : null;
         if (existing) {
           if (existing.firmId !== curId) {
             this.switchFirm(existing.firmId, { skipFlush: true, skipDriveHook: true });
@@ -1644,10 +1719,20 @@
           var exDm = window.CMS.state.driveMeta || {};
           exDm.connectedEmail = newEm;
           exDm.permanentlyBound = true;
+          if (!exDm.spreadsheetId && vaultEntry && vaultEntry.firmId === existing.firmId && vaultEntry.spreadsheetId) {
+            exDm.spreadsheetId = vaultEntry.spreadsheetId;
+          }
+          if (!exDm.spreadsheetName && vaultEntry && vaultEntry.firmId === existing.firmId && vaultEntry.spreadsheetName) {
+            exDm.spreadsheetName = vaultEntry.spreadsheetName;
+          }
+          if (existing.isLegacyDefault && !exDm.spreadsheetName) {
+            exDm.spreadsheetName = 'Cash_Memo_Studio_Database';
+          }
           window.CMS.state.driveMeta = exDm;
           existing.connectedEmail = newEm;
           if (exDm.spreadsheetId) existing.spreadsheetId = String(exDm.spreadsheetId).trim();
           saveRegistry();
+          recordFirmVaultEntry(newEm, existing.firmId);
           return { switched: existing.firmId !== curId, reattached: true, firmId: existing.firmId };
         }
         var st = window.CMS.state;
