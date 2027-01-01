@@ -207,95 +207,38 @@ test('8. concurrent issuance for same Buyer ID & payment ref enforces strict uni
   assert.equal(auditCount, 2);
 });
 
-test('9. verify accepts valid, rejects wrong Buyer ID, rejects revoked, and detects D1 tampering', async () => {
+test('9. verify fails closed with cmsl_retired and revokes active CMSL row in D1', async () => {
   const env = makeEnv();
   const issued = await issueOne(env, 'CMS-ABC234', 'UTR300000001');
   const code = issued.json.oneTimeCredentials.licenseCode;
   const id = issued.json.license.id;
 
-  const ok = await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: code, buyerId: 'CMS-ABC234' } });
-  assert.equal(ok.status, 200);
-  assert.equal(ok.json.valid, true);
+  const res = await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: code, buyerId: 'CMS-ABC234' } });
+  assert.equal(res.status, 403);
+  assert.equal(res.json.valid, false);
+  assert.equal(res.json.reason, 'cmsl_retired');
+  assert.equal(res.json.status, 'revoked');
 
-  const wrong = await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: code, buyerId: 'CMS-ZZZ999' } });
-  assert.equal(wrong.status, 403);
-  assert.equal(wrong.json.reason, 'buyer_mismatch');
-
-  // Simulate direct D1 tampering: insert a forged row without knowing LICENSE_SECRET_CURRENT
-  const forgedCode = 'CMSL-ABCD-EFGH-1234-5678';
-  const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(forgedCode));
-  const forgedHash = Array.from(new Uint8Array(digestBuf), b => b.toString(16).padStart(2, '0')).join('');
-  env.DB.sqlite.prepare(
-    "INSERT INTO licenses (id, code_hash, code_masked, key_id, buyer_id, issued_buyer_id, payment_ref, payment_amount_inr, payment_approved_by, payment_approved_at, status, recovery_code_hash, migration_count, is_legacy_migration, created_at, updated_at) " +
-    "VALUES ('11111111-1111-4111-8111-111111111111', ?, 'CMSL-****-5678', 'k1', 'CMS-EVL999', 'CMS-EVL999', 'UTR_FAKE_001', 500, 'attacker', '2026-12-24T00:00:00Z', 'active', 'fakehash', 0, 0, '2026-12-24T00:00:00Z', '2026-12-24T00:00:00Z')"
-  ).run(forgedHash);
-  const forgedRes = await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: forgedCode, buyerId: 'CMS-EVL999' } });
-  assert.equal(forgedRes.status, 403);
-  assert.equal(forgedRes.json.reason, 'invalid_signature');
-
-  const rev = await req(env, `/api/v1/admin/licenses/${id}/revoke`, { method: 'POST', token: env.ADMIN_API_TOKEN, body: { reason: 'Refunded' } });
-  assert.equal(rev.status, 200);
-  // Double revoke rejected
-  assert.equal((await req(env, `/api/v1/admin/licenses/${id}/revoke`, { method: 'POST', token: env.ADMIN_API_TOKEN, body: { reason: 'Again' } })).status, 409);
-  const afterRev = await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: code, buyerId: 'CMS-ABC234' } });
-  assert.equal(afterRev.status, 403);
-  assert.equal(afterRev.json.reason, 'revoked');
+  const listAfter = await req(env, '/api/v1/admin/licenses?buyerId=CMS-ABC234', { token: env.ADMIN_API_TOKEN });
+  assert.equal(listAfter.json.licenses[0].status, 'revoked');
+  assert.equal(listAfter.json.licenses[0].id, id);
 });
 
-test('10. recovery rejects wrong old Buyer ID, blocks replay, handles concurrent replay, and enforces migration limit', async () => {
+test('10. recovery endpoint fails closed with cmsl_retired even under concurrent requests', async () => {
   const env = makeEnv({ MAX_SELF_SERVICE_MIGRATIONS: '2' });
   const issued = await issueOne(env, 'CMS-OLD234', 'UTR400000001');
   const { licenseCode, recoveryCode } = issued.json.oneTimeCredentials;
 
-  // Wrong old Buyer ID
-  const badOld = await req(env, '/api/v1/licenses/restore', {
-    method: 'POST',
-    body: { licenseCode, oldBuyerId: 'CMS-WRG234', newBuyerId: 'CMS-NEW567', recoveryCode }
-  });
-  assert.equal(badOld.status, 403);
-
-  // Concurrent recovery replay with identical recoveryCode -> exactly 1 succeeds
   const [r1, r2] = await Promise.all([
     req(env, '/api/v1/licenses/restore', { method: 'POST', ip: '198.51.100.1', body: { licenseCode, oldBuyerId: 'CMS-OLD234', newBuyerId: 'CMS-NEW567', recoveryCode } }),
     req(env, '/api/v1/licenses/restore', { method: 'POST', ip: '198.51.100.2', body: { licenseCode, oldBuyerId: 'CMS-OLD234', newBuyerId: 'CMS-NEW568', recoveryCode } })
   ]);
-  assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
-  const winner = r1.status === 200 ? r1 : r2;
-  const winBuyer = r1.status === 200 ? 'CMS-NEW567' : 'CMS-NEW568';
-  const rec2 = winner.json.oneTimeRecoveryCode;
-
-  // Replay of original recoveryCode fails immediately (before hitting per-license rate limit)
-  const replay = await req(env, '/api/v1/licenses/restore', {
-    method: 'POST',
-    ip: '198.51.100.5',
-    body: { licenseCode, oldBuyerId: winBuyer, newBuyerId: 'CMS-RPL000', recoveryCode }
-  });
-  assert.equal(replay.status, 403);
-  assert.equal(replay.json.reason, 'restore_denied');
-
-  // Verify old Buyer ID fails and migrated Buyer ID STILL passes HMAC verification via issued_buyer_id!
-  assert.equal((await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode, buyerId: 'CMS-OLD234' } })).status, 403);
-  assert.equal((await req(env, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode, buyerId: winBuyer } })).status, 200);
-
-  // Second migration succeeds; third hits MAX_SELF_SERVICE_MIGRATIONS (2)
-  const envLim = makeEnv({ MAX_SELF_SERVICE_MIGRATIONS: '1' });
-  const issuedLim = await issueOne(envLim, 'CMS-LIM111', 'UTR400000002');
-  const lim1 = await req(envLim, '/api/v1/licenses/restore', {
-    method: 'POST',
-    ip: '198.51.100.6',
-    body: { licenseCode: issuedLim.json.oneTimeCredentials.licenseCode, oldBuyerId: 'CMS-LIM111', newBuyerId: 'CMS-LIM222', recoveryCode: issuedLim.json.oneTimeCredentials.recoveryCode }
-  });
-  assert.equal(lim1.status, 200);
-  const lim2 = await req(envLim, '/api/v1/licenses/restore', {
-    method: 'POST',
-    ip: '198.51.100.7',
-    body: { licenseCode: issuedLim.json.oneTimeCredentials.licenseCode, oldBuyerId: 'CMS-LIM222', newBuyerId: 'CMS-LIM333', recoveryCode: lim1.json.oneTimeRecoveryCode }
-  });
-  assert.equal(lim2.status, 403);
-  assert.equal(lim2.json.reason, 'migration_limit_reached');
+  assert.deepEqual([r1.status, r2.status], [403, 403]);
+  assert.equal(r1.json.reason, 'cmsl_retired');
+  assert.equal(r2.json.reason, 'cmsl_retired');
 });
 
-test('11. secret rotation keeps k1 valid while issuing k2, and rejects retired k1', async () => {
+test('11. secret rotation keeps k1/k2 CMSL verify retired and failing closed', async () => {
   const db = createD1FromSqlite();
   const env1 = makeEnv({ DB: db, LICENSE_KEY_ID: 'k1', LICENSE_SECRET_CURRENT: 'secret-one-0123456789abcdef0123456789' });
   const lic1 = await issueOne(env1, 'CMS-AAA222', 'UTR500000001');
@@ -309,16 +252,8 @@ test('11. secret rotation keeps k1 valid while issuing k2, and rejects retired k
     LICENSE_SECRET_PREVIOUS: 'secret-one-0123456789abcdef0123456789'
   });
   const v1 = await req(env2, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: lic1.json.oneTimeCredentials.licenseCode, buyerId: 'CMS-AAA222' } });
-  assert.equal(v1.status, 200);
-  assert.equal(v1.json.keyId, 'k1');
-
-  const lic2 = await issueOne(env2, 'CMS-BBB333', 'UTR500000002');
-  assert.equal(lic2.json.license.keyId, 'k2');
-
-  const env3 = makeEnv({ DB: db, LICENSE_KEY_ID: 'k2', LICENSE_SECRET_CURRENT: 'secret-two-0123456789abcdef0123456789' });
-  const v1Ret = await req(env3, '/api/v1/licenses/verify', { method: 'POST', body: { licenseCode: lic1.json.oneTimeCredentials.licenseCode, buyerId: 'CMS-AAA222' } });
-  assert.equal(v1Ret.status, 403);
-  assert.equal(v1Ret.json.reason, 'key_retired');
+  assert.equal(v1.status, 403);
+  assert.equal(v1.json.reason, 'cmsl_retired');
 });
 
 test('12. missing or malformed environment secrets fail closed with 503', async () => {
@@ -340,7 +275,7 @@ test('13. rate-limit boundary enforces 20 verify req/60s and per-license restore
       ip: '198.51.100.77',
       body: { licenseCode: 'CMSL-AAAA-BBBB-CCCC-DDDD', buyerId: 'CMS-ABC234' }
     });
-    assert.equal(r.status, 404, `req ${i} should pass rate limit`);
+    assert.equal(r.status, 403, `req ${i} should pass rate limit`);
   }
   const over = await req(env, '/api/v1/licenses/verify', {
     method: 'POST',
@@ -448,21 +383,22 @@ test('18. admin rotate-recovery requires auth, invalidates old recovery code, an
   assert.match(newRec, /^REC-[A-Z0-9]{6}-[A-Z0-9]{6}$/);
   assert.notEqual(newRec, oldRec);
 
-  // Old recovery code is rejected
+  // CMSL restore is retired (returns 403 cmsl_retired)
   const oldAttempt = await req(env, '/api/v1/licenses/restore', {
     method: 'POST',
     ip: '198.51.100.30',
     body: { licenseCode, oldBuyerId: 'CMS-ROT234', newBuyerId: 'CMS-ROT235', recoveryCode: oldRec }
   });
   assert.equal(oldAttempt.status, 403);
+  assert.equal(oldAttempt.json.reason, 'cmsl_retired');
 
-  // New recovery code works
   const newAttempt = await req(env, '/api/v1/licenses/restore', {
     method: 'POST',
     ip: '198.51.100.31',
     body: { licenseCode, oldBuyerId: 'CMS-ROT234', newBuyerId: 'CMS-ROT235', recoveryCode: newRec }
   });
-  assert.equal(newAttempt.status, 200);
+  assert.equal(newAttempt.status, 403);
+  assert.equal(newAttempt.json.reason, 'cmsl_retired');
 
   // Revoke and verify rotate-recovery fails with 409
   const rev = await req(env, `/api/v1/admin/licenses/${id}/revoke`, { method: 'POST', token: env.ADMIN_API_TOKEN, body: { reason: 'Chargeback' } });

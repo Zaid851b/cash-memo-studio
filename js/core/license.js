@@ -248,6 +248,11 @@
     }
     var effectiveNow = Math.max(nowMs, Number(p.maxSeenClockMs || 0));
 
+    if (ent && ent.planType === 'lifetime') {
+      p.playEntitlement = null;
+      ent = null;
+    }
+
     if (p.licenseStatus === 'revoked' || (ent && ent.status === 'revoked')) {
       return {
         status: 'revoked',
@@ -261,7 +266,7 @@
       };
     }
 
-    if (ent && ENTITLED_STATUSES[ent.status]) {
+    if (ent && (ent.planType === 'monthly' || ent.planType === 'yearly') && ENTITLED_STATUSES[ent.status]) {
       var exp = Number(ent.expiresAtMs || 0);
       var isExpired = ent.purchaseType === 'subscription' && exp > 0 && exp <= effectiveNow;
       if (!isExpired) {
@@ -269,7 +274,7 @@
           status: 'pro',
           entitled: true,
           source: 'play',
-          planType: ent.planType || 'monthly',
+          planType: ent.planType,
           playStatus: ent.status,
           autoRenewing: Boolean(ent.autoRenewing),
           expiresAtMs: exp,
@@ -284,39 +289,6 @@
         entitled: false,
         planType: ent.planType || '',
         expiresAtMs: exp,
-        freeUsed: usage.used,
-        freeLimit: FREE_BILL_LIMIT,
-        freeRemaining: usage.remaining,
-        limitReached: usage.limitReached
-      };
-    }
-
-    var curProof = String(p.entitlementProof || '').trim();
-    var curBid = normalizeBuyerId(p.buyerDeviceId);
-    if (_verifiedProof.valid && curProof && _verifiedProof.proof === curProof && _verifiedProof.sub === curBid) {
-      var proofExpired = _verifiedProof.exp > 0 && _verifiedProof.exp <= effectiveNow;
-      if (!proofExpired) {
-        return {
-          status: 'pro',
-          entitled: true,
-          source: 'cmsl_verified_proof',
-          planType: _verifiedProof.plan || 'lifetime',
-          expiresAtMs: _verifiedProof.exp,
-          freeUsed: usage.used,
-          freeLimit: FREE_BILL_LIMIT,
-          freeRemaining: usage.remaining,
-          limitReached: false
-        };
-      }
-    }
-
-    if (isLegacyMigrationPending(p)) {
-      return {
-        status: 'free',
-        entitled: false,
-        legacyMigrationPending: true,
-        planType: 'free',
-        expiresAtMs: 0,
         freeUsed: usage.used,
         freeLimit: FREE_BILL_LIMIT,
         freeRemaining: usage.remaining,
@@ -367,15 +339,21 @@
   }
 
   function clearStaleNonCmslProof(p) {
-    if (!p || hasServerCmslCandidate(p)) return;
+    if (!p) return;
     if (p.entitlementProof) p.entitlementProof = '';
+    p.licenseActivated = false;
+    p.activatedCode = '';
+    p.licenseType = '';
+    p.licenseId = '';
+    p.licenseCodeMasked = '';
     clearVerifiedProof();
   }
 
   function applyPlayEntitlement(ent, opts) {
     opts = opts || {};
     var p = CMS.state.profile;
-    var isEntitled = Boolean(ent && typeof ent === 'object' && (ent.entitled || ENTITLED_STATUSES[ent.status]) && ent.status !== 'revoked');
+    var isAllowedPlan = Boolean(ent && typeof ent === 'object' && (ent.planType === 'monthly' || ent.planType === 'yearly'));
+    var isEntitled = Boolean(isAllowedPlan && (ent.entitled || ENTITLED_STATUSES[ent.status]) && ent.status !== 'revoked');
     if (!ent || typeof ent !== 'object' || !isEntitled) {
       _entitlementSeq += 1;
       p.playRevokedAt = new Date().toISOString();
@@ -433,8 +411,6 @@
     var isCancelled = Boolean(info && info.playStatus === 'cancelled');
     var activePlan = info.entitled ? (info.planType || '') : '';
     var isPlaySub = activePlan === 'monthly' || activePlan === 'yearly';
-    var isLifetime = activePlan === 'lifetime';
-    var isCmsl = Boolean(info.entitled && !isPlaySub && !isLifetime);
     var defaultLabels = {
       monthly: 'Subscribe ₹99/mo',
       yearly: 'Subscribe ₹999/yr'
@@ -443,18 +419,6 @@
     if ($('freePlanBadge')) {
       $('freePlanBadge').textContent = info.entitled ? 'Base Plan' : 'Current Plan';
       $('freePlanBadge').className = info.entitled ? 'badge' : 'badge badge-paid';
-    }
-
-    if ($('cmslActivePlanBanner')) {
-      $('cmslActivePlanBanner').hidden = !isCmsl;
-      if (isCmsl) {
-        if ($('cmslActivePlanTitle')) $('cmslActivePlanTitle').textContent = formatPlanName(info.planType) + ' (Grandfathered License)';
-        if ($('cmslActivePlanMeta')) {
-          $('cmslActivePlanMeta').textContent = info.expiresAtMs
-            ? ('Valid until ' + new Date(info.expiresAtMs).toLocaleDateString() + ' • Unlimited billing unlocked.')
-            : 'Unlimited Cash Memos, GST Invoices & Quotations active.';
-        }
-      }
     }
 
     ['monthly', 'yearly'].forEach(function (plan) {
@@ -477,9 +441,7 @@
       if (meta) {
         meta.hidden = !isThisActive;
         if (isThisActive) {
-          if (plan === 'lifetime') {
-            meta.textContent = 'Active forever • Unlimited billing unlocked';
-          } else if (info.expiresAtMs) {
+          if (info.expiresAtMs) {
             var prefix = (info.autoRenewing && !isCancelled) ? 'Renews ' : 'Access until ';
             meta.textContent = prefix + new Date(info.expiresAtMs).toLocaleDateString();
           } else {
@@ -493,14 +455,6 @@
         if (isThisActive) {
           buyBtn.hidden = true;
           buyBtn.disabled = true;
-        } else if (isLifetime && plan !== 'lifetime') {
-          buyBtn.hidden = false;
-          buyBtn.disabled = true;
-          buyBtn.textContent = 'Covered by Lifetime';
-        } else if (isCmsl) {
-          buyBtn.hidden = false;
-          buyBtn.disabled = true;
-          buyBtn.textContent = 'Covered by Active Pro';
         } else {
           buyBtn.hidden = false;
           buyBtn.disabled = false;
@@ -788,8 +742,19 @@
 
   function init() {
     getOrCreateBuyerId();
-    if (CMS.state && CMS.state.profile && CMS.state.profile.entitlementProof) {
-      verifySignedProof(CMS.state.profile.entitlementProof, CMS.state.profile.buyerDeviceId);
+    var p = CMS.state && CMS.state.profile;
+    var stripped = false;
+    if (p) {
+      if (p.playEntitlement && p.playEntitlement.planType === 'lifetime') {
+        p.playEntitlement = null;
+        p.playRevokedAt = new Date().toISOString();
+        stripped = true;
+      }
+      if (p.licenseActivated || p.activatedCode || p.entitlementProof) {
+        clearStaleNonCmslProof(p);
+        stripped = true;
+      }
+      if (stripped) CMS.saveProfile();
     }
     refreshUI();
 

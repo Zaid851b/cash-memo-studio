@@ -656,49 +656,17 @@ export default {
           return jsonResponse({ valid: false, reason: 'invalid_format' }, 400, headers);
         }
 
+        // CMSL & Lifetime grandfathered licenses are retired; revoke any active row and fail closed
         const codeHash = await sha256Hex(licenseCode);
-        const row = await env.DB.prepare('SELECT * FROM licenses WHERE code_hash = ?').bind(codeHash).first();
-        if (!row) {
-          return jsonResponse({ valid: false, reason: 'not_found' }, 404, headers);
+        const row = await env.DB.prepare('SELECT id, status FROM licenses WHERE code_hash = ?').bind(codeHash).first();
+        if (row && row.status !== 'revoked') {
+          const nowIso = new Date().toISOString();
+          await env.DB.batch([
+            env.DB.prepare("UPDATE licenses SET status = 'revoked', revoke_reason = 'lifetime_cmsl_retired', updated_at = ? WHERE id = ?").bind(nowIso, row.id),
+            buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_revoked', actor: 'public', oldBuyerId: buyerId, detail: 'cmsl_retired', ipHash })
+          ]);
         }
-
-        const keyRing = getKeyRing(env);
-        const signingSecret = keyRing[row.key_id];
-        if (!signingSecret) {
-          return jsonResponse({ valid: false, reason: 'key_retired' }, 403, headers);
-        }
-        // Cryptographically verify HMAC tag so D1 compromise alone cannot forge licenses
-        if (!(await verifyLicenseMac(signingSecret, row, licenseCode))) {
-          return jsonResponse({ valid: false, reason: 'invalid_signature' }, 403, headers);
-        }
-
-        if (row.status === 'revoked') {
-          await buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_revoked', actor: 'public', oldBuyerId: buyerId, ipHash }).run();
-          return jsonResponse({ valid: false, reason: 'revoked' }, 403, headers);
-        }
-        if (row.buyer_id !== buyerId) {
-          await buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_mismatch', actor: 'public', oldBuyerId: buyerId, newBuyerId: row.buyer_id, ipHash }).run();
-          return jsonResponse({ valid: false, reason: 'buyer_mismatch' }, 403, headers);
-        }
-
-        await buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_ok', actor: 'public', newBuyerId: buyerId, ipHash }).run();
-        const entitlementProof = await signEntitlementProof(env, {
-          sub: row.buyer_id,
-          lid: row.id,
-          src: row.is_legacy_migration ? 'legacy_migrated' : 'cmsl',
-          plan: 'lifetime',
-          exp: 0
-        });
-        const resp = {
-          valid: true,
-          licenseId: row.id,
-          codeMasked: row.code_masked,
-          buyerId: row.buyer_id,
-          status: row.status,
-          keyId: row.key_id
-        };
-        if (entitlementProof) resp.entitlementProof = entitlementProof;
-        return jsonResponse(resp, 200, headers);
+        return jsonResponse({ valid: false, reason: 'cmsl_retired', status: 'revoked' }, 403, headers);
       }
 
       if (path === '/api/v1/licenses/restore') {
@@ -724,61 +692,7 @@ export default {
           return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rlLic.retryAfter) });
         }
 
-        const row = await env.DB.prepare('SELECT * FROM licenses WHERE code_hash = ?').bind(codeHash).first();
-        if (!row || row.status !== 'active' || row.buyer_id !== oldBuyerId) {
-          return jsonResponse({ ok: false, reason: 'restore_denied' }, 403, headers);
-        }
-
-        const keyRing = getKeyRing(env);
-        const signingSecret = keyRing[row.key_id];
-        if (!signingSecret || !(await verifyLicenseMac(signingSecret, row, licenseCode))) {
-          return jsonResponse({ ok: false, reason: 'restore_denied' }, 403, headers);
-        }
-
-        if (Number(row.migration_count) >= getMaxSelfMigrations(env)) {
-          return jsonResponse({ ok: false, reason: 'migration_limit_reached' }, 403, headers);
-        }
-
-        const providedRecHash = await sha256Hex(recoveryCode);
-        if (!(await constantTimeEqual(providedRecHash, row.recovery_code_hash))) {
-          return jsonResponse({ ok: false, reason: 'restore_denied' }, 403, headers);
-        }
-
-        const nextRecoveryCode = generateRecoveryCode();
-        const nextRecoveryHash = await sha256Hex(nextRecoveryCode);
-        const now = new Date().toISOString();
-
-        // Atomic CAS prevents concurrent replay of the same single-use recovery code
-        let updRes;
-        try {
-          [updRes] = await env.DB.batch([
-            env.DB.prepare(
-              'UPDATE licenses SET buyer_id = ?, recovery_code_hash = ?, migration_count = migration_count + 1, updated_at = ? ' +
-              "WHERE id = ? AND status = 'active' AND buyer_id = ? AND recovery_code_hash = ?"
-            ).bind(newBuyerId, nextRecoveryHash, now, row.id, oldBuyerId, row.recovery_code_hash),
-            env.DB.prepare(
-              'INSERT INTO license_audit_log (id, license_id, event_type, actor, old_buyer_id, new_buyer_id, detail, ip_hash, created_at) ' +
-              "SELECT ?, ?, 'restored_migrated', 'public', ?, ?, 'self-service recovery code migration', ?, ? WHERE changes() = 1"
-            ).bind(crypto.randomUUID(), row.id, oldBuyerId, newBuyerId, ipHash, now)
-          ]);
-        } catch (dbErr) {
-          const msg = String((dbErr && dbErr.message) || '');
-          if (msg.includes('UNIQUE') || msg.includes('constraint')) {
-            return jsonResponse({ ok: false, reason: 'target_buyer_has_license' }, 409, headers);
-          }
-          throw dbErr;
-        }
-        if (!updRes || !updRes.meta || updRes.meta.changes !== 1) {
-          return jsonResponse({ ok: false, reason: 'restore_conflict' }, 409, headers);
-        }
-
-        return jsonResponse({
-          ok: true,
-          licenseId: row.id,
-          buyerId: newBuyerId,
-          // Rotate single-use recovery code so the old one can never be replayed
-          oneTimeRecoveryCode: nextRecoveryCode
-        }, 200, headers);
+        return jsonResponse({ ok: false, reason: 'cmsl_retired' }, 403, headers);
       }
 
       return jsonResponse({ error: 'Not found' }, 404, headers);
