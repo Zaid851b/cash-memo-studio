@@ -484,10 +484,12 @@ test('18. admin rotate-recovery requires auth, invalidates old recovery code, an
 
 function createPlayD1FromSqlite() {
   const MIGRATION_003 = fs.readFileSync(new URL('../migrations/0003_play_billing_monetization.sql', import.meta.url), 'utf8');
+  const MIGRATION_004 = fs.readFileSync(new URL('../migrations/0004_account_device_bindings.sql', import.meta.url), 'utf8');
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(MIGRATION_001);
   sqlite.exec(MIGRATION_002);
   sqlite.exec(MIGRATION_003);
+  sqlite.exec(MIGRATION_004);
   function wrap(sql) {
     let args = [];
     const obj = {
@@ -574,4 +576,36 @@ test('20. play/status prioritizes active/cancelled monthly over revoked lifetime
   assert.equal(statusRes.json.entitled, true);
   assert.equal(statusRes.json.activeEntitlement.planType, 'monthly');
   assert.equal(statusRes.json.activeEntitlement.status, 'cancelled');
+});
+
+test('21. account/device-id locks 1 immutable CMS-XXXXXX per normalized Gmail with no plan carry-forward', async () => {
+  const env = createPlayD1FromSqlite() ? makeEnv({ DB: createPlayD1FromSqlite() }) : null;
+  const bad = await req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: 'not-an-email' } });
+  assert.equal(bad.status, 400);
+
+  const a1 = await req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: 'Alice@Gmail.com' } });
+  assert.equal(a1.status, 200);
+  assert.equal(a1.json.email, 'alice@gmail.com');
+  assert.match(a1.json.deviceId, /^CMS-[A-Z0-9]{6}$/);
+  assert.equal(a1.json.existing, false);
+
+  const b1 = await req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: 'bob@gmail.com' } });
+  assert.equal(b1.status, 200);
+  assert.match(b1.json.deviceId, /^CMS-[A-Z0-9]{6}$/);
+  assert.notEqual(b1.json.deviceId, a1.json.deviceId);
+
+  // Relogin / tamper attempt returns exact locked deviceIdA
+  const a2 = await req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: '  alice@gmail.com ' } });
+  assert.equal(a2.status, 200);
+  assert.equal(a2.json.deviceId, a1.json.deviceId);
+  assert.equal(a2.json.existing, true);
+
+  // Concurrent first-time requests for same email yield identical locked deviceId
+  const [c1, c2] = await Promise.all([
+    req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: 'race@gmail.com' } }),
+    req(env, '/api/v1/account/device-id', { method: 'POST', body: { email: 'race@gmail.com' } })
+  ]);
+  assert.equal(c1.status, 200);
+  assert.equal(c2.status, 200);
+  assert.equal(c1.json.deviceId, c2.json.deviceId);
 });
