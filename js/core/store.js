@@ -678,6 +678,7 @@
       freeUsageCount: Math.max(0, Number(prev.freeUsageCount || 0) || 0, Number(prof.freeUsageCount || 0) || 0, mergedKeys.length),
       freeUsageKeys: mergedKeys.slice(-200),
       playEntitlement: (prof.playEntitlement && typeof prof.playEntitlement === 'object') ? Object.assign({}, prof.playEntitlement) : null,
+      playRevokedAt: (Date.parse(prof.playRevokedAt || '') || 0) >= (Date.parse(prev.playRevokedAt || '') || 0) ? (prof.playRevokedAt || prev.playRevokedAt || '') : (prev.playRevokedAt || ''),
       maxSeenClockMs: Math.max(Number(prev.maxSeenClockMs || 0), Number(prof.maxSeenClockMs || 0)),
       buyerDeviceId: prof.buyerDeviceId || '',
       licenseActivated: Boolean(prof.licenseActivated),
@@ -721,10 +722,17 @@
     });
     prof.freeUsageKeys = mergedKeys.slice(-200);
     prof.freeUsageCount = Math.max(0, Number(prof.freeUsageCount || 0) || 0, Number(lic.freeUsageCount || 0) || 0, prof.freeUsageKeys.length);
+    var localRevokedTs = Date.parse(prof.playRevokedAt || '') || 0;
+    var globalRevokedTs = Date.parse(lic.playRevokedAt || '') || 0;
+    if (globalRevokedTs > localRevokedTs) prof.playRevokedAt = lic.playRevokedAt;
+    var effectiveRevokedTs = Math.max(localRevokedTs, globalRevokedTs);
     if (lic.playEntitlement && typeof lic.playEntitlement === 'object') {
       var lpTs = Date.parse((prof.playEntitlement && prof.playEntitlement.lastVerifiedAt) || '') || 0;
       var gpTs = Date.parse(lic.playEntitlement.lastVerifiedAt || '') || 0;
       if (!prof.playEntitlement || gpTs >= lpTs) prof.playEntitlement = Object.assign({}, lic.playEntitlement);
+    }
+    if (prof.playEntitlement && prof.playEntitlement.entitled && effectiveRevokedTs > (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) {
+      prof.playEntitlement = null;
     }
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
     return prof;
