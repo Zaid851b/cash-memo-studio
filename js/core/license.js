@@ -329,11 +329,116 @@
     refreshUI();
   }
 
+  var PLAY_PACKAGE_ID = 'io.github.zaid851b.cashmemostudio';
+  var _pendingPlayManageSync = false;
+  var _pendingManagePlan = '';
+
   function formatPlanName(planType) {
     if (planType === 'lifetime') return 'Pro Lifetime';
     if (planType === 'yearly') return 'Pro Yearly';
     if (planType === 'monthly') return 'Pro Monthly';
     return 'Pro';
+  }
+
+  function getPlaySubscriptionsUrl(planType) {
+    var products = (window.CMS_CONFIG && window.CMS_CONFIG.PLAY_PRODUCTS) || {};
+    var sku = String(products[planType] || '').trim();
+    var url = 'https://play.google.com/store/account/subscriptions?package=' + encodeURIComponent(PLAY_PACKAGE_ID);
+    if (sku) url += '&sku=' + encodeURIComponent(sku);
+    return url;
+  }
+
+  function renderPlansModal(info) {
+    var pe = (CMS.state && CMS.state.profile && CMS.state.profile.playEntitlement) || null;
+    var isCancelled = Boolean(pe && pe.status === 'cancelled');
+    var activePlan = info.entitled ? (info.planType || '') : '';
+    var isPlaySub = activePlan === 'monthly' || activePlan === 'yearly';
+    var isLifetime = activePlan === 'lifetime';
+    var isCmsl = Boolean(info.entitled && !isPlaySub && !isLifetime);
+    var defaultLabels = {
+      monthly: 'Subscribe ₹99/mo',
+      yearly: 'Subscribe ₹999/yr',
+      lifetime: 'Buy Lifetime ₹2,000'
+    };
+
+    if ($('freePlanBadge')) {
+      $('freePlanBadge').textContent = info.entitled ? 'Base Plan' : 'Current Plan';
+      $('freePlanBadge').className = info.entitled ? 'badge' : 'badge badge-paid';
+    }
+
+    if ($('cmslActivePlanBanner')) {
+      $('cmslActivePlanBanner').hidden = !isCmsl;
+      if (isCmsl) {
+        if ($('cmslActivePlanTitle')) $('cmslActivePlanTitle').textContent = formatPlanName(info.planType) + ' (Grandfathered License)';
+        if ($('cmslActivePlanMeta')) {
+          $('cmslActivePlanMeta').textContent = info.expiresAtMs
+            ? ('Valid until ' + new Date(info.expiresAtMs).toLocaleDateString() + ' • Unlimited billing unlocked.')
+            : 'Unlimited Cash Memos, GST Invoices & Quotations active.';
+        }
+      }
+    }
+
+    ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
+      var card = $('planCard_' + plan);
+      var badge = $('planBadge_' + plan);
+      var meta = $('planMeta_' + plan);
+      var buyBtn = $('buyPro_' + plan);
+      var manageBtn = $('managePro_' + plan);
+      var isThisActive = activePlan === plan;
+
+      if (card) {
+        card.style.border = isThisActive ? '1.5px solid var(--accent, #2563eb)' : '';
+      }
+      if (badge) {
+        badge.hidden = !isThisActive;
+        if (isThisActive) {
+          badge.textContent = isCancelled ? 'Cancelled (Active)' : 'Active • Current Plan';
+        }
+      }
+      if (meta) {
+        meta.hidden = !isThisActive;
+        if (isThisActive) {
+          if (plan === 'lifetime') {
+            meta.textContent = 'Active forever • Unlimited billing unlocked';
+          } else if (info.expiresAtMs) {
+            var prefix = (info.autoRenewing && !isCancelled) ? 'Renews ' : 'Access until ';
+            meta.textContent = prefix + new Date(info.expiresAtMs).toLocaleDateString();
+          } else {
+            meta.textContent = isCancelled ? 'Auto-renewal cancelled' : 'Subscription active';
+          }
+        } else {
+          meta.textContent = '';
+        }
+      }
+      if (buyBtn) {
+        if (isThisActive) {
+          buyBtn.hidden = true;
+          buyBtn.disabled = true;
+        } else if (isLifetime && plan !== 'lifetime') {
+          buyBtn.hidden = false;
+          buyBtn.disabled = true;
+          buyBtn.textContent = 'Covered by Lifetime';
+        } else if (isCmsl) {
+          buyBtn.hidden = false;
+          buyBtn.disabled = true;
+          buyBtn.textContent = 'Covered by Active Pro';
+        } else {
+          buyBtn.hidden = false;
+          buyBtn.disabled = false;
+          buyBtn.textContent = defaultLabels[plan];
+        }
+      }
+      if (manageBtn) {
+        manageBtn.hidden = !(isThisActive && (plan === 'monthly' || plan === 'yearly'));
+        if (!manageBtn.hidden) {
+          manageBtn.textContent = isCancelled ? 'Manage in Play' : 'Manage / Cancel in Play';
+        }
+      }
+    });
+
+    if ($('playCancelSheet') && !isPlaySub) {
+      $('playCancelSheet').hidden = true;
+    }
   }
 
   function refreshUI() {
@@ -406,6 +511,37 @@
       $('upgradeUsageText').textContent = info.entitled
         ? (formatPlanName(info.planType) + ' is active — unlimited Cash Memos, GST Invoices & Quotations.')
         : ('Free usage: ' + info.freeUsed + ' / ' + FREE_BILL_LIMIT + ' combined Cash Memos & GST Invoices used. Quotations are unlimited.');
+    }
+    renderPlansModal(info);
+  }
+
+  function openPlayCancelSheet(planType) {
+    var sheet = $('playCancelSheet');
+    if (!sheet) return;
+    _pendingManagePlan = planType || '';
+    var info = evaluate();
+    if ($('playCancelSheetTitle')) {
+      $('playCancelSheetTitle').textContent = 'Manage or Cancel ' + formatPlanName(_pendingManagePlan || info.planType);
+    }
+    if ($('playCancelSheetBody')) {
+      var dateNote = info.expiresAtMs ? (' (current period ends ' + new Date(info.expiresAtMs).toLocaleDateString() + ')') : '';
+      $('playCancelSheetBody').textContent =
+        'Cancelling stops auto-renewal at the end of your current billing period' + dateNote +
+        '. You keep full Pro access until your period ends. Subscriptions are managed and cancelled directly in Google Play Subscriptions.';
+    }
+    sheet.hidden = false;
+  }
+
+  function syncAfterPlayManage() {
+    if (!_pendingPlayManageSync) return;
+    _pendingPlayManageSync = false;
+    var p = reverifyPlayEntitlement();
+    if (CMS.playBilling && typeof CMS.playBilling.restorePurchases === 'function') {
+      Promise.resolve(p).then(function () {
+        return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
+          if (res && res.ok && res.entitlement) applyPlayEntitlement(res.entitlement);
+        }).catch(function () {});
+      });
     }
   }
 
@@ -549,6 +685,7 @@
     }
     if ($('closeLicenseModalBtn')) {
       $('closeLicenseModalBtn').addEventListener('click', function () {
+        if ($('playCancelSheet')) $('playCancelSheet').hidden = true;
         var wasOpen = Boolean($('licenseModal') && !$('licenseModal').hidden);
         $('licenseModal').hidden = true;
         if (wasOpen && CMS.consumeModalHistory) CMS.consumeModalHistory('licenseModal');
@@ -558,7 +695,25 @@
     ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
       var btn = $('buyPro_' + plan);
       if (btn) btn.addEventListener('click', function () { handlePurchase(plan, btn); });
+      var manageBtn = $('managePro_' + plan);
+      if (manageBtn) manageBtn.addEventListener('click', function () { openPlayCancelSheet(plan); });
     });
+    if ($('confirmManagePlayBtn')) {
+      $('confirmManagePlayBtn').addEventListener('click', function () {
+        var url = getPlaySubscriptionsUrl(_pendingManagePlan || evaluate().planType);
+        _pendingPlayManageSync = true;
+        if ($('playCancelSheet')) $('playCancelSheet').hidden = true;
+        var opened = (typeof window.open === 'function') ? window.open(url, '_blank', 'noopener,noreferrer') : null;
+        if (!opened && window.location) {
+          try { window.location.assign ? window.location.assign(url) : (window.location.href = url); } catch (e) {}
+        }
+      });
+    }
+    if ($('dismissManagePlayBtn')) {
+      $('dismissManagePlayBtn').addEventListener('click', function () {
+        if ($('playCancelSheet')) $('playCancelSheet').hidden = true;
+      });
+    }
     if ($('restorePlayPurchasesBtn')) {
       $('restorePlayPurchasesBtn').addEventListener('click', function () { handleRestore($('restorePlayPurchasesBtn')); });
     }
@@ -644,6 +799,12 @@
 
     if (window.addEventListener) {
       window.addEventListener('online', function () { reverifyPlayEntitlement(); });
+      window.addEventListener('pageshow', function () { syncAfterPlayManage(); });
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') syncAfterPlayManage();
+      });
     }
     setTimeout(function () { reverifyPlayEntitlement(); }, 1500);
   }
@@ -662,6 +823,8 @@
     verifySignedProof: verifySignedProof,
     getOrCreateBuyerId: getOrCreateBuyerId,
     refreshUI: refreshUI,
+    renderPlansModal: renderPlansModal,
+    getPlaySubscriptionsUrl: getPlaySubscriptionsUrl,
     openLicenseModal: openLicenseModal,
     normalizeBuyerId: normalizeBuyerId
   };
