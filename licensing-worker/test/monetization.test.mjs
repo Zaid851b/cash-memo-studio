@@ -703,7 +703,7 @@ test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, 
   ctx.window = ctx;
   vm.runInNewContext(CONFIG_JS + overrideJs, ctx);
   const cfg = ctx.window.CMS_CONFIG;
-  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && 'lifetime' in cfg.PLAY_PRODUCTS);
+  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && !('lifetime' in cfg.PLAY_PRODUCTS));
   assert.ok(cfg.PLAY_BASE_PLANS && 'monthly' in cfg.PLAY_BASE_PLANS && 'yearly' in cfg.PLAY_BASE_PLANS);
   assert.ok('PIN_BACKEND_URL' in cfg);
   assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
@@ -840,8 +840,7 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
     autoRenewing: false,
     expiresAtMs: 0
   });
-  assert.equal(els.planBadge_lifetime.hidden, false);
-  assert.equal(els.buyPro_lifetime.hidden, true);
+  assert.equal(ctx.CMS.license.evaluate().planType, 'lifetime');
   assert.equal(els.buyPro_monthly.hidden, false);
   assert.equal(els.buyPro_monthly.disabled, true);
   assert.equal(els.buyPro_monthly.textContent, 'Covered by Lifetime');
@@ -1018,7 +1017,7 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
   });
   assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
 
-  assert.equal(els.planBadge_lifetime.hidden, false);
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
   els.restorePlayPurchasesBtn.listeners.click();
   await new Promise((r) => setTimeout(r, 80));
 
@@ -1026,8 +1025,6 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
 
   assert.equal(ctx.CMS.state.profile.playEntitlement, null);
   assert.equal(ctx.CMS.license.evaluate().entitled, false);
-  assert.equal(els.planBadge_lifetime.hidden, true);
-  assert.equal(els.buyPro_lifetime.hidden, false);
   assert.equal(els.freePlanBadge.textContent, 'Current Plan');
   assert.match(els.licenseErrorMsg.textContent, /reverted to Free plan/);
   // Verify KEYS.GLOBAL_LICENSE no longer retains stale cms_pro_lifetime
@@ -1300,9 +1297,7 @@ test('M20. Cancelled Monthly active vs revoked Lifetime never shows Covered by L
   }, { allowOverrideRevoke: true });
 
   assert.equal(els.planBadge_monthly.textContent, 'Cancelled (Active)');
-  assert.equal(els.planBadge_lifetime.hidden, true);
   assert.equal(els.buyPro_yearly.textContent, 'Subscribe ₹999/yr');
-  assert.equal(els.buyPro_lifetime.textContent, 'Buy Lifetime ₹2,000');
 });
 
 test('M21. Cash Memo defaults minTableRows to 15 while GST/Quotation stay 12 and custom values are preserved', () => {
@@ -1403,4 +1398,26 @@ test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements 
   // 3. Switch back to Email A: returns exact locked CMS-ALICE1
   await ctx.CMS.drive.handleDriveAccountIdentity('alice@gmail.com');
   assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
+});
+
+test('M23. Lifetime purchase option is removed from PLAY_PRODUCTS and blocked in purchasePlan', async () => {
+  let dgsCalled = false;
+  const sandbox = {
+    console, crypto, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error,
+    getDigitalGoodsService: async () => { dgsCalled = true; return null; },
+    PaymentRequest: function () {},
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    CMS: {}
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+
+  assert.equal(ctx.window.CMS_CONFIG.PLAY_PRODUCTS.lifetime, undefined);
+  assert.equal(ctx.CMS.playBilling.getProductId('lifetime'), '');
+  const res = await ctx.CMS.playBilling.purchasePlan('lifetime', 'CMS-TST123');
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'plan_unavailable');
+  assert.equal(dgsCalled, false);
 });

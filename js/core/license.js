@@ -437,8 +437,7 @@
     var isCmsl = Boolean(info.entitled && !isPlaySub && !isLifetime);
     var defaultLabels = {
       monthly: 'Subscribe ₹99/mo',
-      yearly: 'Subscribe ₹999/yr',
-      lifetime: 'Buy Lifetime ₹2,000'
+      yearly: 'Subscribe ₹999/yr'
     };
 
     if ($('freePlanBadge')) {
@@ -458,7 +457,7 @@
       }
     }
 
-    ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
+    ['monthly', 'yearly'].forEach(function (plan) {
       var card = $('planCard_' + plan);
       var badge = $('planBadge_' + plan);
       var meta = $('planMeta_' + plan);
@@ -708,7 +707,7 @@
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'Subscription / purchase revoked — reverted to Free plan.';
         if (CMS.drive && CMS.drive.pushIfConnected) CMS.drive.pushIfConnected();
       } else if (ent) {
-        if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No active Pro subscription or lifetime purchase found.';
+        if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No active Pro subscription found.';
       } else {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = 'No previous Google Play purchases found for this account.';
       }
@@ -813,7 +812,7 @@
       });
     }
 
-    ['monthly', 'yearly', 'lifetime'].forEach(function (plan) {
+    ['monthly', 'yearly'].forEach(function (plan) {
       var btn = $('buyPro_' + plan);
       if (btn) btn.addEventListener('click', function () { handlePurchase(plan, btn); });
       var manageBtn = $('managePro_' + plan);

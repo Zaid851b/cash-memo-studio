@@ -245,13 +245,15 @@ test('P7D-1. reverifyPlayEntitlement preserves state when offline and updates on
   assert.equal(app.CMS.license.evaluate().entitled, false);
 });
 
-test('P7D-2. index.html shows new pricing tiers (₹99/₹999/₹2,000) without 7-day trial or CMSL prompts', () => {
+test('P7D-2. index.html shows Monthly/Yearly pricing tiers (₹99/₹999) without Lifetime, 7-day trial, or CMSL prompts', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('7-Day Free Trial'));
   assert.ok(!html.includes('CMSL-XXXX'));
+  assert.ok(!html.includes('₹2,000'));
+  assert.ok(!html.includes('Pro Lifetime'));
+  assert.ok(!html.includes('buyPro_lifetime'));
   assert.ok(html.includes('₹99'));
   assert.ok(html.includes('₹999'));
-  assert.ok(html.includes('₹2,000'));
   assert.ok(html.includes('Restore Purchases'));
   assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
   assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));
