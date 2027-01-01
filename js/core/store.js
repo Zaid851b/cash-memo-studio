@@ -975,6 +975,9 @@
       }
       f.gstin = (window.CMS.state.gstCfg.supplierGstin || '').trim();
       f.state = (window.CMS.state.gstCfg.supplierState || '').trim();
+      var dm = window.CMS.state.driveMeta || {};
+      if (dm.connectedEmail) f.connectedEmail = String(dm.connectedEmail).trim().toLowerCase();
+      if (dm.spreadsheetId) f.spreadsheetId = String(dm.spreadsheetId).trim();
       f.updatedAt = new Date().toISOString();
       saveRegistry();
     }
@@ -1020,7 +1023,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.01-V38.2.82-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.02-V38.2.83-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -1133,7 +1136,9 @@
     },
     saveDriveMeta: function () {
       var fid = this.state.activeFirmId;
-      return safeSetItem(firmKey(fid, 'driveMeta'), JSON.stringify(this.state.driveMeta));
+      var ok = safeSetItem(firmKey(fid, 'driveMeta'), JSON.stringify(this.state.driveMeta));
+      syncFirmMetaInRegistry(fid);
+      return ok;
     },
     saveProfile: function (opts) {
       var fid = this.state.activeFirmId;
@@ -1411,31 +1416,40 @@
         var address = String(o.address || '').trim();
         var shopSub = [address, phone].filter(Boolean).join(' • ') || 'CITY - PINCODE • MOBILE';
 
-        var newProfile = Object.assign({}, DEFAULT_PROFILE, {
-          setupDone: true,
-          shopName: name,
-          shopSub: shopSub,
-          phone: phone,
-          email: email,
-          address: address,
-          signSub: 'For, ' + name,
-          docNumbering: normalizeDocNumbering(o.docNumbering),
-          updatedAt: now
-        });
+        var isPlaceholder = Boolean(o.isAccountPlaceholder);
+        var boundEmail = String(o.connectedEmail || '').trim().toLowerCase();
+        var newProfile = isPlaceholder
+          ? Object.assign({}, DEFAULT_PROFILE, {
+              docNumbering: normalizeDocNumbering(o.docNumbering),
+              updatedAt: now
+            })
+          : Object.assign({}, DEFAULT_PROFILE, {
+              setupDone: true,
+              shopName: name,
+              shopSub: shopSub,
+              phone: phone,
+              email: email,
+              address: address,
+              signSub: 'For, ' + name,
+              docNumbering: normalizeDocNumbering(o.docNumbering),
+              updatedAt: now
+            });
         applyGlobalLicenseToProfile(newProfile);
 
-        var newGst = Object.assign({}, DEFAULT_GST, {
-          supplierName: name,
-          supplierAddr: [address, phone ? 'Ph: ' + phone : '', email ? 'Email: ' + email : ''].filter(Boolean).join('\n'),
-          supplierGstin: gstin,
-          supplierState: state,
-          supplierPan: extractPanFromGstin(gstin),
-          bankName: String(o.bankName || '').trim(),
-          bankBranch: String(o.bankBranch || '').trim(),
-          bankAcNo: String(o.bankAcNo || '').trim(),
-          bankIfsc: String(o.bankIfsc || '').trim().toUpperCase(),
-          gstRate: String(o.gstRate || '18')
-        });
+        var newGst = isPlaceholder
+          ? Object.assign({}, DEFAULT_GST)
+          : Object.assign({}, DEFAULT_GST, {
+              supplierName: name,
+              supplierAddr: [address, phone ? 'Ph: ' + phone : '', email ? 'Email: ' + email : ''].filter(Boolean).join('\n'),
+              supplierGstin: gstin,
+              supplierState: state,
+              supplierPan: extractPanFromGstin(gstin),
+              bankName: String(o.bankName || '').trim(),
+              bankBranch: String(o.bankBranch || '').trim(),
+              bankAcNo: String(o.bankAcNo || '').trim(),
+              bankIfsc: String(o.bankIfsc || '').trim().toUpperCase(),
+              gstRate: String(o.gstRate || '18')
+            });
 
         var bundle = {
           memos: {},
@@ -1445,8 +1459,8 @@
           driveMeta: {
             spreadsheetId: '',
             spreadsheetName: makeSafeSheetName(name, firmId, false),
-            connectedEmail: '',
-            permanentlyBound: false
+            connectedEmail: boundEmail,
+            permanentlyBound: Boolean(boundEmail)
           },
           gstCfg: newGst,
           modeDesigns: normalizeModeDesigns(null, DEFAULT_DESIGN),
@@ -1468,6 +1482,8 @@
           name: name,
           gstin: gstin,
           state: state,
+          connectedEmail: boundEmail,
+          spreadsheetId: '',
           isLegacyDefault: false,
           createdAt: now,
           updatedAt: now
@@ -1578,7 +1594,7 @@
         registry.activeFirmId = firmId;
         saveRegistry();
         hydrateStateForFirm(firmId);
-        if (window.CMS.drive && window.CMS.drive.onFirmSwitch) window.CMS.drive.onFirmSwitch();
+        if (!o.skipDriveHook && window.CMS.drive && window.CMS.drive.onFirmSwitch) window.CMS.drive.onFirmSwitch();
         if (window.CMS.applyTheme) window.CMS.applyTheme(window.CMS.state.theme || 'light', true);
         if (window.CMS.applyProfileToUI) window.CMS.applyProfileToUI();
         if (window.CMS.settings && window.CMS.settings.syncForms) window.CMS.settings.syncForms();
@@ -1591,6 +1607,69 @@
         if (window.CMS.refreshDashboard) window.CMS.refreshDashboard();
         if (window.CMS.editor && window.CMS.editor.onFirmSwitch) window.CMS.editor.onFirmSwitch();
         return target;
+      },
+      switchAccountWorkspace: function (newEmail, prevEmail) {
+        var newEm = String(newEmail || '').trim().toLowerCase();
+        var prevEm = String(prevEmail || '').trim().toLowerCase();
+        if (!newEm) return { switched: false, reason: 'missing_email' };
+        if (window.CMS.editor && window.CMS.editor.flushSave) {
+          try { window.CMS.editor.flushSave(); } catch (e) {}
+        }
+        var curId = window.CMS.state.activeFirmId;
+        var curMeta = registry.firms.find(function (f) { return f.firmId === curId; });
+        if (curMeta) {
+          var curDm = window.CMS.state.driveMeta || {};
+          var tagPrev = prevEm || String(curDm.connectedEmail || curMeta.connectedEmail || '').trim().toLowerCase();
+          if (tagPrev && tagPrev !== newEm) {
+            curMeta.connectedEmail = tagPrev;
+            if (curDm.spreadsheetId) curMeta.spreadsheetId = String(curDm.spreadsheetId).trim();
+          }
+          saveRegistry();
+        }
+        var existing = registry.firms.find(function (f) {
+          var fEm = String(f.connectedEmail || '').trim().toLowerCase();
+          if (!fEm) {
+            try {
+              var b = readFirmBundle(f.firmId);
+              fEm = String((b && b.driveMeta && b.driveMeta.connectedEmail) || '').trim().toLowerCase();
+              if (fEm) f.connectedEmail = fEm;
+            } catch (e) {}
+          }
+          return fEm === newEm;
+        });
+        if (existing) {
+          if (existing.firmId !== curId) {
+            this.switchFirm(existing.firmId, { skipFlush: true, skipDriveHook: true });
+          }
+          var exDm = window.CMS.state.driveMeta || {};
+          exDm.connectedEmail = newEm;
+          exDm.permanentlyBound = true;
+          window.CMS.state.driveMeta = exDm;
+          existing.connectedEmail = newEm;
+          if (exDm.spreadsheetId) existing.spreadsheetId = String(exDm.spreadsheetId).trim();
+          saveRegistry();
+          return { switched: existing.firmId !== curId, reattached: true, firmId: existing.firmId };
+        }
+        var st = window.CMS.state;
+        var curShop = String((st.profile && st.profile.shopName) || '').trim();
+        var curHasMemos = Object.keys(st.memos || {}).length > 0;
+        var curBoundEm = String((curMeta && curMeta.connectedEmail) || (st.driveMeta && st.driveMeta.connectedEmail) || '').trim().toLowerCase();
+        var curLinkedSheet = String((st.driveMeta && st.driveMeta.spreadsheetId) || '').trim();
+        var curIsCleanUnbound = !curHasMemos && (!curShop || curShop === 'YOUR SHOP NAME' || curShop === 'My Business') && !curLinkedSheet && (!curBoundEm || curBoundEm === newEm);
+        if (curIsCleanUnbound && curMeta) {
+          curMeta.connectedEmail = newEm;
+          st.driveMeta.connectedEmail = newEm;
+          st.driveMeta.permanentlyBound = true;
+          saveRegistry();
+          return { switched: false, reattached: false, firmId: curMeta.firmId };
+        }
+        var freshMeta = this.createFirm({
+          name: 'Primary Business',
+          connectedEmail: newEm,
+          isAccountPlaceholder: true
+        });
+        this.switchFirm(freshMeta.firmId, { skipFlush: true, skipDriveHook: true });
+        return { switched: true, reattached: false, firmId: freshMeta.firmId };
       },
       exportFirmBackup: function (firmId) {
         var fid = firmId || window.CMS.state.activeFirmId;

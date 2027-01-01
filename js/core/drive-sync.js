@@ -206,14 +206,22 @@
     var prevEmail = String(dm.connectedEmail || localStorage.getItem(LAST_EMAIL_KEY) || '').trim().toLowerCase();
     var switched = Boolean(prevEmail && prevEmail !== em);
     if (switched) {
-      dm.spreadsheetId = '';
-      dm.spreadsheetName = '';
-      dm.lastSyncedAt = '';
-      dm.lastCloudRowCount = 0;
       CMS.state.pendingSync = false;
       if (CMS.license && typeof CMS.license.wipeEntitlementsForAccountSwitch === 'function') {
         CMS.license.wipeEntitlementsForAccountSwitch();
       }
+      if (CMS.firms && typeof CMS.firms.switchAccountWorkspace === 'function') {
+        CMS.firms.switchAccountWorkspace(em, prevEmail);
+        dm = CMS.state.driveMeta || {};
+      } else {
+        dm.spreadsheetId = '';
+        dm.spreadsheetName = '';
+        dm.lastSyncedAt = '';
+        dm.lastCloudRowCount = 0;
+      }
+    } else if (CMS.firms && typeof CMS.firms.switchAccountWorkspace === 'function') {
+      CMS.firms.switchAccountWorkspace(em, prevEmail);
+      dm = CMS.state.driveMeta || {};
     }
     dm.connectedEmail = em;
     dm.permanentlyBound = true;
@@ -839,10 +847,19 @@
             partyPricing: Object.assign({}, (remoteBundle && remoteBundle.partyPricing) || {}, remotePartyPricing)
           });
         }
+        var activeEmail = String((CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
+        var remoteEmail = String((remoteProfile && remoteProfile.connectedEmail) || (remoteBundle && remoteBundle.connectedEmail) || '').trim().toLowerCase();
+        if (activeEmail && remoteEmail && remoteEmail !== activeEmail) {
+          throw new Error('Cross-account Drive sheet blocked: sheet belongs to ' + remoteEmail + ', active account is ' + activeEmail + '.');
+        }
+        var sameFirmReattach = Boolean(
+          (remoteProfile && remoteProfile.firmId && remoteProfile.firmId === fid) ||
+          (remoteBundle && remoteBundle.firmId && remoteBundle.firmId === fid)
+        );
         // OPTION 3: If this device was used offline (unlinked) AND Drive already has existing data,
         // require explicit confirmation, clone ALL 33 firm modules into a separate offline Profile,
         // and completely clear active business modules so ZERO offline data leaks into the cloud firm.
-        if (!wasLinkedBeforeSync && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
+        if (!wasLinkedBeforeSync && !sameFirmReattach && CMS.firms && CMS.firms.cloneActiveAsNewFirm) {
           var lpCheck = CMS.state.profile || {};
           var localShop = String(lpCheck.shopName || '').trim();
           var localHasBills = Object.keys(CMS.state.memos || {}).length > 0;
@@ -912,7 +929,11 @@
     var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
     var rows = buildValidatedRows(fid);
-    var profilePayload = Object.assign({}, CMS.state.profile, { firmId: fid });
+    var activeEmail = String((CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
+    var profilePayload = Object.assign({}, CMS.state.profile, {
+      firmId: fid,
+      connectedEmail: activeEmail || (CMS.state.profile && CMS.state.profile.connectedEmail) || ''
+    });
     var profileJson = JSON.stringify(profilePayload);
     if (!Array.isArray(rows) || rows.length < 1 || !profileJson) {
       return Promise.reject(new Error('Prepared sync payload failed validation.'));
@@ -929,6 +950,7 @@
     var activeFirmMeta = (CMS.firms && CMS.firms.getById) ? CMS.firms.getById(fid) : null;
     var firmBundle = {
       firmId: fid,
+      connectedEmail: activeEmail,
       profileName: (activeFirmMeta && activeFirmMeta.name) || '',
       gstCfg: CMS.state.gstCfg || {},
       designCfg: CMS.state.designCfg || {},
@@ -1040,6 +1062,10 @@
     var pendingSheet = null;
     syncInFlight = requestToken(promptMode, allowCache, false)
       .then(function () { return accountBindPromise || Promise.resolve(); })
+      .then(function () {
+        syncFirmId = CMS.state.activeFirmId;
+        wasLinkedBeforeSync = Boolean(CMS.state.driveMeta && CMS.state.driveMeta.spreadsheetId);
+      })
       .then(findOrCreateSheet)
       .then(function (sheetInfo) {
         pendingSheet = (sheetInfo && typeof sheetInfo === 'object') ? sheetInfo : { spreadsheetId: sheetInfo, spreadsheetName: getActiveSheetName() };

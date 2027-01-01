@@ -420,3 +420,123 @@ test('P7D-7. all extended Designer layout/style classes exist in invoice-sheets.
     assert.ok(css.includes('.' + cls), `invoice-sheets.css missing rule for .${cls}`);
   }
 });
+
+test('P7D-8. Drive account switch isolates workspaces (zero bleed) and re-attaches original firm without duplicates', async () => {
+  let currentEmail = 'zdkbastawala@gmail.com';
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: currentEmail }) };
+      }
+      if (u.includes('drive/v3/files/sheet-bastawala')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'sheet-bastawala', trashed: false }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: 'sheet-other', name: 'Cash_Memo_Studio_Firm_other' }] }) };
+      }
+      if (u.includes('values:batchGet')) {
+        if (currentEmail === 'zdkbastawala@gmail.com') {
+          return {
+            ok: true,
+            status: 200,
+            text: async () => JSON.stringify({
+              valueRanges: [
+                { values: [] },
+                { values: [[JSON.stringify({ firmId: 'firm_default_01', connectedEmail: 'zdkbastawala@gmail.com', shopName: 'BASTAWALA BEARING STORES', setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+              ]
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ connectedEmail: 'other@gmail.com', shopName: 'OTHER ACCOUNT SHOP', setupDone: true, updatedAt: '2027-01-01T10:00:00.000Z' })]] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-' + currentEmail, expires_in: 3600 }) })
+      }
+    }
+  };
+  ctx.confirm = () => false; // Should never trigger Option-3 clone on clean switch or re-attach
+
+  // Setup Account A firm
+  const firmAId = CMS.state.activeFirmId;
+  CMS.state.profile.shopName = 'BASTAWALA BEARING STORES';
+  CMS.state.profile.setupDone = true;
+  CMS.state.memos = { 'CM-001': { memoNo: 'CM-001', clientName: 'Alpha Traders', updatedAt: '2027-01-01T09:00:00.000Z' } };
+  CMS.state.driveMeta = { spreadsheetId: 'sheet-bastawala', connectedEmail: 'zdkbastawala@gmail.com', permanentlyBound: true };
+  CMS.saveProfile({ touchUpdatedAt: false });
+  CMS.saveMemos();
+
+  // Switch to Account B
+  currentEmail = 'other@gmail.com';
+  await CMS.drive.connectAndSync(true);
+  const firmBId = CMS.state.activeFirmId;
+  assert.notEqual(firmBId, firmAId);
+  assert.equal(CMS.state.driveMeta.connectedEmail, 'other@gmail.com');
+  assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-other');
+  assert.equal(CMS.state.profile.shopName, 'OTHER ACCOUNT SHOP');
+  assert.equal(Object.keys(CMS.state.memos).length, 0);
+
+  // Switch back to Account A -> must re-attach firmAId without duplicating
+  currentEmail = 'zdkbastawala@gmail.com';
+  await CMS.drive.connectAndSync(true);
+  assert.equal(CMS.state.activeFirmId, firmAId);
+  assert.equal(CMS.state.driveMeta.connectedEmail, 'zdkbastawala@gmail.com');
+  assert.equal(CMS.state.driveMeta.spreadsheetId, 'sheet-bastawala');
+  assert.equal(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
+  assert.ok(CMS.state.memos['CM-001']);
+  assert.equal(CMS.firms.list().length, 2);
+});
+
+test('P7D-9. Cross-account Drive sheet import is blocked on connectedEmail mismatch', async () => {
+  let currentEmail = 'other@gmail.com';
+  const { CMS, ctx } = createMockApp({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2/v3/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ email: currentEmail }) };
+      }
+      if (u.includes('drive/v3/files?q=')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ files: [{ id: 'sheet-foreign', name: 'Cash_Memo_Studio_Firm_default' }] }) };
+      }
+      if (u.includes('values:batchGet')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            valueRanges: [
+              { values: [] },
+              { values: [[JSON.stringify({ firmId: 'firm_default_01', connectedEmail: 'zdkbastawala@gmail.com', shopName: 'BASTAWALA BEARING STORES', setupDone: true })]] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    }
+  });
+  ctx.google = {
+    accounts: {
+      oauth2: {
+        initTokenClient: (cfg) => ({ requestAccessToken: () => cfg.callback({ access_token: 'tok-foreign', expires_in: 3600 }) })
+      }
+    }
+  };
+  await assert.rejects(
+    () => CMS.drive.connectAndSync(true),
+    /Cross-account Drive sheet blocked/
+  );
+  assert.notEqual(CMS.state.profile.shopName, 'BASTAWALA BEARING STORES');
+});
