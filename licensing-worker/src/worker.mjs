@@ -11,6 +11,8 @@
  * - Uses atomic SQLite UPSERT ... RETURNING for rate limiting (no TOCTOU race).
  */
 
+import { handlePlayVerify, handlePlayRestore, handlePlayStatus } from './play-billing.mjs';
+
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PAYMENT_REF_RE = /^[A-Z0-9][A-Z0-9\-_]{5,47}$/;
 const LICENSE_CODE_RE = /^CMSL-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -39,6 +41,39 @@ function toHex(buf) {
 async function sha256Hex(str) {
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(str));
   return toHex(digest);
+}
+
+function toB64Url(input) {
+  const bytes = typeof input === 'string' ? encoder.encode(input) : new Uint8Array(input);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function signEntitlementProof(env, { sub, lid, src, plan = 'lifetime', exp = 0 }) {
+  if (!env || !env.ENTITLEMENT_SIGNING_PRIVATE_JWK) return '';
+  let jwk;
+  try {
+    jwk = typeof env.ENTITLEMENT_SIGNING_PRIVATE_JWK === 'string'
+      ? JSON.parse(env.ENTITLEMENT_SIGNING_PRIVATE_JWK)
+      : env.ENTITLEMENT_SIGNING_PRIVATE_JWK;
+  } catch {
+    return '';
+  }
+  if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d) return '';
+  const key = await crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  );
+  const kid = String((env && env.ENTITLEMENT_KEY_ID) || jwk.kid || 'ep1').trim();
+  const payload = { v: 1, kid, sub, lid, src, plan, iat: Date.now(), exp: Number(exp || 0) };
+  const bodyB64 = toB64Url(JSON.stringify(payload));
+  const msg = `CMSP1.${bodyB64}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(msg));
+  return `${msg}.${toB64Url(sig)}`;
 }
 
 async function hmacSha256Hex(secret, message) {
@@ -555,6 +590,40 @@ export default {
         return jsonResponse({ error: 'Not found' }, 404, headers);
       }
 
+      // ==================== PLAY BILLING VERIFY / RESTORE / STATUS ====================
+      if (path === '/api/v1/play/verify') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `pver:${ipHash}`, 20, 60);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayVerify({ env, body, ipHash });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
+      if (path === '/api/v1/play/restore') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `prst:${ipHash}`, 10, 300);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayRestore({ env, body, ipHash });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
+      if (path === '/api/v1/play/status') {
+        if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
+        const rl = await checkRateLimit(env.DB, `psts:${ipHash}`, 30, 60);
+        if (!rl.allowed) {
+          return jsonResponse({ ok: false, reason: 'rate_limited' }, 429, { ...headers, 'Retry-After': String(rl.retryAfter) });
+        }
+        const body = await readJsonBody(request);
+        const res = await handlePlayStatus({ env, body });
+        return jsonResponse(res.body, res.status, headers);
+      }
+
       // ==================== PUBLIC VERIFY / RESTORE ROUTES ====================
       if (path === '/api/v1/licenses/verify') {
         if (method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'POST' });
@@ -595,14 +664,23 @@ export default {
         }
 
         await buildAuditStmt(env.DB, { licenseId: row.id, eventType: 'verified_ok', actor: 'public', newBuyerId: buyerId, ipHash }).run();
-        return jsonResponse({
+        const entitlementProof = await signEntitlementProof(env, {
+          sub: row.buyer_id,
+          lid: row.id,
+          src: row.is_legacy_migration ? 'legacy_migrated' : 'cmsl',
+          plan: 'lifetime',
+          exp: 0
+        });
+        const resp = {
           valid: true,
           licenseId: row.id,
           codeMasked: row.code_masked,
           buyerId: row.buyer_id,
           status: row.status,
           keyId: row.key_id
-        }, 200, headers);
+        };
+        if (entitlementProof) resp.entitlementProof = entitlementProof;
+        return jsonResponse(resp, 200, headers);
       }
 
       if (path === '/api/v1/licenses/restore') {

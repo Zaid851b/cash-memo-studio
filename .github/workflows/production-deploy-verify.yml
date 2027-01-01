@@ -157,6 +157,13 @@ jobs:
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
               .replace("REPLACE_WITH_D1_DATABASE_ID", dbId) +
               `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
+            if (
+              !wOut.includes("PLAY_PACKAGE_NAME = \"io.github.zaid851b.cashmemostudio\"") ||
+              !wOut.includes("PLAY_PRODUCT_IDS_JSON = \x27{\"monthly\":\"cms_pro_monthly\",\"yearly\":\"cms_pro_yearly\",\"lifetime\":\"cms_pro_lifetime\"}\x27") ||
+              !wOut.includes("PLAY_BASE_PLANS_JSON = \x27{\"monthly\":\"monthly-base\",\"yearly\":\"yearly-base\"}\x27")
+            ) {
+              throw new Error("Missing expected production Play Billing vars in generated Wrangler config.");
+            }
             const aOut = adminSrc
               .replace("src/worker.mjs", path.resolve("licensing-admin/src/worker.mjs"))
               .replace("REPLACE_WITH_TEAM_DOMAIN", domain)
@@ -250,12 +257,29 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROD_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID || vars.PROD_D1_DATABASE_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set +x
           set -euo pipefail
           wrangler d1 migrations apply cms-licensing-db --remote -y \
             --config "${{ steps.cfg.outputs.worker_cfg }}"
+          node -e '
+            const endpoint = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.PROD_D1_DATABASE_ID}/query`;
+            (async () => {
+              const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Authorization": "Bearer " + process.env.CLOUDFLARE_API_TOKEN, "Content-Type": "application/json" },
+                body: JSON.stringify({ sql: "SELECT name FROM d1_migrations WHERE name = \x270003_play_billing_monetization.sql\x27;" })
+              });
+              const data = await res.json();
+              const rows = (data.result && data.result[0] && data.result[0].results) || [];
+              if (!res.ok || !data.success || rows.length === 0) {
+                throw new Error("0003_play_billing_monetization.sql was not recorded in d1_migrations on cms-licensing-db.");
+              }
+              console.log("Verified 0003_play_billing_monetization.sql applied to cms-licensing-db.");
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+          '
 
       - name: Deploy cms-licensing production Worker and secrets
         id: deploy_worker
@@ -266,6 +290,8 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.PROD_ADMIN_API_TOKEN }}
           LICENSE_SECRET_CURRENT: ${{ secrets.PROD_LICENSE_SECRET_CURRENT }}
           IP_HASH_SALT: ${{ secrets.PROD_IP_HASH_SALT }}
+          ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.PROD_ENTITLEMENT_SIGNING_PRIVATE_JWK }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PROD_GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set +x
@@ -281,6 +307,18 @@ jobs:
           printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
           printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
           printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
+          if [ -n "$ENTITLEMENT_SIGNING_PRIVATE_JWK" ]; then
+            printf '%s' "$ENTITLEMENT_SIGNING_PRIVATE_JWK" | wrangler secret put ENTITLEMENT_SIGNING_PRIVATE_JWK --config "$CFG" >/dev/null
+            echo "Pushed ENTITLEMENT_SIGNING_PRIVATE_JWK to cms-licensing."
+          else
+            echo "::warning::PROD_ENTITLEMENT_SIGNING_PRIVATE_JWK not set; offline CMSP1 proof minting will be disabled."
+          fi
+          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON --config "$CFG" >/dev/null
+            echo "Pushed GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to cms-licensing."
+          else
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set; live Play verification will remain unconfigured."
+          fi
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
 
       - name: Deploy cms-licensing-admin production Worker and secret

@@ -20,6 +20,7 @@ jobs:
   staging-deploy-and-e2e:
     name: deploy-staging-and-verify
     runs-on: ubuntu-latest
+    environment: staging
     timeout-minutes: 15
 
     steps:
@@ -39,6 +40,8 @@ jobs:
           HAS_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN != '' }}
           HAS_LIC_SECRET: ${{ secrets.LICENSE_SECRET_CURRENT != '' }}
           HAS_IP_SALT: ${{ secrets.IP_HASH_SALT != '' }}
+          HAS_ENTITLEMENT_PRIV: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK != '' }}
+          HAS_PROD_D1_ID: ${{ secrets.PROD_D1_DATABASE_ID != '' }}
           HAS_OWNER_EMAIL: ${{ (inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST) != '' }}
         run: |
           set +x
@@ -49,12 +52,38 @@ jobs:
           [ "$HAS_ADMIN_TOKEN" = "true" ] || missing+=("ADMIN_API_TOKEN")
           [ "$HAS_LIC_SECRET" = "true" ] || missing+=("LICENSE_SECRET_CURRENT")
           [ "$HAS_IP_SALT" = "true" ] || missing+=("IP_HASH_SALT")
+          [ "$HAS_ENTITLEMENT_PRIV" = "true" ] || missing+=("ENTITLEMENT_SIGNING_PRIVATE_JWK")
+          [ "$HAS_PROD_D1_ID" = "true" ] || missing+=("PROD_D1_DATABASE_ID")
           [ "$HAS_OWNER_EMAIL" = "true" ] || missing+=("STAGING_OWNER_EMAIL_ALLOWLIST (or workflow_dispatch owner_email)")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required staging secret(s)/input(s): ${missing[*]}"
             exit 1
           fi
           echo "Base staging secrets and owner email are present."
+
+      - name: Validate ENTITLEMENT_SIGNING_PRIVATE_JWK format & kid (no secret printed)
+        shell: bash
+        env:
+          ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK }}
+        run: |
+          set +x
+          set -euo pipefail
+          node -e '
+            let jwk;
+            try { jwk = JSON.parse(process.env.ENTITLEMENT_SIGNING_PRIVATE_JWK || ""); } catch {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK is not valid JSON.");
+              process.exit(1);
+            }
+            if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" || typeof jwk.d !== "string" || !jwk.d || !jwk.x || !jwk.y) {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK must be a valid ECDSA P-256 private JWK.");
+              process.exit(1);
+            }
+            if (jwk.kid && jwk.kid !== "ep1-staging") {
+              console.error("::error::ENTITLEMENT_SIGNING_PRIVATE_JWK kid mismatch (expected ep1-staging).");
+              process.exit(1);
+            }
+            console.log("Validated staging ECDSA P-256 private JWK (kid=ep1-staging).");
+          '
 
       - name: Install Wrangler CLI
         shell: bash
@@ -70,15 +99,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRESET_DB_ID: ${{ secrets.STAGING_D1_DATABASE_ID || vars.STAGING_D1_DATABASE_ID }}
+          PROD_DB_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
         run: |
           set +x
           set -euo pipefail
-          if [ -n "$PRESET_DB_ID" ]; then
-            echo "Using configured STAGING_D1_DATABASE_ID."
-            echo "db_id=$PRESET_DB_ID" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -z "$PROD_DB_ID" ]; then
+            echo "::error::Missing required PROD_D1_DATABASE_ID secret; failing closed before any D1 operation."
+            exit 1
           fi
-
           LIST_RES="$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database")"
           EXISTING_ID="$(echo "$LIST_RES" | node -e '
@@ -88,7 +116,33 @@ jobs:
             if (hit) console.log(hit.uuid);
           ')"
 
+          if [ -n "$PRESET_DB_ID" ]; then
+            if ! [[ "$PRESET_DB_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+              echo "::error::Invalid STAGING_D1_DATABASE_ID UUID format."
+              exit 1
+            fi
+            if [ -n "$PROD_DB_ID" ] && [ "$PRESET_DB_ID" = "$PROD_DB_ID" ]; then
+              echo "::error::Refusing STAGING_D1_DATABASE_ID: matches PROD_D1_DATABASE_ID!"
+              exit 1
+            fi
+            if [ -n "$EXISTING_ID" ] && [ "$PRESET_DB_ID" != "$EXISTING_ID" ]; then
+              echo "::error::STAGING_D1_DATABASE_ID does not match cms-licensing-db-staging UUID from Cloudflare API!"
+              exit 1
+            fi
+            if [ -z "$EXISTING_ID" ]; then
+              echo "::error::Cannot verify STAGING_D1_DATABASE_ID because cms-licensing-db-staging was not found."
+              exit 1
+            fi
+            echo "Verified STAGING_D1_DATABASE_ID matches cms-licensing-db-staging."
+            echo "db_id=$EXISTING_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ -n "$EXISTING_ID" ]; then
+            if [ -n "$PROD_DB_ID" ] && [ "$EXISTING_ID" = "$PROD_DB_ID" ]; then
+              echo "::error::Resolved staging D1 UUID unexpectedly matches PROD_D1_DATABASE_ID!"
+              exit 1
+            fi
             echo "Found existing cms-licensing-db-staging."
             echo "db_id=$EXISTING_ID" >> "$GITHUB_OUTPUT"
             exit 0
@@ -209,6 +263,7 @@ jobs:
         shell: bash
         env:
           STAGING_D1_DATABASE_ID: ${{ steps.d1.outputs.db_id }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
           CF_ACCESS_TEAM_DOMAIN: ${{ steps.access.outputs.team_domain }}
           CF_ACCESS_AUD: ${{ steps.access.outputs.access_aud }}
           STAGING_OWNER_EMAIL_ALLOWLIST: ${{ inputs.owner_email || secrets.STAGING_OWNER_EMAIL_ALLOWLIST || vars.STAGING_OWNER_EMAIL_ALLOWLIST }}
@@ -227,6 +282,13 @@ jobs:
             const workerSrc = fs.readFileSync("licensing-worker/wrangler.staging.toml.example", "utf8");
             const adminSrc = fs.readFileSync("licensing-admin/wrangler.staging.toml.example", "utf8");
             const dbId = process.env.STAGING_D1_DATABASE_ID.trim();
+            const prodDbId = (process.env.PROD_D1_DATABASE_ID || "").trim();
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(dbId)) {
+              throw new Error("Invalid staging D1 UUID.");
+            }
+            if (!prodDbId || dbId === prodDbId) {
+              throw new Error("Refusing staging Wrangler config: PROD_D1_DATABASE_ID missing or matched.");
+            }
             const domain = process.env.CF_ACCESS_TEAM_DOMAIN.trim();
             const aud = process.env.CF_ACCESS_AUD.trim();
             const email = process.env.STAGING_OWNER_EMAIL_ALLOWLIST.trim();
@@ -235,6 +297,16 @@ jobs:
               .replace("src/worker.mjs", path.resolve("licensing-worker/src/worker.mjs"))
               .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", dbId) +
               `\nmigrations_dir = "${path.resolve("licensing-worker/migrations")}"\n`;
+            if (!wOut.includes("database_name = \"cms-licensing-db-staging\"") || wOut.includes("cms-licensing-db\"")) {
+              throw new Error("Refusing non-staging D1 database configuration.");
+            }
+            if (
+              !wOut.includes("PLAY_PACKAGE_NAME = \"io.github.zaid851b.cashmemostudio\"") ||
+              !wOut.includes("PLAY_PRODUCT_IDS_JSON = \x27{\"monthly\":\"cms_pro_monthly\",\"yearly\":\"cms_pro_yearly\",\"lifetime\":\"cms_pro_lifetime\"}\x27") ||
+              !wOut.includes("PLAY_BASE_PLANS_JSON = \x27{\"monthly\":\"monthly-base\",\"yearly\":\"yearly-base\"}\x27")
+            ) {
+              throw new Error("Missing expected staging Play Billing vars in generated Wrangler config.");
+            }
             fs.writeFileSync(process.argv[1], wOut, { mode: 0o600 });
 
             if (domain && aud) {
@@ -271,6 +343,8 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           LICENSE_SECRET_CURRENT: ${{ secrets.LICENSE_SECRET_CURRENT }}
           IP_HASH_SALT: ${{ secrets.IP_HASH_SALT }}
+          ENTITLEMENT_SIGNING_PRIVATE_JWK: ${{ secrets.ENTITLEMENT_SIGNING_PRIVATE_JWK }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set +x
@@ -287,6 +361,13 @@ jobs:
           printf '%s' "$ADMIN_API_TOKEN" | wrangler secret put ADMIN_API_TOKEN --config "$CFG" >/dev/null
           printf '%s' "$LICENSE_SECRET_CURRENT" | wrangler secret put LICENSE_SECRET_CURRENT --config "$CFG" >/dev/null
           printf '%s' "$IP_HASH_SALT" | wrangler secret put IP_HASH_SALT --config "$CFG" >/dev/null
+          printf '%s' "$ENTITLEMENT_SIGNING_PRIVATE_JWK" | wrangler secret put ENTITLEMENT_SIGNING_PRIVATE_JWK --config "$CFG" >/dev/null
+          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON --config "$CFG" >/dev/null
+            echo "Pushed GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to cms-licensing-staging."
+          else
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set in staging environment; live Play verify will remain unconfigured."
+          fi
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
 
       - name: Deploy cms-licensing-admin-staging Worker and secret

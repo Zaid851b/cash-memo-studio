@@ -9,9 +9,13 @@ compatibility_date = "2026-12-01"
 [vars]
 LICENSE_KEY_ID = "k1-staging"
 LICENSE_PREV_KEY_ID = ""
+ENTITLEMENT_KEY_ID = "ep1-staging"
 MAX_SELF_SERVICE_MIGRATIONS = "5"
 ADMIN_ALLOWED_ORIGINS = ""
-PUBLIC_ALLOWED_ORIGINS = "https://cash-memo-studio-staging.pages.dev"
+PUBLIC_ALLOWED_ORIGINS = "https://cash-memo-studio-staging.pages.dev,https://zaid851b.github.io"
+PLAY_PACKAGE_NAME = "io.github.zaid851b.cashmemostudio"
+PLAY_PRODUCT_IDS_JSON = '{"monthly":"cms_pro_monthly","yearly":"cms_pro_yearly","lifetime":"cms_pro_lifetime"}'
+PLAY_BASE_PLANS_JSON = '{"monthly":"monthly-base","yearly":"yearly-base"}'
 
 [[d1_databases]]
 binding = "DB"
@@ -19,6 +23,8 @@ database_name = "cms-licensing-db-staging"
 database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
 
 # REQUIRED STAGING SECRETS (set via `wrangler secret put --config wrangler.staging.toml`):
-# - ADMIN_API_TOKEN          (dedicated staging token, min 32 random bytes)
-# - LICENSE_SECRET_CURRENT   (dedicated staging secret, min 32 random bytes)
-# - IP_HASH_SALT             (dedicated staging salt, min 16 random bytes)
+# - ADMIN_API_TOKEN                 (dedicated staging token, min 32 random bytes)
+# - LICENSE_SECRET_CURRENT          (dedicated staging secret, min 32 random bytes)
+# - IP_HASH_SALT                    (dedicated staging salt, min 16 random bytes)
+# - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (Google Play Developer API service account JSON)
+# - ENTITLEMENT_SIGNING_PRIVATE_JWK  (ECDSA P-256 private JWK for offline entitlement proofs)
