@@ -100,7 +100,7 @@
     return {
       prefix: String(pref).trim().toUpperCase(),
       yearFormat: 'fy_short',
-      separator: '-',
+      separator: '/',
       nextNumber: 1,
       padLength: 3
     };
@@ -134,8 +134,8 @@
       if (['fy_short', 'fy_long', 'cal_year', 'none'].indexOf(yf) === -1) {
         yf = 'fy_short';
       }
-      var sep = src.separator != null ? String(src.separator) : '-';
-      if (['-', '/', '_', ''].indexOf(sep) === -1) sep = '-';
+      var sep = src.separator != null ? String(src.separator) : '/';
+      if (['-', '/', '_', ''].indexOf(sep) === -1) sep = '/';
       return {
         prefix: src.prefix != null ? String(src.prefix).trim().toUpperCase() : defPref,
         yearFormat: yf,
@@ -1236,7 +1236,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.06-V38.2.87-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.07-V38.2.88-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,

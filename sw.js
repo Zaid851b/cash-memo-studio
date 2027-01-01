@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.87';
+var CACHE_NAME = 'cms-studio-v38.2.88';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -19,24 +19,24 @@ var STATIC_ASSETS = [
   './terms.html',
   './css/design-system.css?v=38.2.41',
   './css/app-shell.css?v=38.2.55',
-  './css/invoice-sheets.css?v=38.2.61',
+  './css/invoice-sheets.css?v=38.2.88',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
-  './js/core/store.js?v=38.2.87',
-  './js/core/config.js?v=38.2.87',
-  './js/core/play-billing.js?v=38.2.87',
-  './js/core/license.js?v=38.2.87',
-  './js/core/drive-sync.js?v=38.2.87',
+  './js/core/store.js?v=38.2.88',
+  './js/core/config.js?v=38.2.88',
+  './js/core/play-billing.js?v=38.2.88',
+  './js/core/license.js?v=38.2.88',
+  './js/core/drive-sync.js?v=38.2.88',
   './js/core/drive-snapshot.js?v=38.2.51',
   './js/core/drive-auto-reconnect.js?v=38.2.26',
   './js/core/pin-lock.js?v=38.2.26',
   './js/billing/designer.js?v=38.2.82',
   './js/billing/thermal.js?v=38.2',
-  './js/billing/editor.js?v=38.2.82',
+  './js/billing/editor.js?v=38.2.88',
   './js/business/khata.js?v=38.2',
   './js/business/catalog.js?v=38.2',
   './js/business/party-pricing.js?v=38.2',
-  './js/app/settings.js?v=38.2.82',
+  './js/app/settings.js?v=38.2.88',
   './js/app/app.js?v=38.2.82',
   './js/app/tab-swipe.js?v=38.2.31',
   './js/app/ui-polish.js?v=38.2.51',

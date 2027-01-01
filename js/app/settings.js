@@ -206,7 +206,7 @@
     var tempCfg = {
       prefix: ($('serPrefix') ? $('serPrefix').value : 'MEMO').trim().toUpperCase(),
       yearFormat: $('serYearFormat') ? $('serYearFormat').value : 'fy_short',
-      separator: $('serSeparator') ? $('serSeparator').value : '-',
+      separator: $('serSeparator') ? $('serSeparator').value : '/',
       nextNumber: Math.max(1, parseInt($('serNextNumber') ? $('serNextNumber').value : '1', 10) || 1),
       padLength: Math.max(1, Math.min(6, parseInt($('serPadLength') ? $('serPadLength').value : '3', 10) || 3))
     };
@@ -227,7 +227,7 @@
     }
     if ($('serPrefix')) $('serPrefix').value = cfg.prefix || '';
     if ($('serYearFormat')) $('serYearFormat').value = cfg.yearFormat || 'fy_short';
-    if ($('serSeparator')) $('serSeparator').value = cfg.separator != null ? cfg.separator : '-';
+    if ($('serSeparator')) $('serSeparator').value = cfg.separator != null ? cfg.separator : '/';
     if ($('serNextNumber')) $('serNextNumber').value = String(cfg.nextNumber || 1);
     if ($('serPadLength')) $('serPadLength').value = String(cfg.padLength || 3);
     updateSeriesLivePreview();
@@ -239,7 +239,7 @@
     norm.modes[m] = {
       prefix: String(cfg.prefix != null ? cfg.prefix : '').trim().toUpperCase(),
       yearFormat: cfg.yearFormat || 'fy_short',
-      separator: cfg.separator != null ? String(cfg.separator) : '-',
+      separator: cfg.separator != null ? String(cfg.separator) : '/',
       nextNumber: Math.max(1, parseInt(cfg.nextNumber, 10) || 1),
       padLength: Math.max(1, Math.min(6, parseInt(cfg.padLength, 10) || 3))
     };
@@ -278,7 +278,7 @@
       '<button type="button" class="btn btn-primary" id="qmSerSaveBtn">Save Series</button>';
     CMS.openGenericModal((MODE_LABELS[m] || 'Bill') + ' Series Settings', body, foot, 'modal-sm');
     $('qmSerFy').value = cfg.yearFormat || 'fy_short';
-    $('qmSerSep').value = cfg.separator != null ? cfg.separator : '-';
+    $('qmSerSep').value = cfg.separator != null ? cfg.separator : '/';
     $('qmSerPad').value = String(cfg.padLength || 3);
 
     function drawPrev() {
