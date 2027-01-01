@@ -17,6 +17,10 @@ MAX_SELF_SERVICE_MIGRATIONS = "5"
 ADMIN_ALLOWED_ORIGINS = ""
 # Comma-separated exact origins allowed for public verify/restore CORS
 PUBLIC_ALLOWED_ORIGINS = "https://zaid851b.github.io"
+ENTITLEMENT_KEY_ID = "ep1"
+PLAY_PACKAGE_NAME = "io.github.zaid851b.cashmemostudio"
+PLAY_PRODUCT_IDS_JSON = '{"monthly":"cms_pro_monthly","yearly":"cms_pro_yearly","lifetime":"cms_pro_lifetime"}'
+PLAY_BASE_PLANS_JSON = '{"monthly":"monthly-base","yearly":"yearly-base"}'
 
 [[d1_databases]]
 binding = "DB"
