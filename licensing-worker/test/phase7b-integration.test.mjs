@@ -169,10 +169,10 @@ test('P7B-4. evaluate() distinguishes free, pro (monthly/yearly/lifetime), expir
   assert.equal(CMS.license.evaluate().entitled, false);
 
   CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0 };
-  assert.equal(CMS.license.evaluate().status, 'pro');
-  assert.equal(CMS.license.evaluate().entitled, true);
+  assert.equal(CMS.license.evaluate().status, 'free');
+  assert.equal(CMS.license.evaluate().entitled, false);
 
-  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'revoked', expiresAtMs: 0 };
+  CMS.state.profile.playEntitlement = { planType: 'monthly', purchaseType: 'subscription', status: 'revoked', expiresAtMs: 0 };
   assert.equal(CMS.license.evaluate().status, 'revoked');
   assert.equal(CMS.license.evaluate().entitled, false);
 });
@@ -201,13 +201,19 @@ test('P7B-6. store.js GlobalLicense persistence preserves freeUsageCount and pla
   CMS.state.profile.buyerDeviceId = 'CMS-GLB777';
   CMS.state.profile.freeUsageCount = 12;
   CMS.state.profile.freeUsageKeys = ['firm_default_01::MEMO-1'];
-  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0, lastVerifiedAt: '2026-12-30T12:00:00Z' };
+  CMS.state.profile.playEntitlement = { planType: 'yearly', purchaseType: 'subscription', status: 'active', expiresAtMs: Date.now() + 86400000, lastVerifiedAt: '2026-12-30T12:00:00Z' };
   CMS.saveProfile();
 
   const saved = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
   assert.equal(saved.buyerDeviceId, 'CMS-GLB777');
   assert.equal(saved.freeUsageCount, 12);
-  assert.equal(saved.playEntitlement.planType, 'lifetime');
+  assert.equal(saved.playEntitlement.planType, 'yearly');
+
+  // Lifetime is stripped from GlobalLicense persistence
+  CMS.state.profile.playEntitlement = { planType: 'lifetime', purchaseType: 'inapp', status: 'active', expiresAtMs: 0 };
+  CMS.saveProfile();
+  const savedAfterLifetime = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
+  assert.equal(savedAfterLifetime.playEntitlement, null);
 });
 
 test('P7B-7. customer invoice UPI QR remains intact and no admin secrets leak', () => {
@@ -245,13 +251,15 @@ test('P7D-1. reverifyPlayEntitlement preserves state when offline and updates on
   assert.equal(app.CMS.license.evaluate().entitled, false);
 });
 
-test('P7D-2. index.html shows new pricing tiers (₹99/₹999/₹2,000) without 7-day trial or CMSL prompts', () => {
+test('P7D-2. index.html shows Monthly/Yearly pricing tiers (₹99/₹999) without Lifetime, 7-day trial, or CMSL prompts', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('7-Day Free Trial'));
   assert.ok(!html.includes('CMSL-XXXX'));
+  assert.ok(!html.includes('₹2,000'));
+  assert.ok(!html.includes('Pro Lifetime'));
+  assert.ok(!html.includes('buyPro_lifetime'));
   assert.ok(html.includes('₹99'));
   assert.ok(html.includes('₹999'));
-  assert.ok(html.includes('₹2,000'));
   assert.ok(html.includes('Restore Purchases'));
   assert.ok(CONFIG_JS.includes("LICENSE_BACKEND_URL: 'https://cms-licensing.zdbastawala.workers.dev'"));
   assert.ok(!CONFIG_JS.includes('cms-licensing-admin.'));

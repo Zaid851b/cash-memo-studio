@@ -680,45 +680,39 @@
       var s = String(k || '').trim();
       if (s && !seen[s]) { seen[s] = true; mergedKeys.push(s); }
     });
+    var sanitizedPlay = (prof.playEntitlement && typeof prof.playEntitlement === 'object' && prof.playEntitlement.planType !== 'lifetime')
+      ? Object.assign({}, prof.playEntitlement)
+      : null;
     var lic = {
       freeUsageCount: Math.max(0, Number(prev.freeUsageCount || 0) || 0, Number(prof.freeUsageCount || 0) || 0, mergedKeys.length),
       freeUsageKeys: mergedKeys.slice(-200),
-      playEntitlement: (prof.playEntitlement && typeof prof.playEntitlement === 'object') ? Object.assign({}, prof.playEntitlement) : null,
+      playEntitlement: sanitizedPlay,
       playRevokedAt: (Date.parse(prof.playRevokedAt || '') || 0) >= (Date.parse(prev.playRevokedAt || '') || 0) ? (prof.playRevokedAt || prev.playRevokedAt || '') : (prev.playRevokedAt || ''),
       maxSeenClockMs: Math.max(Number(prev.maxSeenClockMs || 0), Number(prof.maxSeenClockMs || 0)),
       buyerDeviceId: prof.buyerDeviceId || '',
-      licenseActivated: Boolean(prof.licenseActivated),
-      activatedCode: prof.activatedCode || '',
-      licenseType: prof.licenseType || '',
-      licenseStatus: prof.licenseStatus || '',
-      licenseVerifiedAt: prof.licenseVerifiedAt || '',
-      licenseId: prof.licenseId || '',
-      licenseCodeMasked: prof.licenseCodeMasked || '',
-      entitlementProof: prof.entitlementProof || ''
+      licenseActivated: false,
+      activatedCode: '',
+      licenseType: '',
+      licenseStatus: '',
+      licenseVerifiedAt: '',
+      licenseId: '',
+      licenseCodeMasked: '',
+      entitlementProof: ''
     };
     safeSetItem(KEYS.GLOBAL_LICENSE, JSON.stringify(lic));
   }
 
   function applyGlobalLicenseToProfile(prof) {
     var lic = loadGlobalLicense(prof);
-    if (lic.licenseStatus === 'revoked') {
-      prof.licenseActivated = false;
-      prof.licenseStatus = 'revoked';
-      prof.licenseType = lic.licenseType || 'server';
-      prof.licenseId = lic.licenseId || prof.licenseId || '';
-      prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
-      prof.entitlementProof = '';
-      prof.activatedCode = '';
-    } else if (lic.licenseActivated) {
-      prof.licenseActivated = true;
-      prof.activatedCode = lic.activatedCode || prof.activatedCode || '';
-      prof.licenseType = lic.licenseType || prof.licenseType || '';
-      prof.licenseStatus = lic.licenseStatus || prof.licenseStatus || '';
-      prof.licenseVerifiedAt = lic.licenseVerifiedAt || prof.licenseVerifiedAt || '';
-      prof.licenseId = lic.licenseId || prof.licenseId || '';
-      prof.licenseCodeMasked = lic.licenseCodeMasked || prof.licenseCodeMasked || '';
-      prof.entitlementProof = lic.entitlementProof || prof.entitlementProof || '';
-    }
+    // Lifetime and CMSL grandfathered licenses are retired; strip any cached CMSL/lifetime fields
+    prof.licenseActivated = false;
+    prof.activatedCode = '';
+    prof.licenseType = '';
+    prof.licenseStatus = '';
+    prof.licenseVerifiedAt = '';
+    prof.licenseId = '';
+    prof.licenseCodeMasked = '';
+    prof.entitlementProof = '';
     if (lic.buyerDeviceId && /^CMS-[A-Z0-9]{6}$/.test(lic.buyerDeviceId)) prof.buyerDeviceId = lic.buyerDeviceId;
     var mergedKeys = [];
     var seen = {};
@@ -737,7 +731,7 @@
       var gpTs = Date.parse(lic.playEntitlement.lastVerifiedAt || '') || 0;
       if (!prof.playEntitlement || gpTs >= lpTs) prof.playEntitlement = Object.assign({}, lic.playEntitlement);
     }
-    if (prof.playEntitlement && effectiveRevokedTs >= (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) {
+    if (prof.playEntitlement && ((effectiveRevokedTs >= (Date.parse(prof.playEntitlement.lastVerifiedAt || '') || 0)) || prof.playEntitlement.planType === 'lifetime')) {
       prof.playEntitlement = null;
     }
     prof.maxSeenClockMs = Math.max(Number(prof.maxSeenClockMs || 0), Number(lic.maxSeenClockMs || 0));
@@ -1026,7 +1020,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.01.04-V38.2.77-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.01.06-V38.2.79-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,

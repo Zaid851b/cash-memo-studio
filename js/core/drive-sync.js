@@ -545,44 +545,15 @@
         var remoteBid = (typeof safeRemoteProfile.buyerDeviceId === 'string' && BUYER_RE.test(safeRemoteProfile.buyerDeviceId.trim().toUpperCase())) ? safeRemoteProfile.buyerDeviceId.trim().toUpperCase() : '';
         var isAccountLockedBid = Boolean(CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail && localBid);
         var remoteMatchesLockedBid = !isAccountLockedBid || !remoteBid || remoteBid === localBid;
-        var localRevoked = lp.licenseStatus === 'revoked';
-        var remoteRevoked = safeRemoteProfile.licenseStatus === 'revoked';
-        var sameServerLic = Boolean(lp.licenseId && safeRemoteProfile.licenseId && lp.licenseId === safeRemoteProfile.licenseId);
-
-        if ((remoteRevoked && (!lp.licenseActivated || sameServerLic)) || (localRevoked && (!safeRemoteProfile.licenseActivated || sameServerLic))) {
-          merged.licenseActivated = false;
-          merged.activatedCode = '';
-          merged.licenseStatus = 'revoked';
-          merged.licenseType = safeRemoteProfile.licenseType || lp.licenseType || 'server';
-          merged.licenseId = safeRemoteProfile.licenseId || lp.licenseId || '';
-          merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || lp.licenseCodeMasked || '';
-          merged.entitlementProof = '';
-          merged.buyerDeviceId = isAccountLockedBid ? localBid : (remoteBid || localBid || '');
-        } else if (safeRemoteProfile.licenseActivated && !lp.licenseActivated && remoteMatchesLockedBid) {
-          // Reinstall / second device for SAME locked account: adopt remote license atomically
-          merged.licenseActivated = true;
-          merged.activatedCode = safeRemoteProfile.activatedCode || '';
-          merged.licenseType = safeRemoteProfile.licenseType || '';
-          merged.licenseStatus = safeRemoteProfile.licenseStatus || '';
-          merged.licenseVerifiedAt = safeRemoteProfile.licenseVerifiedAt || '';
-          merged.licenseId = safeRemoteProfile.licenseId || '';
-          merged.licenseCodeMasked = safeRemoteProfile.licenseCodeMasked || '';
-          merged.entitlementProof = safeRemoteProfile.entitlementProof || '';
-          merged.buyerDeviceId = isAccountLockedBid ? localBid : (remoteBid || localBid || '');
-        } else if (lp.licenseActivated) {
-          // Preserve active local license identity atomically (old backups lacking buyerDeviceId cannot clobber it)
-          merged.licenseActivated = true;
-          merged.activatedCode = lp.activatedCode || safeRemoteProfile.activatedCode || '';
-          merged.licenseType = lp.licenseType || '';
-          merged.licenseStatus = lp.licenseStatus || '';
-          merged.licenseVerifiedAt = lp.licenseVerifiedAt || '';
-          merged.licenseId = lp.licenseId || '';
-          merged.licenseCodeMasked = lp.licenseCodeMasked || '';
-          merged.entitlementProof = lp.entitlementProof || safeRemoteProfile.entitlementProof || '';
-          merged.buyerDeviceId = localBid || remoteBid || '';
-        } else {
-          merged.buyerDeviceId = isAccountLockedBid ? localBid : ((isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || ''));
-        }
+        // Lifetime and CMSL grandfathered licenses are retired; never carry forward CMSL fields
+        merged.licenseActivated = false;
+        merged.activatedCode = '';
+        merged.licenseStatus = '';
+        merged.licenseType = '';
+        merged.licenseId = '';
+        merged.licenseCodeMasked = '';
+        merged.entitlementProof = '';
+        merged.buyerDeviceId = isAccountLockedBid ? localBid : ((isLocalFresh && remoteBid) ? remoteBid : (localBid || remoteBid || ''));
         merged.maxSeenClockMs = Math.max(Number(lp.maxSeenClockMs || 0), Number(safeRemoteProfile.maxSeenClockMs || 0));
         // Monotonic free usage counter & deduplicated keys (never reset on reinstall/logout)
         var mergedUsageKeys = [];
@@ -606,7 +577,7 @@
           merged.playEntitlement = Object.assign({}, remotePlay || localPlay || {});
           if (!remotePlay && !localPlay) merged.playEntitlement = null;
         }
-        if (merged.playEntitlement && maxRevokedTs >= parseTs(merged.playEntitlement.lastVerifiedAt)) {
+        if (merged.playEntitlement && (maxRevokedTs >= parseTs(merged.playEntitlement.lastVerifiedAt) || merged.playEntitlement.planType === 'lifetime')) {
           merged.playEntitlement = null;
         }
         if (isRemoteConfigured || lp.setupDone) merged.setupDone = true;

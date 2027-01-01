@@ -6,7 +6,7 @@
 const BUYER_ID_RE = /^CMS-[A-Z0-9]{6}$/;
 const PRODUCT_ID_RE = /^[a-z0-9][a-z0-9._-]{1,127}$/;
 const PURCHASE_TOKEN_RE = /^[A-Za-z0-9._\-+/=]{16,512}$/;
-const PLAN_PRIORITY = { lifetime: 3, yearly: 2, monthly: 1 };
+const PLAN_PRIORITY = { yearly: 2, monthly: 1 };
 const ENTITLED_STATUSES = new Set(['active', 'grace', 'cancelled']);
 
 const encoder = new TextEncoder();
@@ -46,9 +46,14 @@ export function getPlayConfig(env) {
     productIds = {};
   }
   const reverseMap = {};
-  for (const plan of ['monthly', 'yearly', 'lifetime']) {
+  for (const plan of ['monthly', 'yearly']) {
     const pid = String(productIds[plan] || '').trim();
     if (pid && PRODUCT_ID_RE.test(pid)) reverseMap[pid] = plan;
+  }
+  const retiredProductIds = new Set();
+  const retiredLifetimePid = String(productIds.lifetime || 'cms_pro_lifetime').trim();
+  if (retiredLifetimePid && PRODUCT_ID_RE.test(retiredLifetimePid)) {
+    retiredProductIds.add(retiredLifetimePid);
   }
   let sa = null;
   try {
@@ -60,7 +65,7 @@ export function getPlayConfig(env) {
     sa = null;
   }
   const configured = Boolean(pkg && Object.keys(reverseMap).length > 0 && (sa || typeof env.__PLAY_API_FETCH === 'function'));
-  return { packageName: pkg, productIds, reverseMap, serviceAccount: sa, configured };
+  return { packageName: pkg, productIds, reverseMap, retiredProductIds, serviceAccount: sa, configured };
 }
 
 async function getGoogleAccessToken(sa, fetchImpl) {
@@ -260,10 +265,18 @@ export async function handlePlayVerify({ env, body, ipHash, allowRebind = false 
   const productId = String(body.productId || '').trim();
   const purchaseToken = String(body.purchaseToken || '').trim();
   const planType = cfg.reverseMap[productId];
-  const purchaseType = planType === 'lifetime' ? 'inapp' : (planType ? 'subscription' : '');
+  const purchaseType = planType ? 'subscription' : '';
 
   if (!BUYER_ID_RE.test(buyerId) || !PRODUCT_ID_RE.test(productId) || !PURCHASE_TOKEN_RE.test(purchaseToken)) {
     return { status: 400, body: { ok: false, reason: 'invalid_format' } };
+  }
+  if (cfg.retiredProductIds && cfg.retiredProductIds.has(productId)) {
+    const tokenHash = await sha256Hex(purchaseToken);
+    const nowIso = new Date().toISOString();
+    await env.DB.prepare(
+      "UPDATE play_entitlements SET status = 'revoked', auto_renewing = 0, updated_at = ? WHERE purchase_token_hash = ? AND status != 'revoked'"
+    ).bind(nowIso, tokenHash).run();
+    return { status: 403, body: { ok: false, reason: 'plan_retired', entitled: false, error: 'Lifetime plan has been retired.' } };
   }
   if (!planType) {
     return { status: 400, body: { ok: false, reason: 'unknown_product' } };
@@ -420,10 +433,13 @@ export async function handlePlayStatus({ env, body }) {
   const rows = await env.DB.prepare(
     'SELECT * FROM play_entitlements WHERE buyer_id = ? ORDER BY updated_at DESC LIMIT 10'
   ).bind(buyerId).all();
-  const list = (rows && rows.results ? rows.results : []).map(formatEntitlement).filter(Boolean);
+  const list = (rows && rows.results ? rows.results : [])
+    .map(formatEntitlement)
+    .filter(Boolean)
+    .map((ent) => (ent.planType === 'lifetime' ? { ...ent, status: 'revoked', entitled: false } : ent));
   let best = null;
   for (const ent of list) {
-    if (ent.entitled && (!best || (PLAN_PRIORITY[ent.planType] || 0) > (PLAN_PRIORITY[best.planType] || 0))) {
+    if (ent.entitled && (ent.planType === 'monthly' || ent.planType === 'yearly') && (!best || (PLAN_PRIORITY[ent.planType] || 0) > (PLAN_PRIORITY[best.planType] || 0))) {
       best = ent;
     }
   }

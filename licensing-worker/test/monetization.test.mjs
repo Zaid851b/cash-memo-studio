@@ -244,11 +244,10 @@ test('M3. Backend verifies and acknowledges monthly, yearly, and lifetime purcha
     productId: 'cms_pro_lifetime_2000',
     purchaseToken: 'tok_lifetime_valid_123456'
   });
-  assert.equal(lifeRes.status, 200);
-  assert.equal(lifeRes.json.entitled, true);
-  assert.equal(lifeRes.json.planType, 'lifetime');
-  assert.equal(lifeRes.json.expiresAtMs, 0);
-  assert.equal(ackCalls.length, 2);
+  assert.equal(lifeRes.status, 403);
+  assert.equal(lifeRes.json.entitled, false);
+  assert.equal(lifeRes.json.reason, 'plan_retired');
+  assert.equal(ackCalls.length, 1);
 });
 
 test('M4. Backend handles subscription renewal, expiry, cancellation, grace period, hold, and refund/revocation', async () => {
@@ -314,7 +313,7 @@ test('M5. Backend prevents duplicate binding, rejects invalid tokens, and suppor
   assert.equal(dup.status, 409);
   assert.equal(dup.json.reason, 'token_already_bound');
 
-  // Restore Purchases on reinstall (CMS-USR002) rebinds and picks highest priority (lifetime > monthly)
+  // Restore Purchases on reinstall (CMS-USR002) rebinds monthly and ignores retired lifetime
   const rst = await callWorker(env, '/api/v1/play/restore', {
     buyerId: 'CMS-USR002',
     purchases: [
@@ -324,7 +323,7 @@ test('M5. Backend prevents duplicate binding, rejects invalid tokens, and suppor
   });
   assert.equal(rst.status, 200);
   assert.equal(rst.json.entitled, true);
-  assert.equal(rst.json.activeEntitlement.planType, 'lifetime');
+  assert.equal(rst.json.activeEntitlement.planType, 'monthly');
 });
 
 test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that preserves offline Pro access', async () => {
@@ -364,7 +363,8 @@ test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that pres
         },
         async run() { return { meta: { changes: 1 } }; }
       };
-    }
+    },
+    async batch(stmts) { return Promise.all(stmts.map(s => s.run())); }
   };
   const env = {
     DB: mockDb,
@@ -376,11 +376,11 @@ test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that pres
     ENTITLEMENT_SIGNING_PRIVATE_JWK: JSON.stringify(privJwk)
   };
   const verifyRes = await callWorker(env, '/api/v1/licenses/verify', { licenseCode: cmslCode, buyerId });
-  assert.equal(verifyRes.status, 200);
-  assert.equal(verifyRes.json.valid, true);
-  assert.ok(verifyRes.json.entitlementProof.startsWith('CMSP1.'));
+  assert.equal(verifyRes.status, 403);
+  assert.equal(verifyRes.json.valid, false);
+  assert.equal(verifyRes.json.reason, 'cmsl_retired');
 
-  // Load offline client with pinned public JWK
+  // Client with retired CMSL proof fails closed and downgrades to Free
   const storage = new Map();
   const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k), key: () => null, get length() { return storage.size; } };
   const sandbox = {
@@ -408,14 +408,15 @@ test('M6. Legitimate CMSL license verified by Worker mints ECDSA proof that pres
     licenseStatus: 'active',
     activatedCode: cmslCode,
     licenseId: licId,
-    entitlementProof: verifyRes.json.entitlementProof,
+    entitlementProof: 'CMSP1.fake.sig',
     freeUsageCount: 60
   };
-  const ok = await ctx.CMS.license.verifySignedProof(verifyRes.json.entitlementProof, buyerId);
-  assert.equal(ok, true);
-  assert.equal(ctx.CMS.license.evaluate().status, 'pro');
-  assert.equal(ctx.CMS.license.evaluate().entitled, true);
-  assert.equal(ctx.CMS.license.canCreateBill('cash_memo').allowed, true);
+  ctx.CMS.license.init();
+  assert.equal(ctx.CMS.license.evaluate().status, 'free');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  assert.equal(ctx.CMS.license.canCreateBill('cash_memo').allowed, false);
+  assert.equal(ctx.CMS.state.profile.licenseActivated, false);
+  assert.equal(ctx.CMS.state.profile.entitlementProof, '');
 });
 
 test('M7. Forged localStorage CMSL and legacy PRO data cannot grant Pro offline', async () => {
@@ -471,7 +472,7 @@ test('M7. Forged localStorage CMSL and legacy PRO data cannot grant Pro offline'
   };
   const legEval = ctx.CMS.license.evaluate();
   assert.equal(legEval.entitled, false);
-  assert.equal(legEval.legacyMigrationPending, true);
+  assert.equal(legEval.status, 'free');
 });
 
 test('M8. Temporary network outage preserves verified proof, while server revocation clears it', async () => {
@@ -518,19 +519,10 @@ test('M8. Temporary network outage preserves verified proof, while server revoca
     licenseId: '22222222-2222-4222-8222-222222222222',
     entitlementProof: proof
   };
+  // Retired CMSL proof is ignored by evaluate() and stripped on init()
   await ctx.CMS.license.verifySignedProof(proof, buyerId);
-  assert.equal(ctx.CMS.license.evaluate().entitled, true);
-
-  // Network outage preserves verified entitlement
-  const offRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
-  assert.equal(offRes.reason, 'network_unavailable');
-  assert.equal(ctx.CMS.license.evaluate().entitled, true);
-
-  // Server revocation clears proof and locks Pro
-  mode = 'revoked';
-  const revRes = await ctx.CMS.license.reverifyGrandfatheredCmsl(true);
-  assert.equal(revRes.reason, 'revoked');
-  assert.equal(ctx.CMS.license.evaluate().status, 'revoked');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  ctx.CMS.license.init();
   assert.equal(ctx.CMS.license.evaluate().entitled, false);
   assert.equal(ctx.CMS.state.profile.entitlementProof, '');
 });
@@ -679,7 +671,7 @@ test('M11. Proof portability check: rejected on distinct device ID, portable onl
   assert.equal(await otherDevice.license.verifySignedProof(validProof, 'CMS-OTH999'), false);
   assert.equal(otherDevice.license.evaluate().entitled, false);
 
-  // Case B: Full tuple cloned (buyerDeviceId + licenseId + entitlementProof) -> verifies as account-portable bearer proof
+  // Case B: Even full tuple cloned cannot grant Pro because CMSL grandfathering is retired
   const clonedDevice = makeDevice();
   clonedDevice.state.profile = {
     buyerDeviceId: victimBid,
@@ -690,7 +682,7 @@ test('M11. Proof portability check: rejected on distinct device ID, portable onl
     entitlementProof: validProof
   };
   assert.equal(await clonedDevice.license.verifySignedProof(validProof, victimBid), true);
-  assert.equal(clonedDevice.license.evaluate().entitled, true);
+  assert.equal(clonedDevice.license.evaluate().entitled, false);
 });
 
 test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, and PIN_BACKEND_URL', () => {
@@ -703,7 +695,7 @@ test('M12. Staging config.js override preserves PLAY_PRODUCTS, PLAY_BASE_PLANS, 
   ctx.window = ctx;
   vm.runInNewContext(CONFIG_JS + overrideJs, ctx);
   const cfg = ctx.window.CMS_CONFIG;
-  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && 'lifetime' in cfg.PLAY_PRODUCTS);
+  assert.ok(cfg.PLAY_PRODUCTS && 'monthly' in cfg.PLAY_PRODUCTS && 'yearly' in cfg.PLAY_PRODUCTS && !('lifetime' in cfg.PLAY_PRODUCTS));
   assert.ok(cfg.PLAY_BASE_PLANS && 'monthly' in cfg.PLAY_BASE_PLANS && 'yearly' in cfg.PLAY_BASE_PLANS);
   assert.ok('PIN_BACKEND_URL' in cfg);
   assert.equal(cfg.LICENSE_BACKEND_URL, 'https://cms-licensing-staging.zdbastawala.workers.dev');
@@ -829,6 +821,7 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
   assert.match(els.planMeta_yearly.textContent, /^Access until /);
 
   // 3. Lifetime active disables monthly & yearly Subscribe buttons
+  // 5. Retired Lifetime entitlement cannot grant Pro and leaves Monthly/Yearly purchasable
   ctx.CMS.license.applyPlayEntitlement({
     entitlementId: 'ent-l1',
     planType: 'lifetime',
@@ -839,14 +832,11 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
     acknowledged: true,
     autoRenewing: false,
     expiresAtMs: 0
-  });
-  assert.equal(els.planBadge_lifetime.hidden, false);
-  assert.equal(els.buyPro_lifetime.hidden, true);
+  }, { allowOverrideRevoke: true });
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
   assert.equal(els.buyPro_monthly.hidden, false);
-  assert.equal(els.buyPro_monthly.disabled, true);
-  assert.equal(els.buyPro_monthly.textContent, 'Covered by Lifetime');
-  assert.equal(els.buyPro_yearly.disabled, true);
-  assert.equal(els.buyPro_yearly.textContent, 'Covered by Lifetime');
+  assert.equal(els.buyPro_monthly.disabled, false);
+  assert.equal(els.buyPro_yearly.disabled, false);
 });
 
 test('M14. clientAppUnavailable maps to friendly message and shows Retry/Restore actions in Plans modal', async () => {
@@ -915,19 +905,32 @@ test('M14. clientAppUnavailable maps to friendly message and shows Retry/Restore
   assert.equal(els.licenseErrorActions.hidden, false);
 });
 
-test('M15. Authoritative empty restore revokes refunded lifetime entitlement and admin play/revoke clears buyer', async () => {
-  const env = makeEnv(async () => new Response(JSON.stringify({ purchaseState: 0, acknowledgementState: 1, orderId: 'GPA.LIFE.REF' }), { status: 200 }));
+test('M15. Retired lifetime verify fails closed and authoritative empty restore revokes monthly/yearly D1 rows', async () => {
+  const futureIso = new Date(Date.now() + 30 * 86400000).toISOString();
+  const env = makeEnv(async () => new Response(JSON.stringify({
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    lineItems: [{ productId: 'cms_pro_monthly_99', expiryTime: futureIso, autoRenewingPlan: { autoRenewEnabled: true } }]
+  }), { status: 200 }));
 
-  // 1. Activate lifetime for CMS-YDG87M
-  const v = await callWorker(env, '/api/v1/play/verify', {
+  // 1. Lifetime verify fails closed with 403 plan_retired
+  const vLife = await callWorker(env, '/api/v1/play/verify', {
     buyerId: 'CMS-YDG87M',
     productId: 'cms_pro_lifetime_2000',
     purchaseToken: 'tok_ydg_lifetime_123456'
   });
+  assert.equal(vLife.status, 403);
+  assert.equal(vLife.json.reason, 'plan_retired');
+
+  // 2. Activate monthly for CMS-YDG87M, then authoritative empty restore revokes it
+  const v = await callWorker(env, '/api/v1/play/verify', {
+    buyerId: 'CMS-YDG87M',
+    productId: 'cms_pro_monthly_99',
+    purchaseToken: 'tok_ydg_monthly_123456'
+  });
   assert.equal(v.status, 200);
   assert.equal(v.json.entitled, true);
 
-  // 2. Authoritative empty restore (Google Play listPurchases() === []) revokes stale D1 lifetime row
   const rstEmpty = await callWorker(env, '/api/v1/play/restore', {
     buyerId: 'CMS-YDG87M',
     purchases: [],
@@ -942,11 +945,11 @@ test('M15. Authoritative empty restore revokes refunded lifetime entitlement and
   assert.equal(stAfter.json.entitled, false);
   assert.equal(stAfter.json.activeEntitlement.status, 'revoked');
 
-  // 3. Re-activate and verify admin /api/v1/admin/play/revoke also revokes it
+  // 3. Re-activate monthly and verify admin /api/v1/admin/play/revoke also revokes it
   await callWorker(env, '/api/v1/play/verify', {
     buyerId: 'CMS-YDG87M',
-    productId: 'cms_pro_lifetime_2000',
-    purchaseToken: 'tok_ydg_lifetime_654321'
+    productId: 'cms_pro_monthly_99',
+    purchaseToken: 'tok_ydg_monthly_654321'
   });
   const adm = await callWorker(env, '/api/v1/admin/play/revoke', { buyerId: 'CMS-YDG87M', reason: 'test_refund_cleanup' }, {
     Authorization: `Bearer ${env.ADMIN_API_TOKEN}`
@@ -1009,16 +1012,16 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
   vm.runInContext(LICENSE_JS, ctx);
   ctx.CMS.license.init();
   ctx.CMS.license.applyPlayEntitlement({
-    planType: 'lifetime',
-    purchaseType: 'inapp',
-    productId: 'cms_pro_lifetime',
+    planType: 'monthly',
+    purchaseType: 'subscription',
+    productId: 'cms_pro_monthly',
     status: 'active',
     entitled: true,
-    expiresAtMs: 0
+    expiresAtMs: Date.now() + 86400000
   });
-  assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
+  assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_monthly"')));
 
-  assert.equal(els.planBadge_lifetime.hidden, false);
+  assert.equal(ctx.CMS.license.evaluate().entitled, true);
   els.restorePlayPurchasesBtn.listeners.click();
   await new Promise((r) => setTimeout(r, 80));
 
@@ -1026,12 +1029,10 @@ test('M16. Revoked or empty authoritative restore clears cached Lifetime state &
 
   assert.equal(ctx.CMS.state.profile.playEntitlement, null);
   assert.equal(ctx.CMS.license.evaluate().entitled, false);
-  assert.equal(els.planBadge_lifetime.hidden, true);
-  assert.equal(els.buyPro_lifetime.hidden, false);
   assert.equal(els.freePlanBadge.textContent, 'Current Plan');
   assert.match(els.licenseErrorMsg.textContent, /reverted to Free plan/);
-  // Verify KEYS.GLOBAL_LICENSE no longer retains stale cms_pro_lifetime
-  assert.ok(!Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_lifetime"')));
+  // Verify KEYS.GLOBAL_LICENSE no longer retains stale cms_pro_monthly
+  assert.ok(!Array.from(storage.values()).some((v) => String(v).includes('"cms_pro_monthly"')));
   assert.ok(Array.from(storage.values()).some((v) => String(v).includes('"playEntitlement":null')));
 });
 
@@ -1300,9 +1301,7 @@ test('M20. Cancelled Monthly active vs revoked Lifetime never shows Covered by L
   }, { allowOverrideRevoke: true });
 
   assert.equal(els.planBadge_monthly.textContent, 'Cancelled (Active)');
-  assert.equal(els.planBadge_lifetime.hidden, true);
   assert.equal(els.buyPro_yearly.textContent, 'Subscribe ₹999/yr');
-  assert.equal(els.buyPro_lifetime.textContent, 'Buy Lifetime ₹2,000');
 });
 
 test('M21. Cash Memo defaults minTableRows to 15 while GST/Quotation stay 12 and custom values are preserved', () => {
@@ -1374,12 +1373,12 @@ test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements 
   vm.runInContext(DRIVE_SYNC_JS, ctx);
   ctx.CMS.license.init();
 
-  // 1. Login as Email A with active Pro Lifetime + legacy CMSL metadata
+  // 1. Login as Email A with active Pro Monthly + stale CMSL metadata
   await ctx.CMS.drive.handleDriveAccountIdentity('alice@gmail.com');
   assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
   ctx.CMS.license.applyPlayEntitlement({
-    planType: 'lifetime', purchaseType: 'inapp', productId: 'cms_pro_lifetime',
-    status: 'active', entitled: true, lastVerifiedAt: new Date().toISOString()
+    planType: 'monthly', purchaseType: 'subscription', productId: 'cms_pro_monthly',
+    status: 'active', entitled: true, expiresAtMs: Date.now() + 86400000, lastVerifiedAt: new Date().toISOString()
   }, { allowOverrideRevoke: true });
   ctx.CMS.state.profile.licenseActivated = true;
   ctx.CMS.state.profile.activatedCode = 'CMSL-AAAA-BBBB-CCCC-DDDD';
@@ -1403,4 +1402,63 @@ test('M22. 1-Gmail = 1-Locked Account Device ID wipes old Pro/CMSL entitlements 
   // 3. Switch back to Email A: returns exact locked CMS-ALICE1
   await ctx.CMS.drive.handleDriveAccountIdentity('alice@gmail.com');
   assert.equal(ctx.CMS.state.profile.buyerDeviceId, 'CMS-ALICE1');
+});
+
+test('M23. Lifetime purchase option is removed from PLAY_PRODUCTS and blocked in purchasePlan', async () => {
+  let dgsCalled = false;
+  const sandbox = {
+    console, crypto, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error,
+    getDigitalGoodsService: async () => { dgsCalled = true; return null; },
+    PaymentRequest: function () {},
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    CMS: {}
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+
+  assert.equal(ctx.window.CMS_CONFIG.PLAY_PRODUCTS.lifetime, undefined);
+  assert.equal(ctx.CMS.playBilling.getProductId('lifetime'), '');
+  const res = await ctx.CMS.playBilling.purchasePlan('lifetime', 'CMS-TST123');
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'plan_unavailable');
+  assert.equal(dgsCalled, false);
+});
+
+test('M24. Cached Lifetime & CMSL grandfathered state in localStorage/profile is stripped on init & evaluate', () => {
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  localStorage.setItem('cashMemoStudio_GlobalLicense_v1', JSON.stringify({
+    buyerDeviceId: 'CMS-OLD999',
+    playEntitlement: { planType: 'lifetime', productId: 'cms_pro_lifetime', status: 'active', entitled: true, lastVerifiedAt: '2026-12-30T00:00:00Z' },
+    licenseActivated: true,
+    activatedCode: 'CMSL-1111-2222-3333-4444',
+    entitlementProof: 'CMSP1.stale.sig'
+  }));
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: false },
+    CMS: { $: () => null, showToast: () => {}, normalizeDocNumbering: (x) => x }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  assert.equal(ctx.CMS.state.profile.playEntitlement, null);
+  assert.equal(ctx.CMS.state.profile.licenseActivated, false);
+  assert.equal(ctx.CMS.state.profile.activatedCode, '');
+  assert.equal(ctx.CMS.state.profile.entitlementProof, '');
+  assert.equal(ctx.CMS.license.evaluate().status, 'free');
+  assert.equal(ctx.CMS.license.evaluate().entitled, false);
+  const globalLic = JSON.parse(localStorage.getItem('cashMemoStudio_GlobalLicense_v1'));
+  assert.equal(globalLic.playEntitlement, null);
+  assert.equal(globalLic.licenseActivated, false);
 });
