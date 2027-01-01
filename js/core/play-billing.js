@@ -73,6 +73,20 @@
     return postJson('/api/v1/play/verify', payload);
   }
 
+  function normalizePlayClientError(err, fallbackReason, fallbackMsg) {
+    var raw = String((err && (err.message || err.reason || err.name)) || '').trim();
+    if (raw.toLowerCase().indexOf('clientappunavailable') !== -1) {
+      return {
+        ok: false,
+        reason: 'client_app_unavailable',
+        message: 'Google Play Billing abhi temporarily unavailable hai (Play Store sync ho raha ho sakta hai). App band karke dobara kholen, ya Retry / Restore Purchases try karein.'
+      };
+    }
+    if (err && err.reason) return { ok: false, reason: err.reason, message: err.message };
+    if (err && err.name === 'AbortError') return { ok: false, reason: 'cancelled', message: 'Purchase was cancelled.' };
+    return { ok: false, reason: fallbackReason, message: raw || fallbackMsg };
+  }
+
   function purchasePlan(planType, buyerId) {
     var productId = getProductId(planType);
     var basePlanId = getBasePlanId(planType);
@@ -122,9 +136,7 @@
       if (paymentResponseRef && typeof paymentResponseRef.complete === 'function') {
         try { paymentResponseRef.complete('fail'); } catch (e) {}
       }
-      if (err && err.reason) return { ok: false, reason: err.reason, message: err.message };
-      if (err && err.name === 'AbortError') return { ok: false, reason: 'cancelled', message: 'Purchase was cancelled.' };
-      return { ok: false, reason: 'purchase_failed', message: (err && err.message) || 'Google Play purchase could not be completed.' };
+      return normalizePlayClientError(err, 'purchase_failed', 'Google Play purchase could not be completed.');
     });
   }
 
@@ -153,8 +165,7 @@
       }
       return postJson('/api/v1/play/restore', { buyerId: buyerId, purchases: list });
     }).catch(function (err) {
-      if (err && err.reason) return { ok: false, reason: err.reason, message: err.message };
-      return { ok: false, reason: 'restore_failed', message: (err && err.message) || 'Could not restore Google Play purchases.' };
+      return normalizePlayClientError(err, 'restore_failed', 'Could not restore Google Play purchases.');
     });
   }
 

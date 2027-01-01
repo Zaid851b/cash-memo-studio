@@ -332,6 +332,7 @@
   var PLAY_PACKAGE_ID = 'io.github.zaid851b.cashmemostudio';
   var _pendingPlayManageSync = false;
   var _pendingManagePlan = '';
+  var _lastAttemptedPlan = '';
 
   function formatPlanName(planType) {
     if (planType === 'lifetime') return 'Pro Lifetime';
@@ -515,6 +516,11 @@
     renderPlansModal(info);
   }
 
+  function closePlayCancelSheet() {
+    var sheet = $('playCancelSheet');
+    if (sheet) sheet.hidden = true;
+  }
+
   function openPlayCancelSheet(planType) {
     var sheet = $('playCancelSheet');
     if (!sheet) return;
@@ -529,7 +535,23 @@
         'Cancelling stops auto-renewal at the end of your current billing period' + dateNote +
         '. You keep full Pro access until your period ends. Subscriptions are managed and cancelled directly in Google Play Subscriptions.';
     }
+    var card = $('playCancelSheetCard');
+    if (card && card.style) {
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(8px) scale(0.97)';
+    }
     sheet.hidden = false;
+    var animateIn = function () {
+      if (card && card.style) {
+        card.style.opacity = '1';
+        card.style.transform = 'translateY(0) scale(1)';
+      }
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(animateIn);
+    } else {
+      setTimeout(animateIn, 0);
+    }
   }
 
   function syncAfterPlayManage() {
@@ -549,6 +571,7 @@
     refreshUI();
     if ($('closeLicenseModalBtn')) $('closeLicenseModalBtn').hidden = allowDismiss === false;
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     var wasHidden = Boolean($('licenseModal') && $('licenseModal').hidden);
     if ($('licenseModal')) $('licenseModal').hidden = false;
     if (allowDismiss !== false && wasHidden && CMS.pushModalHistory) CMS.pushModalHistory('licenseModal');
@@ -556,12 +579,15 @@
 
   function handlePurchase(planType, btnEl) {
     if (!CMS.playBilling) return;
+    _lastAttemptedPlan = planType || '';
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     if (btnEl) btnEl.disabled = true;
-    CMS.playBilling.purchasePlan(planType, getOrCreateBuyerId()).then(function (res) {
+    return CMS.playBilling.purchasePlan(planType, getOrCreateBuyerId()).then(function (res) {
       if (btnEl) btnEl.disabled = false;
       if (!res.ok) {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = res.message || 'Purchase failed.';
+        if ($('licenseErrorActions')) $('licenseErrorActions').hidden = res.reason !== 'client_app_unavailable';
         return;
       }
       applyPlayEntitlement(res.data);
@@ -574,11 +600,13 @@
   function handleRestore(btnEl) {
     if (!CMS.playBilling) return;
     if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = '';
+    if ($('licenseErrorActions')) $('licenseErrorActions').hidden = true;
     if (btnEl) btnEl.disabled = true;
-    CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
+    return CMS.playBilling.restorePurchases(getOrCreateBuyerId()).then(function (res) {
       if (btnEl) btnEl.disabled = false;
       if (!res.ok) {
         if ($('licenseErrorMsg')) $('licenseErrorMsg').textContent = res.message || 'Restore failed.';
+        if ($('licenseErrorActions')) $('licenseErrorActions').hidden = res.reason !== 'client_app_unavailable';
         return;
       }
       var ent = res.data && res.data.activeEntitlement;
@@ -710,12 +738,37 @@
       });
     }
     if ($('dismissManagePlayBtn')) {
-      $('dismissManagePlayBtn').addEventListener('click', function () {
-        if ($('playCancelSheet')) $('playCancelSheet').hidden = true;
+      $('dismissManagePlayBtn').addEventListener('click', closePlayCancelSheet);
+    }
+    if ($('closePlayCancelSheetBtn')) {
+      $('closePlayCancelSheetBtn').addEventListener('click', closePlayCancelSheet);
+    }
+    if ($('playCancelSheet')) {
+      $('playCancelSheet').addEventListener('click', function (e) {
+        if (e && e.target === $('playCancelSheet')) closePlayCancelSheet();
+      });
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape' && $('playCancelSheet') && !$('playCancelSheet').hidden) {
+          closePlayCancelSheet();
+        }
       });
     }
     if ($('restorePlayPurchasesBtn')) {
       $('restorePlayPurchasesBtn').addEventListener('click', function () { handleRestore($('restorePlayPurchasesBtn')); });
+    }
+    if ($('retryPlayBillingBtn')) {
+      $('retryPlayBillingBtn').addEventListener('click', function () {
+        if (_lastAttemptedPlan) {
+          handlePurchase(_lastAttemptedPlan, $('buyPro_' + _lastAttemptedPlan));
+        } else {
+          handleRestore($('restorePlayPurchasesBtn'));
+        }
+      });
+    }
+    if ($('retryRestorePlayBtn')) {
+      $('retryRestorePlayBtn').addEventListener('click', function () { handleRestore($('retryRestorePlayBtn')); });
     }
 
     function completeSetup(connectCloud) {

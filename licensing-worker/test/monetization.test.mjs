@@ -835,3 +835,69 @@ test('M13. Plans modal renders active plan state, Manage/Cancel in Play sheet, L
   assert.equal(els.buyPro_yearly.disabled, true);
   assert.equal(els.buyPro_yearly.textContent, 'Covered by Lifetime');
 });
+
+test('M14. clientAppUnavailable maps to friendly message and shows Retry/Restore actions in Plans modal', async () => {
+  const makeEl = (id) => ({
+    id,
+    hidden: true,
+    disabled: false,
+    textContent: '',
+    className: '',
+    style: {},
+    classList: { add: () => {}, remove: () => {} },
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; }
+  });
+  const ids = [
+    'buyPro_monthly', 'restorePlayPurchasesBtn', 'retryPlayBillingBtn', 'retryRestorePlayBtn',
+    'licenseErrorMsg', 'licenseErrorActions', 'licenseModal', 'upgradeUsageText', 'upgradeAccountId'
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+  const sandbox = {
+    console, localStorage, sessionStorage: localStorage, crypto, atob, btoa, TextEncoder, TextDecoder, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, setTimeout, clearTimeout,
+    addEventListener: () => {},
+    getDigitalGoodsService: async () => ({
+      getDetails: async () => { throw new Error('clientAppUnavailable'); },
+      listPurchases: async () => { throw new Error('clientAppUnavailable'); }
+    }),
+    PaymentRequest: function () {},
+    document: { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    location: { protocol: 'https:', hostname: 'zaid851b.github.io', href: 'https://zaid851b.github.io/cash-memo-studio/' },
+    navigator: { onLine: true },
+    fetch: async () => new Response(JSON.stringify({ ok: false }), { status: 200 }),
+    CMS: {
+      $: (id) => els[id] || null,
+      state: { memos: {}, profile: { setupDone: true, buyerDeviceId: 'CMS-M14TST' }, driveMeta: {}, activeFirmId: 'firm_default_01' },
+      getDocType: () => 'cash_memo',
+      showToast: () => {},
+      saveProfile: () => {},
+      saveMemos: () => {},
+      normalizeDocNumbering: (x) => x
+    }
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(CONFIG_JS, ctx);
+  vm.runInContext(STORE_JS, ctx);
+  vm.runInContext(PLAY_BILLING_JS, ctx);
+  vm.runInContext(LICENSE_JS, ctx);
+  ctx.CMS.license.init();
+
+  const pRes = await ctx.CMS.playBilling.purchasePlan('monthly', 'CMS-M14TST');
+  assert.equal(pRes.ok, false);
+  assert.equal(pRes.reason, 'client_app_unavailable');
+  assert.ok(!pRes.message.includes('clientAppUnavailable'));
+  assert.match(pRes.message, /Google Play Billing/);
+
+  const rRes = await ctx.CMS.playBilling.restorePurchases('CMS-M14TST');
+  assert.equal(rRes.ok, false);
+  assert.equal(rRes.reason, 'client_app_unavailable');
+
+  // Trigger UI purchase click and verify friendly message + Retry/Restore actions become visible
+  await els.buyPro_monthly.listeners.click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(els.licenseErrorMsg.textContent, /Google Play Billing/);
+  assert.equal(els.licenseErrorActions.hidden, false);
+});
