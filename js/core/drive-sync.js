@@ -20,6 +20,8 @@
   var syncInFlight = null;
   var queuedAutoSync = false;
   var cloudRowCountByFirm = {};
+  var hasPulledRemoteByFirm = {};
+  var cloudMemoNosByFirm = {};
   var lastSyncError = '';
 
   function isRestoreInProgress() {
@@ -882,6 +884,8 @@
         if (!res || !Array.isArray(res.valueRanges)) return false;
         var rows = (res.valueRanges[0] && res.valueRanges[0].values) || [];
         cloudRowCountByFirm[fid] = rows.length + 1;
+        hasPulledRemoteByFirm[fid] = true;
+        cloudMemoNosByFirm[fid] = rows.map(function (r) { return String((r && r[0]) || '').trim(); }).filter(Boolean);
         var setRows = (res.valueRanges[1] && res.valueRanges[1].values) || [];
         var remoteProfile = null;
         var remoteBundle = null;
@@ -993,12 +997,18 @@
     return rows;
   }
 
-  function pushData(expectedFirmId, spreadsheetIdOverride) {
+  function pushData(expectedFirmId, spreadsheetIdOverride, pushOpts) {
     if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
     if (fid !== CMS.state.activeFirmId) return Promise.resolve(false);
     var sid = spreadsheetIdOverride || CMS.state.driveMeta.spreadsheetId;
     if (!sid || !accessToken) return Promise.resolve(false);
+    if (!hasPulledRemoteByFirm[fid]) {
+      return pullData(fid, sid).then(function (pulled) {
+        if (pulled !== true) return false;
+        return pushData(fid, sid, pushOpts);
+      });
+    }
     var activeFirmMeta = (CMS.firms && CMS.firms.getById) ? CMS.firms.getById(fid) : null;
     var localShopName = String((CMS.state.profile && CMS.state.profile.shopName) || '').trim();
     var isBlankPlaceholder = Boolean(
@@ -1010,6 +1020,27 @@
       return Promise.resolve(true);
     }
     var rows = buildValidatedRows(fid);
+    var localActiveRows = Math.max(0, rows.length - 1);
+    var remoteDataRows = Math.max(0, (cloudRowCountByFirm[fid] || 1) - 1);
+    var tombstones = CMS.state.deletedTombstones || {};
+    var remoteNos = Array.isArray(cloudMemoNosByFirm[fid]) ? cloudMemoNosByFirm[fid] : [];
+    var unexplainedMissing = remoteNos.length > 0
+      ? remoteNos.filter(function (no) { return !CMS.state.memos[no] && !tombstones[no]; }).length
+      : Math.max(0, (remoteDataRows - localActiveRows) - Object.keys(tombstones).length);
+
+    if (localActiveRows === 0 && remoteDataRows > 0 && unexplainedMissing > 0) {
+      var allowWipe = Boolean(pushOpts && pushOpts.confirmFullWipe === true) ||
+        (typeof confirm === 'function' && confirm('Safety Guard: Local storage has 0 bills while Google Drive has ' + remoteDataRows + ' existing bill(s).\n\nOverwrite Drive and wipe all remote bills? Cancel to abort safely.'));
+      if (!allowWipe) {
+        return Promise.reject(new Error('Sync push blocked: local records are empty while Drive has ' + remoteDataRows + ' existing bill(s).'));
+      }
+    } else if (remoteDataRows > localActiveRows && unexplainedMissing > 0) {
+      var allowShrink = Boolean(pushOpts && pushOpts.confirmOverwrite === true) ||
+        (typeof confirm === 'function' && confirm('Safety Guard: Google Drive has ' + remoteDataRows + ' bill(s), but local only has ' + localActiveRows + ' (' + unexplainedMissing + ' missing without deletion tombstones).\n\nOverwrite Drive with local data? Cancel to abort safely.'));
+      if (!allowShrink) {
+        return Promise.reject(new Error('Sync push blocked: remote row count (' + remoteDataRows + ') exceeds local (' + localActiveRows + ') without matching deletion tombstones.'));
+      }
+    }
     var activeEmail = String((CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
     var profilePayload = Object.assign({}, CMS.state.profile, {
       firmId: fid,
@@ -1112,6 +1143,7 @@
         throw new Error('Settings sheet write did not complete. Pending sync preserved.');
       }
       cloudRowCountByFirm[fid] = rows.length;
+      cloudMemoNosByFirm[fid] = rows.slice(1).map(function (r) { return String(r[0] || '').trim(); }).filter(Boolean);
       if (fid === CMS.state.activeFirmId) {
         CMS.state.driveMeta.lastSyncedAt = new Date().toISOString();
         CMS.state.driveMeta.lastCloudRowCount = Math.max(0, rows.length - 1);
