@@ -448,16 +448,6 @@
         topBtn.hidden = window.scrollY < 320;
       }, { passive: true });
     }
-
-    document.addEventListener('keydown', function (e) {
-      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's') {
-        var viewEd = $('viewEditor');
-        if (viewEd && !viewEd.hidden && $('saveBillBtn')) {
-          e.preventDefault();
-          $('saveBillBtn').click();
-        }
-      }
-    });
   }
 
   /* ---------------- INIT & HOOKS ---------------- */

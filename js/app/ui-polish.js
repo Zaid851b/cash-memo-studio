@@ -69,11 +69,6 @@
     window.addEventListener('resize', function () {
       document.querySelectorAll('.segmented').forEach(syncSegIndicator);
     }, { passive: true });
-    document.addEventListener('click', function () {
-      requestAnimationFrame(function () {
-        document.querySelectorAll('.segmented').forEach(syncSegIndicator);
-      });
-    }, { passive: true });
   }
 
   /* ---------------- 2. THEME (SYSTEM / LIGHT / DARK) & ACCENT ---------------- */

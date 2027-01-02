@@ -1298,7 +1298,19 @@
     renderItemEditors();
   }
 
+  var previewTimer = null;
+  function schedulePreview(triggerSave) {
+    var calc = computeTotals();
+    if (!qrOverrideEdited && $('qrAmountOverride')) $('qrAmountOverride').value = calc.balanceDue.toFixed(2);
+    renderTotalsBox(calc);
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () {
+      renderPreview(triggerSave);
+    }, 150);
+  }
+
   function renderPreview(triggerSave) {
+    clearTimeout(previewTimer);
     var calc = computeTotals();
     if (!qrOverrideEdited && $('qrAmountOverride')) $('qrAmountOverride').value = calc.balanceDue.toFixed(2);
     renderTotalsBox(calc);
@@ -1423,7 +1435,7 @@
     var wasHiddenMobile = previewCol && getComputedStyle(previewCol).display === 'none';
     var prevColStyle = previewCol ? previewCol.getAttribute('style') : null;
     if (wasHiddenMobile) {
-      previewCol.style.cssText = 'display:block !important;position:fixed;left:-9999px;top:0;width:794px;z-index:-1;';
+      previewCol.style.cssText = 'display:block !important;position:absolute;left:-9999px;top:0;width:794px;z-index:-1;';
     }
     var sheets = Array.prototype.slice.call(document.querySelectorAll('.invoice-sheet'));
     var cleanNo = ($('memoNo').value || 'memo').replace(/[^a-z0-9-_]/gi, '_');
@@ -1431,12 +1443,15 @@
     sheets.forEach(function (sheet, i) {
       chain = chain.then(function () {
         var prev = sheet.style.transform;
+        var prevShadow = sheet.style.boxShadow;
         sheet.style.transform = 'none';
+        sheet.style.boxShadow = 'none';
         var sheetBg = (window.getComputedStyle && getComputedStyle(sheet).backgroundColor) || '#ffffff';
         if (sheetBg === 'rgba(0, 0, 0, 0)' || sheetBg === 'transparent') sheetBg = '#ffffff';
         return window.html2canvas(sheet, { scale: 3, backgroundColor: sheetBg, useCORS: true, allowTaint: false, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 })
           .then(function (canvas) {
             sheet.style.transform = prev;
+            sheet.style.boxShadow = prevShadow;
             var name = sheets.length > 1 ? cleanNo + '_Page_' + (i + 1) + '.png' : cleanNo + '.png';
             return new Promise(function (res, rej) {
               canvas.toBlob(function (blob) {
@@ -1513,7 +1528,7 @@
             if (cnt > 0) badge.textContent = cnt + ' saved rate' + (cnt === 1 ? '' : 's');
           }
         }
-        renderPreview(true);
+        schedulePreview(true);
       });
     });
     $('paymentStatus').addEventListener('change', function () {
@@ -1534,7 +1549,7 @@
     if ($('qrAmountOverride')) {
       $('qrAmountOverride').addEventListener('input', function () {
         qrOverrideEdited = this.value.trim() !== '';
-        renderPreview(true);
+        schedulePreview(true);
       });
     }
 
@@ -1585,8 +1600,8 @@
         CMS.showToast(cnt > 0 ? ('Applied ' + cnt + ' saved rate' + (cnt === 1 ? '' : 's') + ' for ' + p.name) : 'All items already match saved rates');
       });
     }
-    $('quoteValidity').addEventListener('input', function () { CMS.state.quoteMeta.validityDays = this.value; CMS.saveGstCfg(); renderPreview(true); });
-    $('quoteNote').addEventListener('input', function () { CMS.state.quoteMeta.quoteNote = this.value; CMS.saveGstCfg(); renderPreview(true); });
+    $('quoteValidity').addEventListener('input', function () { CMS.state.quoteMeta.validityDays = this.value; CMS.saveGstCfg(); schedulePreview(true); });
+    $('quoteNote').addEventListener('input', function () { CMS.state.quoteMeta.quoteNote = this.value; CMS.saveGstCfg(); schedulePreview(true); });
 
     // Items actions
     $('addItemBtn').addEventListener('click', function () {

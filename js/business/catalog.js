@@ -220,32 +220,6 @@
         '<button type="button" class="btn btn-sm btn-danger cat-del" data-k="' + CMS.esc(k) + '">×</button></div></td></tr>';
     }).join('') : '<tr><td colspan="5"><div class="empty-state"><h4>Catalog is empty</h4><p>Add frequent products above or load Demo Data from the Dashboard.</p></div></td></tr>';
 
-    $('catalogTableBody').querySelectorAll('.cat-add-bill').forEach(function (b) {
-      b.addEventListener('click', function () { addItemToEditor(CMS.state.catalog[b.dataset.k]); CMS.switchView('editor'); });
-    });
-    $('catalogTableBody').querySelectorAll('.cat-edit').forEach(function (b) {
-      b.addEventListener('click', function () { openEditCatalogModal(b.dataset.k); });
-    });
-    $('catalogTableBody').querySelectorAll('.cat-del').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var it = CMS.state.catalog[b.dataset.k];
-        if (it && it.itemId && CMS.state.partyPricing) {
-          Object.keys(CMS.state.partyPricing).forEach(function (pk) {
-            if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].itemId === it.itemId) {
-              delete CMS.state.partyPricing[pk];
-            }
-          });
-          if (CMS.savePartyPricing) CMS.savePartyPricing();
-        }
-        if (!CMS.state.catalogTombstones) CMS.state.catalogTombstones = {};
-        CMS.state.catalogTombstones[b.dataset.k] = new Date().toISOString();
-        delete CMS.state.catalog[b.dataset.k];
-        CMS.saveCatalog();
-        render();
-        CMS.showToast('Item deleted');
-      });
-    });
-
     var pq = ($('partySearchInput').value || '').trim().toLowerCase();
     var pList = Object.values(CMS.state.parties).filter(function (p) {
       return p && p.name && (!pq || [p.name, p.location, p.mobile, p.gstin].join(' ').toLowerCase().indexOf(pq) !== -1);
@@ -260,38 +234,6 @@
         '<button type="button" class="btn btn-sm p-edit" data-k="' + CMS.esc(k) + '">Edit</button>' +
         '<button type="button" class="btn btn-sm btn-danger p-del" data-k="' + CMS.esc(k) + '">×</button></div></td></tr>';
     }).join('') : '<tr><td colspan="5"><div class="empty-state"><h4>No saved parties</h4><p>Parties auto-save as you create bills, or add them above.</p></div></td></tr>';
-
-    $('partiesTableBody').querySelectorAll('.p-use').forEach(function (b) {
-      b.addEventListener('click', function () { applyPartyToEditor(CMS.state.parties[b.dataset.k]); CMS.switchView('editor'); });
-    });
-    $('partiesTableBody').querySelectorAll('.p-hist').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = CMS.state.parties[b.dataset.k];
-        if (p && CMS.khata) CMS.khata.openPartyStatement(p.name);
-      });
-    });
-    $('partiesTableBody').querySelectorAll('.p-edit').forEach(function (b) {
-      b.addEventListener('click', function () { openEditPartyModal(b.dataset.k); });
-    });
-    $('partiesTableBody').querySelectorAll('.p-del').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = CMS.state.parties[b.dataset.k];
-        if (p && p.partyId && CMS.state.partyPricing) {
-          Object.keys(CMS.state.partyPricing).forEach(function (pk) {
-            if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].partyId === p.partyId) {
-              delete CMS.state.partyPricing[pk];
-            }
-          });
-          if (CMS.savePartyPricing) CMS.savePartyPricing();
-        }
-        if (!CMS.state.partyTombstones) CMS.state.partyTombstones = {};
-        CMS.state.partyTombstones[b.dataset.k] = new Date().toISOString();
-        delete CMS.state.parties[b.dataset.k];
-        CMS.saveParties();
-        render();
-        CMS.showToast('Party deleted');
-      });
-    });
     if (CMS.partyPricing && CMS.partyPricing.render) {
       CMS.partyPricing.render('partyPricingPanel');
     }
@@ -340,8 +282,73 @@
       $('partyAddName').value = ''; $('partyAddMobile').value = ''; $('partyAddLocation').value = ''; $('partyAddGstin').value = '';
       render(); CMS.showToast('Party saved');
     });
-    $('catSearchInput').addEventListener('input', render);
-    $('partySearchInput').addEventListener('input', render);
+    var catSearchTimer = null;
+    $('catSearchInput').addEventListener('input', function () {
+      clearTimeout(catSearchTimer);
+      catSearchTimer = setTimeout(render, 150);
+    });
+    var partySearchTimer = null;
+    $('partySearchInput').addEventListener('input', function () {
+      clearTimeout(partySearchTimer);
+      partySearchTimer = setTimeout(render, 150);
+    });
+    if ($('catalogTableBody')) {
+      $('catalogTableBody').addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-k]') : null;
+        if (!b) return;
+        var k = b.dataset.k;
+        if (b.classList.contains('cat-add-bill')) { addItemToEditor(CMS.state.catalog[k]); CMS.switchView('editor'); return; }
+        if (b.classList.contains('cat-edit')) { openEditCatalogModal(k); return; }
+        if (b.classList.contains('cat-del')) {
+          var it = CMS.state.catalog[k];
+          if (it && it.itemId && CMS.state.partyPricing) {
+            Object.keys(CMS.state.partyPricing).forEach(function (pk) {
+              if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].itemId === it.itemId) {
+                delete CMS.state.partyPricing[pk];
+              }
+            });
+            if (CMS.savePartyPricing) CMS.savePartyPricing();
+          }
+          if (!CMS.state.catalogTombstones) CMS.state.catalogTombstones = {};
+          CMS.state.catalogTombstones[k] = new Date().toISOString();
+          delete CMS.state.catalog[k];
+          CMS.saveCatalog();
+          render();
+          CMS.showToast('Item deleted');
+        }
+      });
+    }
+    if ($('partiesTableBody')) {
+      $('partiesTableBody').addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-k]') : null;
+        if (!b) return;
+        var k = b.dataset.k;
+        if (b.classList.contains('p-use')) { applyPartyToEditor(CMS.state.parties[k]); CMS.switchView('editor'); return; }
+        if (b.classList.contains('p-hist')) {
+          var p = CMS.state.parties[k];
+          if (p && CMS.khata) CMS.khata.openPartyStatement(p.name);
+          return;
+        }
+        if (b.classList.contains('p-edit')) { openEditPartyModal(k); return; }
+        if (b.classList.contains('p-del')) {
+          var pd = CMS.state.parties[k];
+          if (pd && pd.partyId && CMS.state.partyPricing) {
+            Object.keys(CMS.state.partyPricing).forEach(function (pk) {
+              if (CMS.state.partyPricing[pk] && CMS.state.partyPricing[pk].partyId === pd.partyId) {
+                delete CMS.state.partyPricing[pk];
+              }
+            });
+            if (CMS.savePartyPricing) CMS.savePartyPricing();
+          }
+          if (!CMS.state.partyTombstones) CMS.state.partyTombstones = {};
+          CMS.state.partyTombstones[k] = new Date().toISOString();
+          delete CMS.state.parties[k];
+          CMS.saveParties();
+          render();
+          CMS.showToast('Party deleted');
+        }
+      });
+    }
     $('openCatalogPickerBtn').addEventListener('click', openCatalogPicker);
     $('pickPartyBtn').addEventListener('click', openPartyPicker);
     enrichFromMemos();

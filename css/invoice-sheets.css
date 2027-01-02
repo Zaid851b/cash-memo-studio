@@ -87,7 +87,7 @@
   display: inline-block;
   padding: 5px 26px;
   background: var(--memo-primary);
-  color: #ffffff;
+  color: var(--memo-th-ink, #ffffff);
   border-radius: calc(var(--memo-radius) * 0.5);
   border-bottom: 2.5px solid var(--memo-accent);
   font-size: calc(16.5px * var(--memo-font-scale, 1));
@@ -200,7 +200,7 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
 .items tfoot tr.sum-disc td.sum-label, .items tfoot tr.sum-disc td.sum-val { background: rgba(22, 163, 74, 0.09); color: #166534; font-size: calc(14.5px * var(--memo-font-scale, 1)); font-weight: 700; text-align: right; height: 32px; padding: 3px 11px; white-space: nowrap; }
 .items tfoot tr.sum-adv td.sum-label, .items tfoot tr.sum-adv td.sum-val { background: rgba(217, 119, 6, 0.09); color: #92400e; font-size: calc(14.5px * var(--memo-font-scale, 1)); font-weight: 700; text-align: right; height: 32px; padding: 3px 11px; white-space: nowrap; }
 .items tfoot tr.sum-grand td.sum-label, .items tfoot tr.sum-grand td.sum-val {
-  background: var(--memo-primary); color: #fff; font-size: calc(16px * var(--memo-font-scale, 1)); font-weight: 800; text-align: right; height: 44px; padding: 5px 11px; white-space: nowrap; border-top: 2.5px solid var(--memo-accent);
+  background: var(--memo-primary); color: var(--memo-th-ink, #ffffff); font-size: calc(16px * var(--memo-font-scale, 1)); font-weight: 800; text-align: right; height: 44px; padding: 5px 11px; white-space: nowrap; border-top: 2.5px solid var(--memo-accent);
 }
 .items tfoot tr.sum-grand td.sum-val { color: #f8e29c; font-size: calc(17.5px * var(--memo-font-scale, 1)); }
 .items tfoot tr.sum-grand.jama-row td.sum-label, .items tfoot tr.sum-grand.jama-row td.sum-val { background: #0f3d28; border-top-color: #34d399; color: #86efac; }
@@ -338,7 +338,7 @@ table.items { width: 100%; border-collapse: collapse; table-layout: fixed; borde
   font-family: var(--memo-font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
   font-size: 16px;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--memo-th-ink, #ffffff);
   background: var(--memo-primary, #081b33);
   padding: 5px 12px;
   border-radius: 3px;
@@ -635,7 +635,7 @@ table.gst-items-table tr.gst-total-bar td {
   align-items: center;
   padding: 8px 10px;
   background: var(--memo-primary, #081b33);
-  color: #ffffff;
+  color: var(--memo-th-ink, #ffffff);
   border-top: 2.5px solid var(--memo-accent, #c59b27);
   font-size: 12.2px;
   font-weight: 800;
@@ -836,7 +836,7 @@ table.gst-items-table tr.gst-total-bar td {
 /* GST Final Bill Amount Bar Styles (Primary Dark vs Accent Highlight) */
 .gst-sheet-box.memo-total-navy .gst-bill-final-row {
   background: var(--memo-primary);
-  color: #ffffff;
+  color: var(--memo-th-ink, #ffffff);
   border-top: 2px solid var(--memo-accent);
 }
 .gst-sheet-box.memo-total-navy .gst-bill-final-row span:last-child {

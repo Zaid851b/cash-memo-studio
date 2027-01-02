@@ -578,8 +578,13 @@
     if (el) el.hidden = true;
   }
 
+  var qrDataUrlCache = Object.create(null);
+  var qrDataUrlCacheKeys = [];
+
   function generateQrDataUrl(text) {
-    if (!text || typeof window.qrcode !== 'function') return '';
+    if (!text) return '';
+    if (qrDataUrlCache[text]) return qrDataUrlCache[text];
+    if (typeof window.qrcode !== 'function') return '';
     try {
       var qr = window.qrcode(0, 'L');
       qr.addData(text);
@@ -595,7 +600,16 @@
           if (qr.isDark(r, c)) ctx.fillRect(c * scale, r * scale, scale, scale);
         }
       }
-      return cvs.toDataURL('image/png');
+      var url = cvs.toDataURL('image/png');
+      if (url) {
+        if (qrDataUrlCacheKeys.length >= 32) {
+          var oldest = qrDataUrlCacheKeys.shift();
+          delete qrDataUrlCache[oldest];
+        }
+        qrDataUrlCache[text] = url;
+        qrDataUrlCacheKeys.push(text);
+      }
+      return url;
     } catch (e) { return ''; }
   }
 
@@ -1268,7 +1282,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.12-V38.2.93-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.13-V38.2.94-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
