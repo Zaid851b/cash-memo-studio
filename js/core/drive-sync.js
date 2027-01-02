@@ -126,6 +126,13 @@
     if (dm.spreadsheetName && dm.spreadsheetName.indexOf('Cash_Memo_Studio_Firm_Primary_Business_') !== 0 && (dm.spreadsheetId || dm.spreadsheetName !== 'Cash Memo Studio Database')) {
       return dm.spreadsheetName;
     }
+    var activeFid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+    var activeMeta = (CMS.firms && CMS.firms.getActive) ? CMS.firms.getActive() : null;
+    var isLegacy = activeMeta ? Boolean(activeMeta.isLegacyDefault) : (activeFid === 'firm_default_01');
+    var shopName = (CMS.state && CMS.state.profile && CMS.state.profile.shopName) || (activeMeta && activeMeta.name) || '';
+    if (!isLegacy && CMS.makeSafeSheetName) {
+      return CMS.makeSafeSheetName(shopName, activeFid, false);
+    }
     return CANONICAL_SHEET_NAME;
   }
 
@@ -254,9 +261,13 @@
       }
       var hint = getHintEmail();
       var settled = false;
-      var timeoutId = silentOnly ? setTimeout(function () {
-        if (!settled) { settled = true; reject(new Error('Silent reconnect timed out')); }
-      }, 9000) : null;
+      var timeoutMs = silentOnly ? 9000 : 75000;
+      var timeoutId = setTimeout(function () {
+        if (!settled) {
+          settled = true;
+          reject(new Error(silentOnly ? 'Silent reconnect timed out' : 'Google sign-in timed out. Please try again.'));
+        }
+      }, timeoutMs);
 
       var cfg = {
         client_id: getClientId(),
@@ -329,10 +340,17 @@
 
     return fetch(url, opts).then(function (res) {
       if (res.status === 401) {
+        var preRefreshEmail = String((CMS.state && CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
         clearCachedToken();
         // Transparent silent token renewal & single auto-retry before failing
         if (!retriedAuth) {
           return requestToken('', false, true).then(function () {
+            return accountBindPromise || Promise.resolve();
+          }).then(function () {
+            var postRefreshEmail = String((CMS.state && CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
+            if (preRefreshEmail && postRefreshEmail && preRefreshEmail !== postRefreshEmail) {
+              throw new Error('Google account changed during sync');
+            }
             return apiFetch(url, options, tries, true);
           }).catch(function () {
             var authErr = new Error('Google session expired. Tap Sync to reconnect.');
@@ -378,6 +396,15 @@
 
   function findOrCreateSheet() {
     var dm = CMS.state.driveMeta;
+    var activeFid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+    var ownedByOtherFirms = {};
+    if (CMS.firms && typeof CMS.firms.list === 'function') {
+      CMS.firms.list().forEach(function (f) {
+        if (f && f.firmId && f.firmId !== activeFid && f.spreadsheetId) {
+          ownedByOtherFirms[f.spreadsheetId] = true;
+        }
+      });
+    }
     var sheetTitle = getActiveSheetName();
     var safeQueryTitle = sheetTitle.replace(/'/g, "\\'");
     var q = encodeURIComponent("name = '" + safeQueryTitle + "' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
@@ -395,7 +422,10 @@
       if (ok) return { spreadsheetId: dm.spreadsheetId, spreadsheetName: dm.spreadsheetName || sheetTitle };
       return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name)').then(function (d) {
         if (d && d.files && d.files.length) {
-          return { spreadsheetId: d.files[0].id, spreadsheetName: d.files[0].name || sheetTitle };
+          var exactMatch = d.files.find(function (f) { return f && f.id && !ownedByOtherFirms[f.id]; });
+          if (exactMatch) {
+            return { spreadsheetId: exactMatch.id, spreadsheetName: exactMatch.name || sheetTitle };
+          }
         }
         // Fallback discovery: match any existing Cash_Memo_Studio_Firm_* sheet for this firm suffix (e.g. _ult_01)
         // or canonical Cash Memo Studio Database / Cash_Memo_Studio_Database sheet.
@@ -405,32 +435,36 @@
           (activeMeta && activeMeta.isAccountPlaceholder) ||
           ((!curShop || curShop === 'YOUR SHOP NAME' || curShop === 'My Business') && Object.keys((CMS.state && CMS.state.memos) || {}).length === 0)
         );
-        var fidSuffix = String((CMS.state && CMS.state.activeFirmId) || '').slice(-6);
+        var fidSuffix = String(activeFid).slice(-6);
         var broadQ = encodeURIComponent("(name contains 'Cash_Memo_Studio_' or name contains 'Cash Memo Studio') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
         return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + broadQ + '&orderBy=modifiedTime%20desc&fields=files(id,name)').then(function (bd) {
-          var files = (bd && bd.files) || [];
+          var files = ((bd && bd.files) || []).filter(function (f) { return f && f.id && !ownedByOtherFirms[f.id]; });
           var suffixMatch = fidSuffix
-            ? files.find(function (f) { return f && f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
+            ? files.find(function (f) { return f.name && f.name.indexOf('Cash_Memo_Studio_Firm_') === 0 && f.name.slice(-fidSuffix.length) === fidSuffix; })
             : null;
-          var dbMatch = files.find(function (f) {
-            return f && (f.name === CANONICAL_SHEET_NAME || f.name === 'Cash Memo Studio Database');
-          }) || null;
-          var legacyMatch = (!suffixMatch && !dbMatch && ((CMS.state && CMS.state.activeFirmId === 'firm_default_01') || isPlaceholderWorkspace))
-            ? files.find(function (f) { return f && (f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0); })
+          var isPrimaryFirm = activeMeta ? Boolean(activeMeta.isLegacyDefault) : (activeFid === 'firm_default_01');
+          var dbMatch = (isPrimaryFirm || Object.keys(ownedByOtherFirms).length === 0)
+            ? (files.find(function (f) {
+                return f.name === CANONICAL_SHEET_NAME || f.name === 'Cash Memo Studio Database';
+              }) || null)
+            : null;
+          var legacyMatch = (!suffixMatch && !dbMatch && (activeFid === 'firm_default_01' || isPlaceholderWorkspace))
+            ? files.find(function (f) { return f.name === 'Cash_Memo_Studio_Data' || f.name.indexOf('Cash_Memo_Studio_Firm_') === 0; })
             : null;
           var found = suffixMatch || dbMatch || legacyMatch;
           if (found && found.id) {
             return { spreadsheetId: found.id, spreadsheetName: found.name || sheetTitle };
           }
+          var createTitle = (isPrimaryFirm || Object.keys(ownedByOtherFirms).length === 0) ? CANONICAL_SHEET_NAME : sheetTitle;
           return apiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
             method: 'POST',
             body: JSON.stringify({
-              properties: { title: CANONICAL_SHEET_NAME },
+              properties: { title: createTitle },
               sheets: [{ properties: { title: 'CashMemos' } }, { properties: { title: 'Settings' } }]
             })
           }).then(function (c) {
             if (!c || !c.spreadsheetId) throw new Error('Failed to create Drive spreadsheet.');
-            return { spreadsheetId: c.spreadsheetId, spreadsheetName: CANONICAL_SHEET_NAME };
+            return { spreadsheetId: c.spreadsheetId, spreadsheetName: createTitle };
           });
         });
       });
@@ -1080,7 +1114,12 @@
     }
     var syncFirmId = CMS.state.activeFirmId;
     if (syncInFlight) {
-      if (!forceAccountPicker) queuedAutoSync = true;
+      if (forceAccountPicker) {
+        return syncInFlight.catch(function () {}).then(function () {
+          return runSerializedSync(true);
+        });
+      }
+      queuedAutoSync = true;
       return syncInFlight;
     }
     wasLinkedBeforeSync = Boolean(CMS.state.driveMeta && CMS.state.driveMeta.spreadsheetId);
