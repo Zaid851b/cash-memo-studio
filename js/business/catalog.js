@@ -101,7 +101,12 @@
       var newName = $('edCatName').value.trim();
       if (!newName) { CMS.showToast('Item name required', 'error'); return; }
       var newKey = newName.toUpperCase();
-      if (newKey !== key) delete CMS.state.catalog[key];
+      if (!CMS.state.catalogTombstones) CMS.state.catalogTombstones = {};
+      if (newKey !== key) {
+        CMS.state.catalogTombstones[key] = new Date().toISOString();
+        delete CMS.state.catalog[key];
+      }
+      delete CMS.state.catalogTombstones[newKey];
       CMS.state.catalog[newKey] = Object.assign({}, it, {
         itemId: it.itemId || ('itm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: newName,
@@ -135,7 +140,12 @@
         CMS.showToast('GSTIN format looks invalid (15 characters expected)', 'error');
       }
       var newKey = newName.toUpperCase();
-      if (newKey !== key) delete CMS.state.parties[key];
+      if (!CMS.state.partyTombstones) CMS.state.partyTombstones = {};
+      if (newKey !== key) {
+        CMS.state.partyTombstones[key] = new Date().toISOString();
+        delete CMS.state.parties[key];
+      }
+      delete CMS.state.partyTombstones[newKey];
       CMS.state.parties[newKey] = Object.assign({}, p, {
         partyId: p.partyId || ('pty_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)),
         name: newName,
