@@ -512,9 +512,35 @@
     });
     $('syncDriveNowBtn').addEventListener('click', function () {
       CMS.editor.flushSave();
+      var counts = (CMS.drive.getRowCounts) ? CMS.drive.getRowCounts() : { localActiveRows: Object.keys(CMS.state.memos || {}).length };
+      if (counts.localActiveRows === 0 && typeof CMS.drive.pullFromDrive === 'function') {
+        CMS.drive.pullFromDrive(false).then(function (r) {
+          var pulledCount = (r && typeof r.rowCount === 'number') ? r.rowCount : Object.keys(CMS.state.memos || {}).length;
+          if (pulledCount > 0) {
+            CMS.showToast('Restored ' + pulledCount + ' bill(s) from Drive (' + (CMS.state.profile.shopName || 'Active Firm') + ')');
+            return;
+          }
+          return CMS.drive.connectAndSync(false).then(function () {
+            CMS.showToast('Synced ' + CMS.state.profile.shopName + ' to Drive');
+          });
+        }).catch(function (e) { CMS.showToast((e && e.message) || 'Sync failed', 'error'); });
+        return;
+      }
       CMS.drive.connectAndSync(false).then(function () { CMS.showToast('Synced ' + CMS.state.profile.shopName + ' to Drive'); })
         .catch(function (e) { CMS.showToast(e.message || 'Sync failed', 'error'); });
     });
+    if ($('pullDriveNowBtn')) {
+      $('pullDriveNowBtn').addEventListener('click', function () {
+        CMS.editor.flushSave();
+        if (typeof CMS.drive.pullFromDrive !== 'function') return;
+        CMS.drive.pullFromDrive(false).then(function (r) {
+          var n = (r && typeof r.rowCount === 'number') ? r.rowCount : Object.keys(CMS.state.memos || {}).length;
+          CMS.showToast('Pulled ' + n + ' bill(s) from Drive (' + (CMS.state.profile.shopName || 'Active Firm') + ')');
+        }).catch(function (e) {
+          CMS.showToast((e && e.message) || 'Pull from Drive failed', 'error');
+        });
+      });
+    }
 
     // Firm-Wise JSON Backup & Validated Restore
     $('exportBackupBtn').addEventListener('click', function () {

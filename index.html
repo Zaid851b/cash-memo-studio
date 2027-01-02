@@ -847,7 +847,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
                 <button type="button" class="btn btn-sm" id="settingsSwitchDriveBtn">Switch Account</button>
               </div>
             </div>
-            <button type="button" class="btn btn-full btn-primary" id="syncDriveNowBtn">Sync All Records Now</button>
+            <div class="cloud-backup-grid" style="margin-bottom:10px">
+              <button type="button" class="btn btn-full btn-primary" id="syncDriveNowBtn">Sync All Records Now</button>
+              <button type="button" class="btn btn-full" id="pullDriveNowBtn">Pull from Drive (Restore Sheet)</button>
+            </div>
             <div id="syncHealthPanel" class="sync-health-panel"></div>
           </div>
 
@@ -1271,12 +1274,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./lib/html2canvas.min.js?v=38.2"></script>
 
 <!-- Organized Modular Application Scripts -->
-<script src="./js/core/store.js?v=38.2.96"></script>
+<script src="./js/core/store.js?v=38.2.97"></script>
 <script src="./js/core/config.js?v=38.2.88"></script>
 <script src="./js/core/play-billing.js?v=38.2.95"></script>
 <script src="./js/core/license.js?v=38.2.95"></script>
-<script src="./js/core/drive-sync.js?v=38.2.96"></script>
-<script src="./js/core/drive-snapshot.js?v=38.2.51"></script>
+<script src="./js/core/drive-sync.js?v=38.2.97"></script>
+<script src="./js/core/drive-snapshot.js?v=38.2.97"></script>
 <script src="./js/core/drive-auto-reconnect.js?v=38.2.92"></script>
 <script src="./js/core/pin-lock.js?v=38.2.92"></script>
 <script src="./js/billing/designer.js?v=38.2.82"></script>
@@ -1285,7 +1288,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="./js/business/khata.js?v=38.2.95"></script>
 <script src="./js/business/catalog.js?v=38.2.94"></script>
 <script src="./js/business/party-pricing.js?v=38.2"></script>
-<script src="./js/app/settings.js?v=38.2.88"></script>
+<script src="./js/app/settings.js?v=38.2.97"></script>
 <script src="./js/app/app.js?v=38.2.82"></script>
 <script src="./js/app/tab-swipe.js?v=38.2.31"></script>
 <script src="./js/app/ui-polish.js?v=38.2.94"></script>

@@ -1158,7 +1158,9 @@
   }
 
   var wasLinkedBeforeSync = false;
-  function runSerializedSync(forceAccountPicker) {
+  function runSerializedSync(forceAccountPicker, syncOpts) {
+    var opts = syncOpts || {};
+    var pullOnly = Boolean(opts.pullOnly);
     if (isRestoreInProgress()) {
       return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     }
@@ -1166,7 +1168,7 @@
     if (syncInFlight) {
       if (forceAccountPicker) {
         return syncInFlight.catch(function () {}).then(function () {
-          return runSerializedSync(true);
+          return runSerializedSync(true, opts);
         });
       }
       queuedAutoSync = true;
@@ -1202,6 +1204,7 @@
           if (CMS.saveDriveMeta) CMS.saveDriveMeta();
           else CMS.saveProfile({ touchUpdatedAt: false });
         }
+        if (pullOnly) return true;
         return pushData(syncFirmId, pendingSheet.spreadsheetId);
       })
       .then(function (pushed) {
@@ -1218,6 +1221,10 @@
           if (CMS.khata) CMS.khata.render();
           if (CMS.refreshDashboard) CMS.refreshDashboard();
           if (CMS.license && CMS.license.refreshUI) CMS.license.refreshUI();
+          if (CMS.driveSnapshot && CMS.driveSnapshot.refreshSnapshotStatusUI) CMS.driveSnapshot.refreshSnapshotStatusUI();
+        }
+        if (pullOnly) {
+          return { pulled: true, rowCount: Math.max(0, (cloudRowCountByFirm[syncFirmId] || 1) - 1) };
         }
         return true;
       })
@@ -1244,6 +1251,25 @@
 
   function connectAndSync(forceAccountPicker) {
     return runSerializedSync(Boolean(forceAccountPicker));
+  }
+
+  function pullFromDrive(forceAccountPicker) {
+    return runSerializedSync(Boolean(forceAccountPicker), { pullOnly: true });
+  }
+
+  function getRowCounts(firmId) {
+    var fid = firmId || (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+    var memos = (fid === CMS.state.activeFirmId) ? (CMS.state.memos || {}) : {};
+    var tombs = (fid === CMS.state.activeFirmId) ? (CMS.state.deletedTombstones || {}) : {};
+    var localActiveRows = Object.keys(memos).filter(function (k) {
+      return !tombs[k] && memos[k] && memos[k].memoNo;
+    }).length;
+    var remoteTotal = cloudRowCountByFirm[fid];
+    if (typeof remoteTotal !== 'number' && fid === CMS.state.activeFirmId && CMS.state.driveMeta && typeof CMS.state.driveMeta.lastCloudRowCount === 'number') {
+      remoteTotal = CMS.state.driveMeta.lastCloudRowCount + 1;
+    }
+    var remoteDataRows = Math.max(0, (remoteTotal || 1) - 1);
+    return { localActiveRows: localActiveRows, remoteDataRows: remoteDataRows };
   }
 
   function pushIfConnected() {
@@ -1381,6 +1407,8 @@
   CMS.drive = {
     updateSyncBadge: updateSyncBadge,
     connectAndSync: connectAndSync,
+    pullFromDrive: pullFromDrive,
+    getRowCounts: getRowCounts,
     pushIfConnected: pushIfConnected,
     silentReconnect: silentReconnect,
     getTokenInfo: getTokenInfo,

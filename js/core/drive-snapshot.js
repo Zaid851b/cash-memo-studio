@@ -571,6 +571,13 @@
     if (stdRadio) stdRadio.checked = (mode === 'standard');
     if (encRadio) encRadio.checked = (mode === 'encrypted');
     if (passRow) passRow.hidden = (mode !== 'encrypted');
+    var upBtn = $('uploadFullSnapshotBtn');
+    if (upBtn) {
+      var counts = (CMS.drive && typeof CMS.drive.getRowCounts === 'function') ? CMS.drive.getRowCounts(fid) : null;
+      var blockEmptyUpload = Boolean(counts && counts.localActiveRows === 0 && counts.remoteDataRows > 0);
+      upBtn.disabled = blockEmptyUpload;
+      upBtn.hidden = blockEmptyUpload;
+    }
   }
 
   function renderSnapshotCard() {
