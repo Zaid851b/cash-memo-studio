@@ -545,3 +545,67 @@ test('21. account/device-id locks 1 immutable CMS-XXXXXX per normalized Gmail wi
   assert.equal(c2.status, 200);
   assert.equal(c1.json.deviceId, c2.json.deviceId);
 });
+
+test('22. play/restore respects allowRebind=false, explicitRestore=false, and structured error reason', async () => {
+  const db = createPlayD1FromSqlite();
+  const nowIso = new Date().toISOString();
+  const futureMs = Date.now() + 30 * 86400_000;
+  const tok = 'tok_rebind_guard_12345';
+  const tokHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok))), b => b.toString(16).padStart(2, '0')).join('');
+  await db.prepare(
+    'INSERT INTO play_entitlements (id, purchase_token_hash, product_id, plan_type, purchase_type, package_name, buyer_id, order_id, status, acknowledged, auto_renewing, expiry_time_ms, last_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind('ent-rg-1', tokHash, 'cms_pro_monthly', 'monthly', 'subscription', 'io.github.zaid851b.cashmemostudio', 'CMS-OWN001', 'GPA.RG1', 'active', 1, 1, futureMs, nowIso, nowIso, nowIso).run();
+
+  const env = makeEnv({
+    DB: db,
+    PLAY_PACKAGE_NAME: 'io.github.zaid851b.cashmemostudio',
+    PLAY_PRODUCT_IDS_JSON: JSON.stringify({ monthly: 'cms_pro_monthly', yearly: 'cms_pro_yearly', lifetime: 'cms_pro_lifetime_v2' }),
+    __PLAY_API_FETCH: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+        acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+        latestOrderId: 'GPA.RG1',
+        lineItems: [{ productId: 'cms_pro_monthly', expiryTime: new Date(futureMs).toISOString(), autoRenewingPlan: { autoRenewEnabled: true } }]
+      })
+    })
+  });
+
+  // allowRebind: false blocks hijacking token owned by CMS-OWN001
+  const blocked = await req(env, '/api/v1/play/restore', {
+    method: 'POST',
+    body: {
+      buyerId: 'CMS-NEW002',
+      allowRebind: false,
+      purchases: [{ productId: 'cms_pro_monthly', purchaseToken: tok }]
+    }
+  });
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.json.entitled, false);
+  assert.equal(blocked.json.results[0].reason, 'token_already_bound');
+
+  // explicitRestore: false does not revoke CMS-OWN001 active row even if authoritative=true with empty list
+  const nonExp = await req(env, '/api/v1/play/restore', {
+    method: 'POST',
+    body: { buyerId: 'CMS-OWN001', authoritative: true, explicitRestore: false, purchases: [] }
+  });
+  assert.equal(nonExp.status, 200);
+  const st = await req(env, '/api/v1/play/status', { method: 'POST', body: { buyerId: 'CMS-OWN001' } });
+  assert.equal(st.json.entitled, true);
+
+  // Thrown Play API error includes ok: false and structured reason
+  const errEnv = makeEnv({
+    DB: db,
+    PLAY_PACKAGE_NAME: 'io.github.zaid851b.cashmemostudio',
+    PLAY_PRODUCT_IDS_JSON: JSON.stringify({ monthly: 'cms_pro_monthly', yearly: 'cms_pro_yearly', lifetime: 'cms_pro_lifetime_v2' }),
+    __PLAY_API_FETCH: async () => ({ ok: false, status: 500, json: async () => ({ error: { message: 'upstream' } }) })
+  });
+  const apiErr = await req(errEnv, '/api/v1/play/verify', {
+    method: 'POST',
+    body: { buyerId: 'CMS-OWN001', productId: 'cms_pro_monthly', purchaseToken: 'tok_err_1234567890' }
+  });
+  assert.equal(apiErr.status, 502);
+  assert.equal(apiErr.json.ok, false);
+  assert.equal(apiErr.json.reason, 'play_api_error');
+});

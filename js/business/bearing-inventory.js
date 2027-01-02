@@ -187,18 +187,24 @@
     var bearings = ledger.getBearings();
     var touched = false;
     var recordedAllocs = [];
+    var bearingKeys = Object.keys(bearings);
+    var exactLookup = Object.create(null);
+    bearingKeys.forEach(function (k) {
+      var b = bearings[k];
+      if (!b) return;
+      exactLookup[k] = k;
+      if (b.partNo) exactLookup[b.partNo] = exactLookup[b.partNo] || k;
+      if (b.brand && b.partNo) exactLookup[b.brand + ' ' + b.partNo] = exactLookup[b.brand + ' ' + b.partNo] || k;
+    });
+    var pendingHistory = [];
 
     (items || []).forEach(function (it) {
       var desc = String((it && it.description) || '').trim().toUpperCase();
       var reqQty = Math.max(0, Number(it && it.qty) || 0);
       if (!desc || reqQty <= 0) return;
-      var exactKey = Object.keys(bearings).find(function (k) {
+      var matchKey = exactLookup[desc] || bearingKeys.find(function (k) {
         var b = bearings[k];
-        return k === desc || b.partNo === desc || (b.brand + ' ' + b.partNo) === desc;
-      });
-      var matchKey = exactKey || Object.keys(bearings).find(function (k) {
-        var b = bearings[k];
-        if (!b.partNo || b.partNo.length < 3) return false;
+        if (!b || !b.partNo || b.partNo.length < 3) return false;
         var escPart = b.partNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         return new RegExp('(^|\\s|[^A-Z0-9])' + escPart + '($|\\s|[^A-Z0-9])', 'i').test(desc);
       });
@@ -218,7 +224,7 @@
       b.qty = computeTotalQty(b);
       bearings[matchKey] = b;
       touched = true;
-      recordStockHistory({
+      pendingHistory.push({
         txId: txKey + '_' + matchKey,
         type: 'SALE_FIFO',
         key: matchKey,
@@ -230,6 +236,16 @@
     });
 
     if (touched) {
+      if (pendingHistory.length) {
+        var hist = ledger.getStockHistory();
+        var nowIso = new Date().toISOString();
+        pendingHistory.forEach(function (entry) {
+          if (txIds[entry.txId]) return;
+          txIds[entry.txId] = Date.now();
+          hist.unshift(Object.assign({ ts: nowIso }, entry));
+        });
+        ledger.saveStockHistory(hist.slice(0, 500));
+      }
       txIds[txKey] = Date.now();
       ledger.saveTxLogIds(txIds);
       ledger.saveBearings(bearings);

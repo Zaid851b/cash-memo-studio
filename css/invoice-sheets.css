@@ -1409,9 +1409,3 @@ table.gst-items-table tr.gst-total-bar td {
 .invoice-sheet.memo-sig-dashed .signature-line { border-bottom-style: dashed !important; }
 .invoice-sheet.memo-sig-none .signature-line { border-bottom-color: transparent !important; }
 
-.invoice-sheet.memo-hdiv-accent .gst-corp-header { border-bottom: 2.5px solid var(--memo-accent, #c59b27) !important; }
-.invoice-sheet.hide-memo-stamp .stamp-badge,
-.invoice-sheet.hide-memo-stamp .paid-badge {
-  display: none !important;
-}
-

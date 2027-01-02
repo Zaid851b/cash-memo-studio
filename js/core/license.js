@@ -196,8 +196,9 @@
       p.buyerDeviceId = lockedId;
       CMS.saveProfile();
       refreshUI();
-      if (opts.checkEntitlement !== false && typeof CMS.playBilling.restorePurchases === 'function') {
-        return CMS.playBilling.restorePurchases(lockedId).then(function (rRes) {
+      if (opts.checkEntitlement !== false && CMS.playBilling && (typeof CMS.playBilling.fetchStatus === 'function' || typeof CMS.playBilling.restorePurchases === 'function')) {
+        var checkFn = typeof CMS.playBilling.fetchStatus === 'function' ? CMS.playBilling.fetchStatus : CMS.playBilling.restorePurchases;
+        return checkFn(lockedId).then(function (rRes) {
           if (seq !== _entitlementSeq) return { ok: true, deviceId: lockedId, stale: true };
           if (rRes && rRes.ok && rRes.data) {
             var ent = rRes.data.activeEntitlement || null;
@@ -238,6 +239,8 @@
     };
   }
 
+  var _lastClockSaveMs = 0;
+
   function evaluate() {
     var p = (CMS.state && CMS.state.profile) || {};
     var ent = p.playEntitlement && typeof p.playEntitlement === 'object' ? p.playEntitlement : null;
@@ -245,6 +248,10 @@
     var nowMs = Date.now();
     if (nowMs > Number(p.maxSeenClockMs || 0)) {
       p.maxSeenClockMs = nowMs;
+      if (CMS.saveProfile && (nowMs - _lastClockSaveMs) > 60000) {
+        _lastClockSaveMs = nowMs;
+        try { CMS.saveProfile({ touchUpdatedAt: false }); } catch (e) {}
+      }
     }
     var effectiveNow = Math.max(nowMs, Number(p.maxSeenClockMs || 0));
 
@@ -512,8 +519,6 @@
         lbl.textContent = formatPlanName(info.planType) + ' Active';
       } else if (info.status === 'revoked') {
         lbl.textContent = 'Purchase Revoked';
-      } else if (info.legacyMigrationPending) {
-        lbl.textContent = 'Migration Needed';
       } else if (info.limitReached) {
         lbl.textContent = 'Free ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' • Upgrade';
       } else {
@@ -542,8 +547,6 @@
         setBadge.textContent = 'Expired';
         setText.textContent = 'Subscription expired. Free quota: ' + info.freeUsed + '/' + FREE_BILL_LIMIT + ' bills used.';
         if (setBtn) { setBtn.hidden = false; setBtn.textContent = 'Renew Pro'; }
-      } else if (info.legacyMigrationPending) {
-        lbl.textContent = 'Migration Needed';
       } else if (info.limitReached) {
         setBadge.className = 'badge badge-unpaid';
         setBadge.textContent = info.freeUsed + '/' + FREE_BILL_LIMIT + ' Limit';
@@ -691,61 +694,8 @@
     });
   }
 
-  function reverifyGrandfatheredCmsl(force) {
-    var p = (CMS.state && CMS.state.profile) || {};
-    if (!hasServerCmslCandidate(p)) return Promise.resolve({ skipped: true });
-    var cfg = (window.CMS_CONFIG && window.CMS_CONFIG.LICENSE_BACKEND_URL) || '';
-    var backend = String(cfg).trim().replace(/\/+$/, '');
-    if (!backend || backend.indexOf('https://') !== 0 || typeof fetch !== 'function') {
-      return Promise.resolve({ skipped: true });
-    }
-    var nowMs = Date.now();
-    if (!force && _lastReverifyAtMs && (nowMs - _lastReverifyAtMs) < 60000) {
-      return Promise.resolve({ skipped: true, throttled: true });
-    }
-    _lastReverifyAtMs = nowMs;
-    return fetch(backend + '/api/v1/licenses/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        licenseCode: normalizeCode(p.activatedCode),
-        buyerId: normalizeBuyerId(p.buyerDeviceId)
-      })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        if (res.ok && data && data.valid === true && data.status === 'active') {
-          p.licenseVerifiedAt = new Date().toISOString();
-          if (typeof data.entitlementProof === 'string' && data.entitlementProof) {
-            p.entitlementProof = data.entitlementProof;
-          }
-          CMS.saveProfile();
-          return verifySignedProof(p.entitlementProof, p.buyerDeviceId).then(function () {
-            refreshUI();
-            return { ok: true, data: data };
-          });
-        }
-        var reason = (data && data.reason) || ('http_' + res.status);
-        if (reason === 'revoked' || reason === 'buyer_mismatch' || reason === 'invalid_signature' || reason === 'key_retired' || reason === 'not_found') {
-          p.licenseActivated = false;
-          p.activatedCode = '';
-          p.entitlementProof = '';
-          p.licenseStatus = reason === 'revoked' ? 'revoked' : 'unverified';
-          clearVerifiedProof();
-          CMS.saveProfile();
-          refreshUI();
-        }
-        return { ok: false, reason: reason };
-      });
-    }).catch(function () {
-      return { ok: false, reason: 'network_unavailable' };
-    });
-  }
-
   function reverifyPlayEntitlement(force) {
     var p = (CMS.state && CMS.state.profile) || {};
-    if (hasServerCmslCandidate(p) && (!p.playEntitlement || !p.playEntitlement.entitled)) {
-      return reverifyGrandfatheredCmsl(force);
-    }
     if (!p.playEntitlement || !CMS.playBilling) return Promise.resolve({ skipped: true });
     var nowMs = Date.now();
     if (!force && _lastReverifyAtMs && (nowMs - _lastReverifyAtMs) < 60000) {
@@ -966,7 +916,6 @@
     recordBillCreated: recordBillCreated,
     applyPlayEntitlement: applyPlayEntitlement,
     reverifyPlayEntitlement: reverifyPlayEntitlement,
-    reverifyGrandfatheredCmsl: reverifyGrandfatheredCmsl,
     verifySignedProof: verifySignedProof,
     getOrCreateBuyerId: getOrCreateBuyerId,
     wipeEntitlementsForAccountSwitch: wipeEntitlementsForAccountSwitch,
