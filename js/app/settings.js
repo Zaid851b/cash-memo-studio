@@ -535,7 +535,11 @@
         if (typeof CMS.drive.pullFromDrive !== 'function') return;
         CMS.drive.pullFromDrive(false).then(function (r) {
           var n = (r && typeof r.rowCount === 'number') ? r.rowCount : Object.keys(CMS.state.memos || {}).length;
-          CMS.showToast('Pulled ' + n + ' bill(s) from Drive (' + (CMS.state.profile.shopName || 'Active Firm') + ')');
+          var d = r && r.diag;
+          var detail = d
+            ? ' • Merged ' + d.mergedCount + ' into ' + d.activeFirmId + ' (local: ' + d.totalLocalMemos + ', remote firms: ' + ((d.remoteMemoFirmIds && d.remoteMemoFirmIds.length) ? d.remoteMemoFirmIds.join(',') : 'none') + ')'
+            : '';
+          CMS.showToast('Pulled ' + n + ' row(s) from Drive' + detail);
         }).catch(function (e) {
           CMS.showToast((e && e.message) || 'Pull from Drive failed', 'error');
         });

@@ -22,6 +22,7 @@
   var cloudRowCountByFirm = {};
   var hasPulledRemoteByFirm = {};
   var cloudMemoNosByFirm = {};
+  var lastPullDiagByFirm = {};
   var lastSyncError = '';
 
   function isRestoreInProgress() {
@@ -182,6 +183,33 @@
     renderSyncHealthPanel();
   }
 
+  function buildSyncDiagnosticsText() {
+    var dm = CMS.state.driveMeta || {};
+    var fid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
+    var localCount = Object.keys(CMS.state.memos || {}).length;
+    var cloudCount = dm.lastCloudRowCount != null ? dm.lastCloudRowCount : '—';
+    var diag = lastPullDiagByFirm[fid] || {};
+    var memoFirmIds = {};
+    Object.keys(CMS.state.memos || {}).forEach(function (k) {
+      var m = CMS.state.memos[k];
+      if (m && m.firmId) memoFirmIds[m.firmId] = true;
+    });
+    var usageUsed = (CMS.license && typeof CMS.license.getUsageSummary === 'function')
+      ? CMS.license.getUsageSummary().used
+      : ((CMS.state.profile && CMS.state.profile.freeUsageCount) || 0);
+    return [
+      'sheetId: ' + (dm.spreadsheetId || 'none'),
+      'targetSheet: ' + getActiveSheetName(),
+      'tabs: CashMemos!A2:I, Settings!A2:C2',
+      'localBills: ' + localCount + ' | cloudRows: ' + cloudCount + ' | usageCounter: ' + usageUsed + '/50',
+      'activeFirmId: ' + fid,
+      'localMemoFirmIds: ' + (Object.keys(memoFirmIds).join(', ') || 'none'),
+      'remoteMemoFirmIds: ' + ((diag.remoteMemoFirmIds && diag.remoteMemoFirmIds.length) ? diag.remoteMemoFirmIds.join(', ') : 'none'),
+      'lastPull: rows=' + (diag.rowsFetched != null ? diag.rowsFetched : '—') + ', merged=' + (diag.mergedCount != null ? diag.mergedCount : '—') + ', freshAdopt=' + Boolean(diag.isLocalFreshForMemos),
+      'lastSyncedAt: ' + (dm.lastSyncedAt || 'Never') + ' | pendingSync: ' + Boolean(CMS.state.pendingSync)
+    ].join('\n');
+  }
+
   function renderSyncHealthPanel() {
     var host = $('syncHealthPanel');
     if (!host) return;
@@ -192,13 +220,36 @@
     var sheetLink = dm.spreadsheetId
       ? '<a class="btn btn-sm" href="https://docs.google.com/spreadsheets/d/' + encodeURIComponent(dm.spreadsheetId) + '/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a>'
       : '';
+    var diagText = buildSyncDiagnosticsText();
     host.innerHTML =
       '<div class="sync-health-grid">' +
         '<div><span class="muted">Last Synced</span><strong>' + CMS.esc(lastSync) + '</strong></div>' +
         '<div><span class="muted">Local / Cloud Bills</span><strong>' + localCount + ' / ' + CMS.esc(String(cloudCount)) + '</strong></div>' +
         '<div><span class="muted">Target Sheet</span><strong class="mono" style="font-size:11.5px">' + CMS.esc(getActiveSheetName()) + '</strong></div>' +
       '</div>' +
-      (sheetLink ? '<div style="margin-top:10px">' + sheetLink + '</div>' : '');
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">' +
+        sheetLink +
+        '<button type="button" class="btn btn-sm" id="copySyncDiagBtn">Copy Diagnostics</button>' +
+      '</div>' +
+      '<details style="margin-top:8px;font-size:11px">' +
+        '<summary class="muted" style="cursor:pointer;font-weight:600">Sync Diagnostics (Read-Only)</summary>' +
+        '<pre class="mono" style="margin:6px 0 0;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface-subtle,rgba(15,23,42,0.04));white-space:pre-wrap;word-break:break-word;font-size:10.5px;line-height:1.45">' + CMS.esc(diagText) + '</pre>' +
+      '</details>';
+    var copyBtn = $('copySyncDiagBtn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        var txt = buildSyncDiagnosticsText();
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(txt).then(function () {
+            CMS.showToast('Sync diagnostics copied');
+          }).catch(function () {
+            CMS.showToast('Copy unavailable; expand Sync Diagnostics below', 'error');
+          });
+        } else {
+          CMS.showToast('Expand Sync Diagnostics below to view');
+        }
+      });
+    }
   }
 
   function getHintEmail() {
@@ -508,11 +559,15 @@
     var safeRemoteBundle = isPlainObject(remoteBundle) ? safeDeep(remoteBundle) : null;
     var safeRemoteProfile = isPlainObject(remoteProfile) ? safeDeep(remoteProfile) : null;
 
-    var lpForMemos = CMS.state.profile || {};
-    var isLocalFreshForMemos = Boolean(
-      Object.keys(CMS.state.memos || {}).length === 0 &&
-      (!lpForMemos.setupDone || !lpForMemos.shopName || lpForMemos.shopName === 'YOUR SHOP NAME' || lpForMemos.shopName === 'My Business' || lpForMemos.shopName === 'Primary Business')
-    );
+    var otherFirmIdsInVault = {};
+    if (CMS.firms && typeof CMS.firms.list === 'function') {
+      CMS.firms.list().forEach(function (f) {
+        if (f && f.firmId && f.firmId !== activeFid) otherFirmIdsInVault[f.firmId] = true;
+      });
+    }
+    var isLocalFreshForMemos = Boolean(Object.keys(CMS.state.memos || {}).length === 0);
+    var remoteMemoFirmIdsMap = {};
+    var mergedCount = 0;
 
     // Merge deletedTombstones BEFORE merging memos so deleted bills cannot resurrect
     if (safeRemoteBundle && isPlainObject(safeRemoteBundle.deletedTombstones) && (isLocalFreshForMemos || !safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid)) {
@@ -543,7 +598,8 @@
       try { rec = JSON.parse(payload); } catch (e) { return; }
       if (!isPlainObject(rec)) return;
       rec = safeDeep(rec);
-      if (rec.firmId && rec.firmId !== activeFid && !isLocalFreshForMemos) return;
+      if (rec.firmId) remoteMemoFirmIdsMap[rec.firmId] = true;
+      if (rec.firmId && rec.firmId !== activeFid && (!isLocalFreshForMemos || otherFirmIdsInVault[rec.firmId])) return;
       rec.firmId = activeFid;
       rec.memoNo = String(rec.memoNo || key).trim();
       var recTs = parseTs(rec.updatedAt || (r && r[7]));
@@ -563,16 +619,26 @@
       if (!local) {
         CMS.state.memos[key] = rec;
         changed = true;
+        mergedCount += 1;
       } else {
         var localTs = parseTs(local.updatedAt);
         if (recTs > localTs) {
           CMS.state.memos[key] = rec;
           changed = true;
+          mergedCount += 1;
         }
       }
     });
 
-    if (changed) CMS.saveMemos();
+    if (changed || mergedCount > 0) CMS.saveMemos();
+    lastPullDiagByFirm[activeFid] = {
+      activeFirmId: activeFid,
+      rowsFetched: (rows || []).length,
+      remoteMemoFirmIds: Object.keys(remoteMemoFirmIdsMap),
+      isLocalFreshForMemos: isLocalFreshForMemos,
+      mergedCount: mergedCount,
+      totalLocalMemos: Object.keys(CMS.state.memos || {}).length
+    };
 
     if (safeRemoteProfile) {
       var lp = CMS.state.profile;
@@ -972,6 +1038,27 @@
           }
         }
         mergeRemoteData(rows, remoteProfile, fid, remoteBundle);
+        if (fid === CMS.state.activeFirmId && CMS.state.driveMeta) {
+          CMS.state.driveMeta.lastSyncedAt = new Date().toISOString();
+          CMS.state.driveMeta.lastCloudRowCount = rows.length;
+          if (CMS.saveDriveMeta) CMS.saveDriveMeta();
+          else CMS.saveProfile({ touchUpdatedAt: false });
+        }
+        var dInfo = lastPullDiagByFirm[fid] || {};
+        dInfo.spreadsheetId = sid;
+        dInfo.pulledAt = new Date().toISOString();
+        lastPullDiagByFirm[fid] = dInfo;
+        if (typeof console !== 'undefined' && console.info) {
+          console.info('[CMS Drive Pull]', {
+            spreadsheetId: sid,
+            rowsFetched: rows.length,
+            activeFirmId: fid,
+            remoteMemoFirmIds: dInfo.remoteMemoFirmIds || [],
+            isLocalFreshForMemos: Boolean(dInfo.isLocalFreshForMemos),
+            mergedCount: dInfo.mergedCount || 0,
+            totalLocalMemos: Object.keys(CMS.state.memos || {}).length
+          });
+        }
         return true;
       });
   }
@@ -1247,7 +1334,11 @@
         }
         if (pullOnly) {
           var countsAfter = getRowCounts(syncFirmId);
-          return { pulled: true, rowCount: Math.max(countsAfter.localActiveRows, countsAfter.remoteDataRows) };
+          return {
+            pulled: true,
+            rowCount: Math.max(countsAfter.localActiveRows, countsAfter.remoteDataRows),
+            diag: lastPullDiagByFirm[syncFirmId] || null
+          };
         }
         return true;
       })

@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.98';
+var CACHE_NAME = 'cms-studio-v38.2.99';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -22,11 +22,11 @@ var STATIC_ASSETS = [
   './css/invoice-sheets.css?v=38.2.95',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
-  './js/core/store.js?v=38.2.98',
+  './js/core/store.js?v=38.2.99',
   './js/core/config.js?v=38.2.88',
   './js/core/play-billing.js?v=38.2.95',
   './js/core/license.js?v=38.2.95',
-  './js/core/drive-sync.js?v=38.2.98',
+  './js/core/drive-sync.js?v=38.2.99',
   './js/core/drive-snapshot.js?v=38.2.97',
   './js/core/drive-auto-reconnect.js?v=38.2.92',
   './js/core/pin-lock.js?v=38.2.92',
@@ -36,7 +36,7 @@ var STATIC_ASSETS = [
   './js/business/khata.js?v=38.2.95',
   './js/business/catalog.js?v=38.2.94',
   './js/business/party-pricing.js?v=38.2',
-  './js/app/settings.js?v=38.2.97',
+  './js/app/settings.js?v=38.2.99',
   './js/app/app.js?v=38.2.82',
   './js/app/tab-swipe.js?v=38.2.31',
   './js/app/ui-polish.js?v=38.2.94',
