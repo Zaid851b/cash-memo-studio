@@ -337,27 +337,36 @@
           '<button type="button" class="btn btn-sm btn-danger k-del" data-no="' + CMS.esc(m.memoNo) + '">×</button>' +
         '</div></td></tr>';
     }).join('');
-
-    tbody.querySelectorAll('.k-view').forEach(function (b) { b.addEventListener('click', function () { openQuickReader(b.dataset.no); }); });
-    tbody.querySelectorAll('.k-edit').forEach(function (b) { b.addEventListener('click', function () { CMS.editor.loadBill(b.dataset.no, false); }); });
-    tbody.querySelectorAll('.k-del').forEach(function (b) { b.addEventListener('click', function () { deleteBill(b.dataset.no); }); });
-    tbody.querySelectorAll('.k-rem').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var m = CMS.state.memos[b.dataset.no];
-        if (!m) return;
-        var fin = computeBillFinancials(m);
-        var digits = String(m.clientMobile || '').replace(/\D+/g, '');
-        if (digits.length === 10) digits = '91' + digits;
-        var msg = 'Namaste ' + (m.clientName || 'Sir/Madam') + ',\nReminder from *' + (CMS.state.profile.shopName || 'Cash Memo Studio') + '* for *' + m.memoNo + '*.\nPending Balance: *₹' + CMS.money(fin.due) + '*. Thank you!';
-        window.open((digits ? 'https://wa.me/' + digits : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-      });
-    });
   }
 
   function init() {
     if ($('khataReceiptBtn')) $('khataReceiptBtn').addEventListener('click', function () { openReceiptModal(''); });
     if ($('khataReturnBtn')) $('khataReturnBtn').addEventListener('click', function () { openSalesReturnModal(''); });
-    $('ledgerSearchInput').addEventListener('input', render);
+    var khataSearchTimer = null;
+    $('ledgerSearchInput').addEventListener('input', function () {
+      clearTimeout(khataSearchTimer);
+      khataSearchTimer = setTimeout(render, 150);
+    });
+    var khataTbody = $('khataTableBody');
+    if (khataTbody) {
+      khataTbody.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-no]') : null;
+        if (!btn) return;
+        var no = btn.dataset.no;
+        if (btn.classList.contains('k-view')) { openQuickReader(no); return; }
+        if (btn.classList.contains('k-edit')) { CMS.editor.loadBill(no, false); return; }
+        if (btn.classList.contains('k-del')) { deleteBill(no); return; }
+        if (btn.classList.contains('k-rem')) {
+          var m = CMS.state.memos[no];
+          if (!m) return;
+          var fin = computeBillFinancials(m);
+          var digits = String(m.clientMobile || '').replace(/\D+/g, '');
+          if (digits.length === 10) digits = '91' + digits;
+          var msg = 'Namaste ' + (m.clientName || 'Sir/Madam') + ',\nReminder from *' + (CMS.state.profile.shopName || 'Cash Memo Studio') + '* for *' + m.memoNo + '*.\nPending Balance: *₹' + CMS.money(fin.due) + '*. Thank you!';
+          window.open((digits ? 'https://wa.me/' + digits : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+        }
+      });
+    }
     $('ledgerMonthFilter').addEventListener('change', render);
     $('ledgerStatusFilter').addEventListener('change', render);
     $('ledgerSortSelect').addEventListener('change', render);
