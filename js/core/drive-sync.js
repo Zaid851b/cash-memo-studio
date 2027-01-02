@@ -508,8 +508,14 @@
     var safeRemoteBundle = isPlainObject(remoteBundle) ? safeDeep(remoteBundle) : null;
     var safeRemoteProfile = isPlainObject(remoteProfile) ? safeDeep(remoteProfile) : null;
 
+    var lpForMemos = CMS.state.profile || {};
+    var isLocalFreshForMemos = Boolean(
+      Object.keys(CMS.state.memos || {}).length === 0 &&
+      (!lpForMemos.setupDone || !lpForMemos.shopName || lpForMemos.shopName === 'YOUR SHOP NAME' || lpForMemos.shopName === 'My Business' || lpForMemos.shopName === 'Primary Business')
+    );
+
     // Merge deletedTombstones BEFORE merging memos so deleted bills cannot resurrect
-    if (safeRemoteBundle && isPlainObject(safeRemoteBundle.deletedTombstones) && (!safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid)) {
+    if (safeRemoteBundle && isPlainObject(safeRemoteBundle.deletedTombstones) && (isLocalFreshForMemos || !safeRemoteBundle.firmId || safeRemoteBundle.firmId === activeFid)) {
       var safeDelTombs = safeMap(safeRemoteBundle.deletedTombstones);
       Object.keys(safeDelTombs).forEach(function (tk) {
         var rIso = safeDelTombs[tk];
@@ -537,7 +543,7 @@
       try { rec = JSON.parse(payload); } catch (e) { return; }
       if (!isPlainObject(rec)) return;
       rec = safeDeep(rec);
-      if (rec.firmId && rec.firmId !== activeFid) return;
+      if (rec.firmId && rec.firmId !== activeFid && !isLocalFreshForMemos) return;
       rec.firmId = activeFid;
       rec.memoNo = String(rec.memoNo || key).trim();
       var recTs = parseTs(rec.updatedAt || (r && r[7]));
@@ -1029,6 +1035,14 @@
       : Math.max(0, (remoteDataRows - localActiveRows) - Object.keys(tombstones).length);
 
     if (localActiveRows === 0 && remoteDataRows > 0 && unexplainedMissing > 0) {
+      // Re-check live CMS.state.memos right before blocking so stale 0-count checks never fire after a pull
+      rows = buildValidatedRows(fid);
+      localActiveRows = Math.max(0, rows.length - 1);
+      unexplainedMissing = remoteNos.length > 0
+        ? remoteNos.filter(function (no) { return !CMS.state.memos[no] && !tombstones[no]; }).length
+        : Math.max(0, (remoteDataRows - localActiveRows) - Object.keys(tombstones).length);
+    }
+    if (localActiveRows === 0 && remoteDataRows > 0 && unexplainedMissing > 0) {
       var allowWipe = Boolean(pushOpts && pushOpts.confirmFullWipe === true) ||
         (typeof confirm === 'function' && confirm('Safety Guard: Local storage has 0 bills while Google Drive has ' + remoteDataRows + ' existing bill(s).\n\nOverwrite Drive and wipe all remote bills? Cancel to abort safely.'));
       if (!allowWipe) {
@@ -1204,7 +1218,15 @@
           if (CMS.saveDriveMeta) CMS.saveDriveMeta();
           else CMS.saveProfile({ touchUpdatedAt: false });
         }
-        if (pullOnly) return true;
+        if (pullOnly) {
+          queuedAutoSync = false;
+          if (syncFirmId === CMS.state.activeFirmId) {
+            CMS.state.pendingSync = false;
+            CMS.saveMemos();
+            cloudRowCountByFirm[syncFirmId] = Math.max(cloudRowCountByFirm[syncFirmId] || 1, Object.keys(CMS.state.memos || {}).length + 1);
+          }
+          return true;
+        }
         return pushData(syncFirmId, pendingSheet.spreadsheetId);
       })
       .then(function (pushed) {
@@ -1224,7 +1246,8 @@
           if (CMS.driveSnapshot && CMS.driveSnapshot.refreshSnapshotStatusUI) CMS.driveSnapshot.refreshSnapshotStatusUI();
         }
         if (pullOnly) {
-          return { pulled: true, rowCount: Math.max(0, (cloudRowCountByFirm[syncFirmId] || 1) - 1) };
+          var countsAfter = getRowCounts(syncFirmId);
+          return { pulled: true, rowCount: Math.max(countsAfter.localActiveRows, countsAfter.remoteDataRows) };
         }
         return true;
       })
@@ -1241,6 +1264,10 @@
       })
       .finally(function () {
         syncInFlight = null;
+        if (pullOnly) {
+          queuedAutoSync = false;
+          return;
+        }
         if (queuedAutoSync) {
           queuedAutoSync = false;
           if (!isRestoreInProgress()) pushIfConnected();
