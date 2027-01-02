@@ -183,33 +183,6 @@
     renderSyncHealthPanel();
   }
 
-  function buildSyncDiagnosticsText() {
-    var dm = CMS.state.driveMeta || {};
-    var fid = (CMS.state && CMS.state.activeFirmId) || 'firm_default_01';
-    var localCount = Object.keys(CMS.state.memos || {}).length;
-    var cloudCount = dm.lastCloudRowCount != null ? dm.lastCloudRowCount : '—';
-    var diag = lastPullDiagByFirm[fid] || {};
-    var memoFirmIds = {};
-    Object.keys(CMS.state.memos || {}).forEach(function (k) {
-      var m = CMS.state.memos[k];
-      if (m && m.firmId) memoFirmIds[m.firmId] = true;
-    });
-    var usageUsed = (CMS.license && typeof CMS.license.getUsageSummary === 'function')
-      ? CMS.license.getUsageSummary().used
-      : ((CMS.state.profile && CMS.state.profile.freeUsageCount) || 0);
-    return [
-      'sheetId: ' + (dm.spreadsheetId || 'none'),
-      'targetSheet: ' + getActiveSheetName(),
-      'tabs: CashMemos!A2:I, Settings!A2:C2',
-      'localBills: ' + localCount + ' | cloudRows: ' + cloudCount + ' | usageCounter: ' + usageUsed + '/50',
-      'activeFirmId: ' + fid,
-      'localMemoFirmIds: ' + (Object.keys(memoFirmIds).join(', ') || 'none'),
-      'remoteMemoFirmIds: ' + ((diag.remoteMemoFirmIds && diag.remoteMemoFirmIds.length) ? diag.remoteMemoFirmIds.join(', ') : 'none'),
-      'lastPull: rows=' + (diag.rowsFetched != null ? diag.rowsFetched : '—') + ', merged=' + (diag.mergedCount != null ? diag.mergedCount : '—') + ', freshAdopt=' + Boolean(diag.isLocalFreshForMemos),
-      'lastSyncedAt: ' + (dm.lastSyncedAt || 'Never') + ' | pendingSync: ' + Boolean(CMS.state.pendingSync)
-    ].join('\n');
-  }
-
   function renderSyncHealthPanel() {
     var host = $('syncHealthPanel');
     if (!host) return;
@@ -218,38 +191,14 @@
     var cloudCount = dm.lastCloudRowCount != null ? dm.lastCloudRowCount : '—';
     var lastSync = dm.lastSyncedAt ? new Date(dm.lastSyncedAt).toLocaleString('en-IN') : 'Never';
     var sheetLink = dm.spreadsheetId
-      ? '<a class="btn btn-sm" href="https://docs.google.com/spreadsheets/d/' + encodeURIComponent(dm.spreadsheetId) + '/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a>'
+      ? '<div style="margin-top:8px"><a class="btn btn-sm" href="https://docs.google.com/spreadsheets/d/' + encodeURIComponent(dm.spreadsheetId) + '/edit" target="_blank" rel="noopener">Open Google Sheet ↗</a></div>'
       : '';
-    var diagText = buildSyncDiagnosticsText();
     host.innerHTML =
       '<div class="sync-health-grid">' +
         '<div><span class="muted">Last Synced</span><strong>' + CMS.esc(lastSync) + '</strong></div>' +
         '<div><span class="muted">Local / Cloud Bills</span><strong>' + localCount + ' / ' + CMS.esc(String(cloudCount)) + '</strong></div>' +
         '<div><span class="muted">Target Sheet</span><strong class="mono" style="font-size:11.5px">' + CMS.esc(getActiveSheetName()) + '</strong></div>' +
-      '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">' +
-        sheetLink +
-        '<button type="button" class="btn btn-sm" id="copySyncDiagBtn">Copy Diagnostics</button>' +
-      '</div>' +
-      '<details style="margin-top:8px;font-size:11px">' +
-        '<summary class="muted" style="cursor:pointer;font-weight:600">Sync Diagnostics (Read-Only)</summary>' +
-        '<pre class="mono" style="margin:6px 0 0;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--surface-subtle,rgba(15,23,42,0.04));white-space:pre-wrap;word-break:break-word;font-size:10.5px;line-height:1.45">' + CMS.esc(diagText) + '</pre>' +
-      '</details>';
-    var copyBtn = $('copySyncDiagBtn');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', function () {
-        var txt = buildSyncDiagnosticsText();
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(txt).then(function () {
-            CMS.showToast('Sync diagnostics copied');
-          }).catch(function () {
-            CMS.showToast('Copy unavailable; expand Sync Diagnostics below', 'error');
-          });
-        } else {
-          CMS.showToast('Expand Sync Diagnostics below to view');
-        }
-      });
-    }
+      '</div>' + sheetLink;
   }
 
   function getHintEmail() {
@@ -1090,6 +1039,73 @@
     return rows;
   }
 
+  function showDriveConflictModal(info) {
+    if (typeof document === 'undefined' || !document.body) {
+      return Promise.resolve('dismiss');
+    }
+    var existing = document.getElementById('cmsDriveConflictModalBackdrop');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    var remoteDataRows = Number((info && info.remoteDataRows) || 0);
+    var localActiveRows = Number((info && info.localActiveRows) || 0);
+    var bodyText = localActiveRows === 0
+      ? ('Local storage has 0 bills while Google Drive has ' + remoteDataRows + ' existing bill(s). Choose "Get Synch" to load your Drive bills into this device, or "Keep Fresh" to keep your current local state without wiping Drive.')
+      : ('Google Drive has ' + remoteDataRows + ' bill(s), while local storage has ' + localActiveRows + ' bill(s). Choose "Get Synch" to load bills from Google Drive, or "Keep Fresh" to keep your current local state without overwriting Drive.');
+
+    return new Promise(function (resolve) {
+      var settled = false;
+      var backdrop = document.createElement('div');
+      backdrop.id = 'cmsDriveConflictModalBackdrop';
+      backdrop.className = 'modal-backdrop open';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.setAttribute('aria-labelledby', 'cmsDriveConflictTitle');
+      backdrop.style.zIndex = '10050';
+
+      backdrop.innerHTML =
+        '<div class="modal-card" style="max-width:440px;width:calc(100% - 32px);padding:20px;border-radius:14px">' +
+          '<h3 id="cmsDriveConflictTitle" style="margin:0 0 8px;font-size:16px;font-weight:700">Google Drive Has Existing Bills</h3>' +
+          '<p class="muted" style="margin:0 0 18px;font-size:13px;line-height:1.5">' + CMS.esc(bodyText) + '</p>' +
+          '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">' +
+            '<button type="button" class="btn" id="cmsDriveConflictKeepFreshBtn">Keep Fresh</button>' +
+            '<button type="button" class="btn btn-primary" id="cmsDriveConflictGetSynchBtn">Get Synch</button>' +
+          '</div>' +
+        '</div>';
+
+      function finish(choice) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeyDown, true);
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        resolve(choice);
+      }
+
+      function onKeyDown(e) {
+        if (e && e.key === 'Escape') {
+          e.preventDefault();
+          finish('dismiss');
+        }
+      }
+
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) finish('dismiss');
+      });
+
+      document.body.appendChild(backdrop);
+      document.addEventListener('keydown', onKeyDown, true);
+
+      var getSynchBtn = document.getElementById('cmsDriveConflictGetSynchBtn');
+      var keepFreshBtn = document.getElementById('cmsDriveConflictKeepFreshBtn');
+      if (getSynchBtn) {
+        getSynchBtn.addEventListener('click', function () { finish('get_synch'); });
+        try { getSynchBtn.focus(); } catch (e) {}
+      }
+      if (keepFreshBtn) {
+        keepFreshBtn.addEventListener('click', function () { finish('keep_fresh'); });
+      }
+    });
+  }
+
   function pushData(expectedFirmId, spreadsheetIdOverride, pushOpts) {
     if (isRestoreInProgress()) return Promise.reject(new Error('Drive sync paused while a backup restore is in progress.'));
     var fid = expectedFirmId || CMS.state.activeFirmId;
@@ -1129,17 +1145,40 @@
         ? remoteNos.filter(function (no) { return !CMS.state.memos[no] && !tombstones[no]; }).length
         : Math.max(0, (remoteDataRows - localActiveRows) - Object.keys(tombstones).length);
     }
-    if (localActiveRows === 0 && remoteDataRows > 0 && unexplainedMissing > 0) {
-      var allowWipe = Boolean(pushOpts && pushOpts.confirmFullWipe === true) ||
-        (typeof confirm === 'function' && confirm('Safety Guard: Local storage has 0 bills while Google Drive has ' + remoteDataRows + ' existing bill(s).\n\nOverwrite Drive and wipe all remote bills? Cancel to abort safely.'));
-      if (!allowWipe) {
-        return Promise.reject(new Error('Sync push blocked: local records are empty while Drive has ' + remoteDataRows + ' existing bill(s).'));
-      }
-    } else if (remoteDataRows > localActiveRows && unexplainedMissing > 0) {
-      var allowShrink = Boolean(pushOpts && pushOpts.confirmOverwrite === true) ||
-        (typeof confirm === 'function' && confirm('Safety Guard: Google Drive has ' + remoteDataRows + ' bill(s), but local only has ' + localActiveRows + ' (' + unexplainedMissing + ' missing without deletion tombstones).\n\nOverwrite Drive with local data? Cancel to abort safely.'));
-      if (!allowShrink) {
-        return Promise.reject(new Error('Sync push blocked: remote row count (' + remoteDataRows + ') exceeds local (' + localActiveRows + ') without matching deletion tombstones.'));
+    var isEmptyConflict = (localActiveRows === 0 && remoteDataRows > 0 && unexplainedMissing > 0);
+    var isShrinkConflict = (!isEmptyConflict && remoteDataRows > localActiveRows && unexplainedMissing > 0);
+    if (isEmptyConflict || isShrinkConflict) {
+      var explicitAllowed = isEmptyConflict
+        ? Boolean(pushOpts && pushOpts.confirmFullWipe === true)
+        : Boolean(pushOpts && pushOpts.confirmOverwrite === true);
+      if (!explicitAllowed) {
+        var blockMsg = isEmptyConflict
+          ? ('Sync push blocked: local records are empty while Drive has ' + remoteDataRows + ' existing bill(s).')
+          : ('Sync push blocked: remote row count (' + remoteDataRows + ') exceeds local (' + localActiveRows + ') without matching deletion tombstones.');
+        if (pushOpts && pushOpts.interactive === false) {
+          return Promise.reject(new Error(blockMsg));
+        }
+        return showDriveConflictModal({
+          remoteDataRows: remoteDataRows,
+          localActiveRows: localActiveRows,
+          unexplainedMissing: unexplainedMissing
+        }).then(function (choice) {
+          if (choice === 'get_synch') {
+            return pullData(fid, sid).then(function (pulled) {
+              if (pulled !== true) {
+                throw new Error('Drive pull did not complete. Remote sheet was not modified.');
+              }
+              queuedAutoSync = false;
+              if (fid === CMS.state.activeFirmId) {
+                CMS.state.pendingSync = false;
+                CMS.saveMemos();
+                cloudRowCountByFirm[fid] = Math.max(cloudRowCountByFirm[fid] || 1, Object.keys(CMS.state.memos || {}).length + 1);
+              }
+              return true;
+            });
+          }
+          return Promise.reject(new Error(blockMsg));
+        });
       }
     }
     var activeEmail = String((CMS.state.driveMeta && CMS.state.driveMeta.connectedEmail) || '').trim().toLowerCase();
@@ -1314,7 +1353,7 @@
           }
           return true;
         }
-        return pushData(syncFirmId, pendingSheet.spreadsheetId);
+        return pushData(syncFirmId, pendingSheet.spreadsheetId, { interactive: !opts.background });
       })
       .then(function (pushed) {
         if (pushed !== true) {
@@ -1407,7 +1446,7 @@
     var cached = getCachedToken();
     if (cached) {
       accessToken = cached;
-      runSerializedSync(false).catch(function (err) {
+      runSerializedSync(false, { background: true }).catch(function (err) {
         updateSyncBadge('error', (err && err.message) || 'Auto-sync failed');
       });
       return;
@@ -1418,7 +1457,7 @@
       : silentReconnect();
     reconnectPromise.then(function (ok) {
       if (ok) {
-        return runSerializedSync(false);
+        return runSerializedSync(false, { background: true });
       }
       updateSyncBadge('idle');
     }).catch(function () {
