@@ -53,7 +53,7 @@ export function getPlayConfig(env) {
       reverseMap[pid] = plan;
     }
   }
-  if (!Object.values(reverseMap).includes('lifetime') && !productIds.lifetime) {
+  if (!Object.values(reverseMap).includes('lifetime')) {
     reverseMap.cms_pro_lifetime_v2 = 'lifetime';
   }
   const retiredProductIds = new Set(RETIRED_PRODUCT_IDS);

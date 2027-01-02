@@ -92,7 +92,8 @@
     }
 
     restoringFlag = true;
-    inFlightReconnect = waitForGis(18000).then(function (gisReady) {
+    var gisTimeoutMs = (reason === 'pin_lock') ? 4000 : 18000;
+    inFlightReconnect = waitForGis(gisTimeoutMs).then(function (gisReady) {
       if (!gisReady || !hasBoundDrive()) {
         return finishReconnect(false);
       }

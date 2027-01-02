@@ -4,7 +4,7 @@
    Cache rotation cleans only old `cms-studio-*` caches • Non-destructive updates
    ========================================================================== */
 var CACHE_PREFIX = 'cms-studio-';
-var CACHE_NAME = 'cms-studio-v38.2.91';
+var CACHE_NAME = 'cms-studio-v38.2.92';
 var SYNC_TAG = 'cms-drive-sync-queue';
 var PERIODIC_SYNC_TAG = 'cms-periodic-sync';
 
@@ -19,17 +19,17 @@ var STATIC_ASSETS = [
   './terms.html',
   './css/design-system.css?v=38.2.41',
   './css/app-shell.css?v=38.2.55',
-  './css/invoice-sheets.css?v=38.2.91',
+  './css/invoice-sheets.css?v=38.2.92',
   './lib/qrcode.min.js?v=38.2',
   './lib/html2canvas.min.js?v=38.2',
-  './js/core/store.js?v=38.2.91',
+  './js/core/store.js?v=38.2.92',
   './js/core/config.js?v=38.2.88',
   './js/core/play-billing.js?v=38.2.88',
   './js/core/license.js?v=38.2.88',
   './js/core/drive-sync.js?v=38.2.88',
   './js/core/drive-snapshot.js?v=38.2.51',
-  './js/core/drive-auto-reconnect.js?v=38.2.26',
-  './js/core/pin-lock.js?v=38.2.26',
+  './js/core/drive-auto-reconnect.js?v=38.2.92',
+  './js/core/pin-lock.js?v=38.2.92',
   './js/billing/designer.js?v=38.2.82',
   './js/billing/thermal.js?v=38.2',
   './js/billing/editor.js?v=38.2.88',
@@ -148,12 +148,30 @@ function notifyClients(payload) {
   }).catch(function () {});
 }
 
+function fetchWithTimeout(req, opts, timeoutMs) {
+  if (typeof AbortController !== 'function') {
+    return fetch(req, opts);
+  }
+  var ctrl = new AbortController();
+  var fetchOpts = Object.assign({}, opts || {}, { signal: ctrl.signal });
+  var timer = setTimeout(function () {
+    try { ctrl.abort(); } catch (e) {}
+  }, timeoutMs || 10000);
+  return fetch(req, fetchOpts).then(function (res) {
+    clearTimeout(timer);
+    return res;
+  }, function (err) {
+    clearTimeout(timer);
+    throw err;
+  });
+}
+
 self.addEventListener('install', function (event) {
   // Two-phase atomic install: fetch & normalize all assets before opening CACHE_NAME.
   // A failed fetch never opens/touches Cache Storage; a write error cleans up only CACHE_NAME.
   event.waitUntil(
     Promise.all(STATIC_ASSETS.map(function (asset) {
-      return fetch(asset, { redirect: 'follow', cache: 'reload' }).then(function (res) {
+      return fetchWithTimeout(asset, { redirect: 'follow', cache: 'reload' }, 12000).then(function (res) {
         if (!res || !res.ok || res.type !== 'basic') {
           throw new Error('Failed to precache ' + asset + ' (status ' + (res ? res.status : 'none') + ')');
         }
@@ -192,24 +210,34 @@ self.addEventListener('activate', function (event) {
 function networkFirstWithTimeout(req, url, timeoutMs) {
   return new Promise(function (resolve, reject) {
     var settled = false;
-    var timer = setTimeout(function () {
+    var softTimeout = timeoutMs || 2500;
+    var hardTimeout = Math.max(softTimeout + 3500, 6000);
+
+    var softTimer = setTimeout(function () {
+      if (settled) return;
+      offlineFallbackFor(req, url).then(function (cachedRes) {
+        if (!settled && cachedRes && cachedRes.status === 200) {
+          settled = true;
+          clearTimeout(hardTimer);
+          resolve(cachedRes);
+        }
+      }).catch(function () {});
+    }, softTimeout);
+
+    var hardTimer = setTimeout(function () {
       if (settled) return;
       settled = true;
-      offlineFallbackFor(req, url).then(function (cachedRes) {
-        if (cachedRes && cachedRes.status === 200) {
-          resolve(cachedRes);
-        } else {
-          settled = false;
-        }
-      }).catch(function () { settled = false; });
-    }, timeoutMs || 2500);
+      clearTimeout(softTimer);
+      offlineFallbackFor(req, url).then(resolve, reject);
+    }, hardTimeout);
 
     fetch(req).then(function (res) {
       if (res && res.ok) {
         cacheIfOk(req, res);
         if (!settled) {
           settled = true;
-          clearTimeout(timer);
+          clearTimeout(softTimer);
+          clearTimeout(hardTimer);
           if (req.mode === 'navigate' && res.redirected) {
             normalizeResponse(res).then(resolve, function () { resolve(res); });
           } else {
@@ -220,7 +248,8 @@ function networkFirstWithTimeout(req, url, timeoutMs) {
       }
       if (!settled) {
         settled = true;
-        clearTimeout(timer);
+        clearTimeout(softTimer);
+        clearTimeout(hardTimer);
         offlineFallbackFor(req, url).then(function (cachedRes) {
           resolve((cachedRes && cachedRes.status === 200) ? cachedRes : res);
         }).catch(function () { resolve(res); });
@@ -228,7 +257,8 @@ function networkFirstWithTimeout(req, url, timeoutMs) {
     }).catch(function (err) {
       if (!settled) {
         settled = true;
-        clearTimeout(timer);
+        clearTimeout(softTimer);
+        clearTimeout(hardTimer);
         offlineFallbackFor(req, url).then(resolve, reject);
       }
     });
@@ -251,7 +281,7 @@ self.addEventListener('fetch', function (event) {
   event.respondWith(
     caches.match(req).then(function (cached) {
       if (cached) return cached;
-      return fetch(req).then(function (res) {
+      return fetchWithTimeout(req, undefined, 10000).then(function (res) {
         cacheIfOk(req, res);
         return res;
       });

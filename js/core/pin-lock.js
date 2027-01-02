@@ -287,7 +287,24 @@
     if (mode === 'checking') {
       box.innerHTML =
         '<h3 style="margin:0 0 8px;">Verifying Security Status</h3>' +
-        '<p class="muted" style="font-size:13px;margin:0;">' + CMS.esc(msg || 'Checking PIN Lock status with server...') + '</p>';
+        '<p class="muted" style="font-size:13px;margin:0;">' + CMS.esc(msg || 'Checking PIN Lock status with server...') + '</p>' +
+        '<div id="pinCheckingFallbackWrap" hidden style="margin-top:14px;">' +
+          '<button type="button" class="btn btn-secondary" id="pinCancelCheckingBtn" style="width:100%;">Cancel / Reconnect Manually</button>' +
+        '</div>';
+      var cancelBtn = $('pinCancelCheckingBtn');
+      if (cancelBtn) {
+        cancelBtn.onclick = function () {
+          silentRestoreInFlight = null;
+          lockState = 'locked';
+          renderOverlayMode(navigator.onLine === false ? 'offline' : 'auth_needed');
+        };
+      }
+      setTimeout(function () {
+        var wrap = $('pinCheckingFallbackWrap');
+        if (wrap && lockState === 'checking') {
+          wrap.hidden = false;
+        }
+      }, 2500);
       return;
     }
 

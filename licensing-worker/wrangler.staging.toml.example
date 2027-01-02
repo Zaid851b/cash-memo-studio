@@ -14,7 +14,7 @@ MAX_SELF_SERVICE_MIGRATIONS = "5"
 ADMIN_ALLOWED_ORIGINS = ""
 PUBLIC_ALLOWED_ORIGINS = "https://cash-memo-studio-staging.pages.dev,https://zaid851b.github.io"
 PLAY_PACKAGE_NAME = "io.github.zaid851b.cashmemostudio"
-PLAY_PRODUCT_IDS_JSON = '{"monthly":"cms_pro_monthly","yearly":"cms_pro_yearly","lifetime":"cms_pro_lifetime"}'
+PLAY_PRODUCT_IDS_JSON = '{"monthly":"cms_pro_monthly","yearly":"cms_pro_yearly","lifetime":"cms_pro_lifetime_v2"}'
 PLAY_BASE_PLANS_JSON = '{"monthly":"monthly-base","yearly":"yearly-base"}'
 
 [[d1_databases]]
