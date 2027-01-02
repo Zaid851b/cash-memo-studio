@@ -1282,7 +1282,7 @@
   }
 
   window.CMS = {
-    BUILD_VERSION: 'CMS-BUILD-2027.01.02.13-V38.2.94-PRO',
+    BUILD_VERSION: 'CMS-BUILD-2027.01.02.14-V38.2.95-PRO',
     KEYS: KEYS,
     GST_STATES: GST_STATES,
     DEFAULT_PROFILE: DEFAULT_PROFILE,
@@ -2345,6 +2345,7 @@
         var mergedProfile = parsed.profile && typeof parsed.profile === 'object' && !Array.isArray(parsed.profile)
           ? Object.assign({}, existing.profile, sanitizePlainMap(parsed.profile))
           : existing.profile;
+        mergedProfile.docNumbering = normalizeDocNumbering(mergedProfile.docNumbering);
         applyGlobalLicenseToProfile(mergedProfile);
         mergedProfile.setupDone = true;
 

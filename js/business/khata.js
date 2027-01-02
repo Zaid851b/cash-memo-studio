@@ -98,6 +98,23 @@
       map[key].paid = CMS.round2(map[key].paid + fin.rec);
       map[key].due = CMS.round2(map[key].due + fin.due);
     });
+    if (CMS.accounting) {
+      var stmtReceipts = typeof CMS.accounting.getReceipts === 'function' ? CMS.accounting.getReceipts() : [];
+      var stmtReturns = typeof CMS.accounting.getSalesReturns === 'function' ? CMS.accounting.getSalesReturns() : [];
+      (stmtReceipts || []).forEach(function (r) {
+        var rk = String((r && r.partyName) || '').trim().toUpperCase();
+        if (!rk || !map[rk]) return;
+        var amt = Math.max(0, Number(r.amount) || 0);
+        map[rk].paid = CMS.round2(map[rk].paid + amt);
+        map[rk].due = Math.max(0, CMS.round2(map[rk].due - amt));
+      });
+      (stmtReturns || []).forEach(function (sr) {
+        var sk = String((sr && sr.partyName) || '').trim().toUpperCase();
+        if (!sk || !map[sk]) return;
+        var amt = Math.max(0, Number(sr.amount) || 0);
+        map[sk].due = Math.max(0, CMS.round2(map[sk].due - amt));
+      });
+    }
     var keys = Object.keys(map).sort();
     if (!keys.length) { CMS.showToast('No sales bills yet to generate a statement', 'error'); return; }
     var selKey = initialParty && map[initialParty.trim().toUpperCase()] ? initialParty.trim().toUpperCase() : keys[0];
@@ -276,6 +293,30 @@
       partyMap[pKey].due = CMS.round2(partyMap[pKey].due + fin.due);
       partyMap[pKey].count++;
     });
+
+    if (CMS.accounting) {
+      var kReceipts = typeof CMS.accounting.getReceipts === 'function' ? CMS.accounting.getReceipts() : [];
+      var kReturns = typeof CMS.accounting.getSalesReturns === 'function' ? CMS.accounting.getSalesReturns() : [];
+      (kReceipts || []).forEach(function (r) {
+        var amt = Math.max(0, Number(r && r.amount) || 0);
+        if (amt <= 0) return;
+        received = CMS.round2(received + amt);
+        pending = Math.max(0, CMS.round2(pending - amt));
+        var pk = String((r && r.partyName) || '').trim().toUpperCase();
+        if (pk && partyMap[pk]) {
+          partyMap[pk].due = Math.max(0, CMS.round2(partyMap[pk].due - amt));
+        }
+      });
+      (kReturns || []).forEach(function (sr) {
+        var amt = Math.max(0, Number(sr && sr.amount) || 0);
+        if (amt <= 0) return;
+        pending = Math.max(0, CMS.round2(pending - amt));
+        var pk = String((sr && sr.partyName) || '').trim().toUpperCase();
+        if (pk && partyMap[pk]) {
+          partyMap[pk].due = Math.max(0, CMS.round2(partyMap[pk].due - amt));
+        }
+      });
+    }
 
     $('khataKpiGrid').innerHTML =
       '<div class="kpi-card"><div class="kpi-label">Total Billed</div><div class="kpi-value">₹' + CMS.money(sales, 0) + '</div><div class="kpi-sub">' + salesCount + ' sales bill' + (salesCount === 1 ? '' : 's') + '</div></div>' +

@@ -350,7 +350,8 @@ export async function handlePlayRestore({ env, body, ipHash }) {
   }
   const buyerId = String(body.buyerId || '').trim().toUpperCase();
   const purchases = Array.isArray(body.purchases) ? body.purchases.slice(0, 10) : [];
-  const authoritative = Boolean(body.authoritative);
+  const authoritative = body.authoritative === true && body.explicitRestore !== false;
+  const allowRebind = body.allowRebind !== false;
   if (!BUYER_ID_RE.test(buyerId)) {
     return { status: 400, body: { ok: false, reason: 'invalid_format' } };
   }
@@ -364,7 +365,7 @@ export async function handlePlayRestore({ env, body, ipHash }) {
       env,
       body: { buyerId, productId: item.productId, purchaseToken: item.purchaseToken },
       ipHash,
-      allowRebind: true
+      allowRebind
     });
     results.push({ productId: item.productId, status: r.status, ...r.body });
     if (r.status === 200 && r.body.entitled) {

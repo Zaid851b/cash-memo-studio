@@ -698,9 +698,11 @@ export default {
       return jsonResponse({ error: 'Not found' }, 404, headers);
     } catch (err) {
       if (err && typeof err.status === 'number') {
-        return jsonResponse({ error: err.error }, err.status, headers);
+        const payload = { ok: false, error: err.error };
+        if (err.reason) payload.reason = err.reason;
+        return jsonResponse(payload, err.status, headers);
       }
-      return jsonResponse({ error: 'Internal server error' }, 500, headers);
+      return jsonResponse({ ok: false, error: 'Internal server error' }, 500, headers);
     }
   }
 };

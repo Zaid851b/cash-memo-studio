@@ -736,14 +736,32 @@
         }
         if (isPlainObject(safeRemoteBundle.catalog)) {
           var cTombs = CMS.state.catalogTombstones || {};
-          var mergedCat = Object.assign({}, safeMap(safeRemoteBundle.catalog), CMS.state.catalog);
+          var safeRemCat = safeMap(safeRemoteBundle.catalog);
+          var mergedCat = Object.assign({}, CMS.state.catalog || {});
+          Object.keys(safeRemCat).forEach(function (ck) {
+            var rem = safeRemCat[ck];
+            if (!isPlainObject(rem)) return;
+            var loc = mergedCat[ck];
+            if (!loc || parseTs(rem.updatedAt) > parseTs(loc.updatedAt)) {
+              mergedCat[ck] = rem;
+            }
+          });
           Object.keys(cTombs).forEach(function (tk) { delete mergedCat[tk]; });
           CMS.state.catalog = mergedCat;
           CMS.saveCatalog();
         }
         if (isPlainObject(safeRemoteBundle.parties)) {
           var pTombs = CMS.state.partyTombstones || {};
-          var mergedParties = Object.assign({}, safeMap(safeRemoteBundle.parties), CMS.state.parties);
+          var safeRemParties = safeMap(safeRemoteBundle.parties);
+          var mergedParties = Object.assign({}, CMS.state.parties || {});
+          Object.keys(safeRemParties).forEach(function (pk) {
+            var rem = safeRemParties[pk];
+            if (!isPlainObject(rem)) return;
+            var loc = mergedParties[pk];
+            if (!loc || parseTs(rem.updatedAt) > parseTs(loc.updatedAt)) {
+              mergedParties[pk] = rem;
+            }
+          });
           Object.keys(pTombs).forEach(function (tk) { delete mergedParties[tk]; });
           CMS.state.parties = mergedParties;
           CMS.saveParties();
@@ -1218,8 +1236,11 @@
       });
       return;
     }
-    // Token expired: silently reconnect first, then sync automatically!
-    silentReconnect().then(function (ok) {
+    // Token expired: route through attemptSilentReconnect when available to deduplicate GIS calls
+    var reconnectPromise = (CMS.driveAutoReconnect && typeof CMS.driveAutoReconnect.attemptSilentReconnect === 'function')
+      ? CMS.driveAutoReconnect.attemptSilentReconnect('push_if_connected')
+      : silentReconnect();
+    reconnectPromise.then(function (ok) {
       if (ok) {
         return runSerializedSync(false);
       }
@@ -1317,25 +1338,12 @@
     return apiFetch(url, options);
   }
 
-  var _lastFocusSyncMs = 0;
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('online', function () {
       if (CMS.state && CMS.state.pendingSync) {
         pushIfConnected();
       }
     });
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState !== 'visible') return;
-        var now = Date.now();
-        if (now - _lastFocusSyncMs < 30000) return;
-        var dm = CMS.state && CMS.state.driveMeta;
-        if (dm && (dm.spreadsheetId || dm.connectedEmail)) {
-          _lastFocusSyncMs = now;
-          pushIfConnected();
-        }
-      });
-    }
   }
 
   CMS.drive = {

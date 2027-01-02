@@ -616,10 +616,11 @@
     var buyState = m.buyerState || CMS.extractStateFromGstin(m.buyerGstin) || g.supplierState;
     var gMb = CMS.getModeBranding ? CMS.getModeBranding('gst') : { showLogo: true, logo: CMS.state.logo, showQr: true, showSig: true, signature: CMS.state.signature };
     var gstLogo = (gMb.showLogo && CMS.isSafeImageDataUrl(gMb.logo)) ? gMb.logo : '';
-    var gstUpiDisplay = getModeUpiId('gst');
-    var qrSrc = (gMb.showQr && calc.status !== 'paid') ? getUpiQrUrl(calc.balanceDue, 'gst') : '';
+    var gstUpiDisplay = (gMb.showQr && dCfg.showQr !== false) ? getModeUpiId('gst') : '';
+    var qrSrc = (gMb.showQr && dCfg.showQr !== false && calc.status !== 'paid') ? getUpiQrUrl(calc.balanceDue, 'gst') : '';
     var termsLines = String(g.termsText || '').split(/\r?\n/).filter(Boolean).map(function (l) { return '<div>' + CMS.esc(l) + '</div>'; }).join('');
-    var safeSig = (gMb.showSig && CMS.isSafeImageDataUrl(gMb.signature)) ? gMb.signature : '';
+    var showGstSig = Boolean(gMb.showSig && dCfg.showSig !== false);
+    var safeSig = (showGstSig && CMS.isSafeImageDataUrl(gMb.signature)) ? gMb.signature : '';
 
     var perItemGstActive = Boolean(CMS.state.gstBillMeta && CMS.state.gstBillMeta.perItemGst);
     var hsnMap = {};
@@ -692,7 +693,7 @@
         g.bankBranch ? '<div class="gst-kv-row"><span>Branch</span><span>' + CMS.esc(g.bankBranch) + '</span></div>' : '',
         g.bankAcNo ? '<div class="gst-kv-row"><span>A/c No</span><span>' + CMS.esc(g.bankAcNo) + '</span></div>' : '',
         g.bankIfsc ? '<div class="gst-kv-row"><span>IFSC</span><span>' + CMS.esc(g.bankIfsc) + '</span></div>' : '',
-        (gMb.showQr && gstUpiDisplay) ? '<div class="gst-kv-row"><span>UPI ID</span><span>' + CMS.esc(gstUpiDisplay) + '</span></div>' : ''
+        (gMb.showQr && dCfg.showQr !== false && gstUpiDisplay) ? '<div class="gst-kv-row"><span>UPI ID</span><span>' + CMS.esc(gstUpiDisplay) + '</span></div>' : ''
       ].filter(Boolean).join('');
 
       var hsnSummaryHtml = '';
@@ -775,11 +776,11 @@
             '</div>' +
             '<div class="gst-terms-sign-row">' +
               (showTerms ? '<div class="gst-terms-box"><div class="gst-block-head" style="text-align:left;border:0;margin-bottom:2px">Terms &amp; Conditions</div>' + (effTermsLines || '<div>Subject to standard commercial terms.</div>') + '</div>' : '<div class="gst-terms-box"></div>') +
-              '<div class="gst-auth-box">' +
+              (showGstSig ? '<div class="gst-auth-box">' +
                 '<div style="font-weight:800;color:#0f172a">For ' + CMS.esc(supName) + '</div>' +
                 (safeSig ? '<img class="gst-auth-sig-img" src="' + safeSig + '" alt="Signature">' : '<div style="height:34px"></div>') +
                 '<div style="font-weight:700;color:#475569">' + CMS.esc(gstSigLbl) + '</div>' +
-              '</div>' +
+              '</div>' : '') +
             '</div>' +
             (showDecl ? '<div class="gst-cert-bar">' + gstDeclTxt + '</div>' : '') +
             '<div class="gst-bottom-brand-rule"></div>' +

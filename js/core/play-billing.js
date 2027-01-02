@@ -147,18 +147,22 @@
     });
   }
 
+  function fetchStatus(buyerId) {
+    return postJson('/api/v1/play/status', { buyerId: buyerId }).then(function (res) {
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: {
+          entitled: Boolean(res.data && res.data.entitled),
+          activeEntitlement: (res.data && res.data.activeEntitlement) || null
+        }
+      };
+    });
+  }
+
   function restorePurchases(buyerId) {
     if (!isPlayBillingSupported()) {
-      return postJson('/api/v1/play/status', { buyerId: buyerId }).then(function (res) {
-        if (!res.ok) return res;
-        return {
-          ok: true,
-          data: {
-            entitled: Boolean(res.data && res.data.entitled),
-            activeEntitlement: (res.data && res.data.activeEntitlement) || null
-          }
-        };
-      });
+      return fetchStatus(buyerId);
     }
     return window.getDigitalGoodsService(PLAY_METHOD).then(function (service) {
       if (!service) throw { reason: 'play_unavailable', message: 'Google Play Billing service is unavailable.' };
@@ -185,6 +189,7 @@
     getBasePlanId: getBasePlanId,
     verifyPurchaseWithBackend: verifyPurchaseWithBackend,
     purchasePlan: purchasePlan,
+    fetchStatus: fetchStatus,
     restorePurchases: restorePurchases,
     fetchAccountDeviceId: fetchAccountDeviceId
   };
