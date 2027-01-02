@@ -1199,9 +1199,13 @@ table.gst-items-table tr.gst-total-bar td {
 .invoice-sheet.memo-frame-accent-top { border-top: 7px solid var(--memo-accent, #c59b27) !important; }
 .invoice-sheet.memo-frame-bordered { border: 2px solid var(--memo-primary, #081b33) !important; }
 
-.invoice-sheet.memo-pad-tight { padding: 14px 18px !important; }
+.invoice-sheet.memo-pad-tight:not(.gst-sheet-box) .invoice-content { padding: 34px 24px 10px; }
 .invoice-sheet.memo-pad-normal { /* uses default sheet padding */ }
-.invoice-sheet.memo-pad-wide { padding: 28px 34px !important; }
+.invoice-sheet.memo-pad-wide:not(.gst-sheet-box) .invoice-content { padding: 48px 44px 16px; }
+.gst-sheet-box.memo-pad-tight:not(.memo-style-banner) { padding: 14px 18px !important; }
+.gst-sheet-box.memo-pad-tight.memo-style-banner { padding: 0 18px 14px !important; }
+.gst-sheet-box.memo-pad-wide:not(.memo-style-banner) { padding: 28px 34px !important; }
+.gst-sheet-box.memo-pad-wide.memo-style-banner { padding: 0 34px 28px !important; }
 
 .invoice-sheet.memo-font-clean-geometric {
   font-family: 'Plus Jakarta Sans', 'Nunito', 'Segoe UI', system-ui, sans-serif;
